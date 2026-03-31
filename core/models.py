@@ -1,0 +1,662 @@
+"""
+core/models.py
+All website content is managed here and editable via Django Admin.
+"""
+from django.db import models
+from django.core.files.base import ContentFile
+from django.db.models.signals import post_save, post_delete
+from django.core.cache import cache
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
+from PIL import Image
+from io import BytesIO
+import logging
+import os
+import re
+
+logger = logging.getLogger(__name__)
+
+# ── CACHE KEYS ────────────────────────────────────────────────────────────────
+HOME_CACHE_KEY          = "home_ctx_v1"
+SITE_CTX_CACHE_KEY      = "site_ctx_v1"
+SITE_SETTINGS_CACHE_KEY = "site_settings"
+
+
+def _optimize_image(image_field, max_size=(800, 800), quality=85, force_jpeg=False):
+    """
+    Resize and compress a freshly-uploaded image in-place.
+    Only acts when the field has a freshly uploaded file (_file is not None).
+    Returns (ContentFile, new_name) on success, or False if skipped/failed.
+    """
+    if not (image_field and getattr(image_field, '_file', None) is not None):
+        return False
+    try:
+        with Image.open(image_field) as img:
+            if img.width > max_size[0] or img.height > max_size[1]:
+                img.thumbnail(max_size, Image.Resampling.LANCZOS)
+            output = BytesIO()
+            ext = os.path.splitext(image_field.name)[1].lower()
+            is_png = (ext == '.png') or (img.mode in ('RGBA', 'LA', 'P'))
+            if force_jpeg or not is_png:
+                if img.mode != 'RGB':
+                    img = img.convert('RGB')
+                img.save(output, format='JPEG', quality=quality, optimize=True)
+                new_name = os.path.splitext(os.path.basename(image_field.name))[0] + '.jpg'
+            else:
+                img.save(output, format='PNG', optimize=True)
+                new_name = os.path.basename(image_field.name)
+            output.seek(0)
+            return ContentFile(output.read()), new_name
+    except Exception:
+        logger.exception("_optimize_image failed for %r", image_field.name)
+        return False
+
+
+# ── DEVICE CHOICES (shared by HeroVideo and HeroPhoto) ───────────────────────
+DEVICE_ALL     = "all"
+DEVICE_DESKTOP = "desktop"
+DEVICE_MOBILE  = "mobile"
+DEVICE_CHOICES = [
+    (DEVICE_ALL,     "All devices"),
+    (DEVICE_DESKTOP, "Desktop only"),
+    (DEVICE_MOBILE,  "Mobile only (≤768px)"),
+]
+
+# ── STAR RATING CHOICES (shared by Testimonial and FeedbackSubmission) ────────
+STARS = [(i, "★" * i) for i in range(1, 6)]
+
+
+class SiteSettings(models.Model):
+    """
+    Global site settings — only ONE row should exist (singleton).
+    Controls everything from the logo to social links to contact info.
+    """
+    # ── BRAND ────────────────────────────────────────────────────────────────
+    company_name      = models.CharField(max_length=100, default="Falfruit")
+    company_tagline   = models.CharField(max_length=200, default="Premium Fresh Produce")
+    logo              = models.ImageField(upload_to="logos/", blank=True, null=True,
+                                          help_text="Upload SVG or PNG logo (recommended: transparent background)")
+    logo_alt_text     = models.CharField(max_length=100, default="Falfruit Logo")
+    show_logo_image   = models.BooleanField(default=True,
+                                          help_text="Show the logo image in the navbar.")
+    show_logo_text    = models.BooleanField(default=True,
+                                          help_text="Show the company name text in the navbar.")
+    logo_pill_shape   = models.BooleanField(default=True,
+                                          help_text="Show the circular pill container in the navbar. Uncheck to hide it completely.")
+    favicon           = models.ImageField(upload_to="logos/", blank=True, null=True,
+                                          help_text="32×32 or 64×64 .ico / .png")
+
+    # ── HERO SECTION ─────────────────────────────────────────────────────────
+    hero_badge_text   = models.CharField(max_length=80, default="Nepal's Freshest Choice")
+    hero_headline     = models.CharField(max_length=120, default="Nature's Finest,\nDelivered Fresh",
+                                         help_text="Use \\n to add a line break. e.g. Nature's Finest,\\nDelivered Fresh")
+    hero_headline_em  = models.CharField(max_length=60, default="Fresh",
+                                         help_text="Word(s) shown in italic accent colour in the headline")
+    hero_description  = models.TextField(default="Premium fruits sourced directly from the best farms. "
+                                         "We deliver freshness to your doorstep — every single day.")
+    hero_cta_primary  = models.CharField(max_length=60, default="Shop Now")
+    hero_cta_secondary= models.CharField(max_length=60, default="How It Works")
+    hero_image        = models.ImageField(upload_to="hero/", blank=True, null=True,
+                                          help_text="Upload a high-quality photo (JPG/PNG). Shown when videos are off or none uploaded.")
+    hero_video_enabled= models.BooleanField(default=True,
+                                          help_text="Switch OFF to stop playing videos and show the photo instead.")
+    stat_1_num        = models.CharField(max_length=20, blank=True, default="", help_text="e.g. 500+")
+    stat_1_label      = models.CharField(max_length=40, blank=True, default="", help_text="e.g. Happy Customers — leave blank to hide")
+    stat_2_num        = models.CharField(max_length=20, blank=True, default="", help_text="e.g. 50+")
+    stat_2_label      = models.CharField(max_length=40, blank=True, default="", help_text="e.g. Farm Partners — leave blank to hide")
+    stat_3_num        = models.CharField(max_length=20, blank=True, default="", help_text="e.g. Daily")
+    stat_3_label      = models.CharField(max_length=40, blank=True, default="", help_text="e.g. Fresh Delivery — leave blank to hide")
+
+    # ── MARQUEE ──────────────────────────────────────────────────────────────
+    marquee_text      = models.TextField(
+        default="Farm Fresh Daily · Free Delivery Available · Same Day Dispatch · "
+                "100% Natural · Seasonal Specials · Bulk Orders Welcome",
+        help_text="Separate items with ' · '"
+    )
+
+    # ── CONTACT / SOCIAL ─────────────────────────────────────────────────────
+    whatsapp_number   = models.CharField(max_length=20, default="9779800000000",
+                                         help_text="Include country code, no + or spaces. e.g. 9779800000000")
+    facebook_url      = models.URLField(default="https://www.facebook.com/yourpage")
+    instagram_url     = models.URLField(blank=True, default="")
+    phone_display     = models.CharField(max_length=30, default="+977 980-0000000")
+    address           = models.CharField(max_length=200, default="Kathmandu, Nepal")
+    email             = models.EmailField(blank=True, default="")
+
+    # ── FOOTER ───────────────────────────────────────────────────────────────
+    footer_tagline    = models.CharField(max_length=200,
+                                         default="Premium fresh produce delivered with care. Farm to table, the way it should be.")
+    copyright_text    = models.CharField(max_length=200, default="© 2025 Falfruit. All rights reserved.")
+    footer_note       = models.CharField(max_length=100, default="Made with 💚 for freshness lovers")
+
+    # ── PROPERTIES ───────────────────────────────────────────────────────────
+    @property
+    def formatted_hero_headline(self):
+        text = escape(self.hero_headline)
+        if self.hero_headline_em:
+            em_text = escape(self.hero_headline_em)
+            text = text.replace(em_text, f"<em>{em_text}</em>", 1)
+        return mark_safe(text.replace("\n", "<br>\n"))
+
+    @property
+    def whatsapp_clean(self):
+        return re.sub(r'\D', '', self.whatsapp_number)
+
+    # ── SEO ──────────────────────────────────────────────────────────────────
+    meta_title        = models.CharField(max_length=80, default="Falfruit — Premium Fresh Produce")
+    meta_description  = models.CharField(max_length=200,
+                                          default="Premium fresh fruits delivered to your door in Kathmandu, Nepal.")
+    meta_keywords     = models.CharField(max_length=300, blank=True,
+                                          default="fresh fruits, Kathmandu, Nepal, fruit delivery, Falfruit")
+
+    # ── ANALYTICS ────────────────────────────────────────────────────────────
+    ga4_measurement_id = models.CharField(
+        max_length=30, blank=True, default="",
+        help_text="Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX). Leave blank to disable."
+    )
+
+    class Meta:
+        verbose_name        = "Site Settings"
+        verbose_name_plural = "Site Settings"
+
+    def __str__(self):
+        return f"Settings — {self.company_name}"
+
+    def save(self, *args, **kwargs):
+        field_configs = {
+            'logo':       {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
+            'favicon':    {'max_size': (128, 128),   'quality': 90, 'force_jpeg': False},
+            'hero_image': {'max_size': (1920, 1080), 'quality': 90, 'force_jpeg': False},
+        }
+        for field_name, cfg in field_configs.items():
+            result = _optimize_image(
+                getattr(self, field_name),
+                max_size=cfg['max_size'],
+                quality=cfg['quality'],
+                force_jpeg=cfg['force_jpeg'],
+            )
+            if result:
+                content, new_name = result
+                # Use basename to prevent recursive directory nesting via upload_to
+                content.name = new_name
+                setattr(self, field_name, content)
+
+        self.pk = 1  # enforce singleton
+        super().save(*args, **kwargs)
+        cache.delete(SITE_SETTINGS_CACHE_KEY)
+
+    @classmethod
+    def load(cls):
+        obj = cache.get(SITE_SETTINGS_CACHE_KEY)
+        if not obj:
+            obj, _ = cls.objects.get_or_create(pk=1)
+            cache.set(SITE_SETTINGS_CACHE_KEY, obj, 3600)
+        return obj
+
+
+# ── HERO VIDEOS ──────────────────────────────────────────────────────────────
+
+class HeroVideo(models.Model):
+    """Multiple background videos for the hero section — played randomly."""
+
+    video  = models.FileField(upload_to="hero/videos/",
+                              help_text="MP4 file. Portrait videos are auto-rotated to landscape.")
+    label  = models.CharField(max_length=100, blank=True, help_text="Internal label only (e.g. 'Farm sunrise')")
+    device = models.CharField(max_length=10, choices=DEVICE_CHOICES, default=DEVICE_ALL,
+                              help_text="Serve this video only to the selected device type. Upload a smaller compressed MP4 for Mobile.")
+    is_active = models.BooleanField(default=True)
+    order  = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+        verbose_name = "Hero Video"
+        verbose_name_plural = "Hero Videos"
+
+    def __str__(self):
+        return self.label or f"Video #{self.pk}"
+
+
+# ── HERO PHOTOS ──────────────────────────────────────────────────────────────
+
+class HeroPhoto(models.Model):
+    """Multiple background photos for the hero section — cycled randomly when video is off."""
+
+    photo     = models.ImageField(upload_to="hero/photos/",
+                                  help_text="JPG/PNG. Auto-optimised to 1920×1080 max.")
+    label     = models.CharField(max_length=100, blank=True, help_text="Internal label only")
+    device    = models.CharField(max_length=10, choices=DEVICE_CHOICES, default=DEVICE_ALL)
+    is_active = models.BooleanField(default=True)
+    order     = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+        verbose_name = "Hero Photo"
+        verbose_name_plural = "Hero Photos"
+
+    def __str__(self):
+        return self.label or f"Photo #{self.pk}"
+
+    def save(self, *args, **kwargs):
+        original_name = self.photo.name if self.photo else None
+        result = _optimize_image(self.photo, max_size=(1920, 1080), quality=88, force_jpeg=True)
+        if result:
+            content, new_name = result
+            self.photo.save(new_name, content, save=False)
+            # The original upload was replaced by a processed copy — delete it so it doesn't orphan
+            if original_name and original_name != self.photo.name:
+                self.photo.storage.delete(original_name)
+        super().save(*args, **kwargs)
+
+
+# ── PRODUCTS ─────────────────────────────────────────────────────────────────
+
+class Category(models.Model):
+    name  = models.CharField(max_length=60)
+    slug  = models.SlugField(unique=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name        = "Product Category"
+        verbose_name_plural = "Product Categories"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Product(models.Model):
+    BADGE_CHOICES = [
+        ("", "None"),
+        ("fresh", "🌱 Fresh"),
+        ("sale",  "🔥 Sale"),
+        ("new",   "✨ New"),
+    ]
+
+    name      = models.CharField(max_length=100)
+    category  = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="products")
+    image     = models.ImageField(upload_to="products/", blank=True, null=True,
+                                  help_text="Upload product photo")
+    emoji     = models.CharField(max_length=10, default="🍎", blank=True,
+                                  help_text="Legacy emoji (fallback if no image)")
+    price     = models.PositiveIntegerField(default=100,
+                                  help_text="Price in Rs. (whole number, e.g. 350)")
+    unit      = models.CharField(max_length=30, default="kg",
+                                  help_text="Unit label shown after price, e.g. 'kg', 'punnet', 'piece'")
+    description = models.TextField(help_text="Short product description shown on card")
+    badge     = models.CharField(max_length=10, choices=BADGE_CHOICES, blank=True, default="")
+    is_available = models.BooleanField(default=True, help_text="Uncheck for 'Out of Stock'")
+    is_active = models.BooleanField(default=True)
+    order     = models.PositiveSmallIntegerField(default=0,
+                                                  help_text="Lower number = shown first")
+
+    auto_price = models.BooleanField(
+        default=False,
+        help_text="When checked, price is automatically calculated from the ingredient recipe and adjustments configured below.",
+    )
+
+    def calculate_recipe_price(self):
+        """
+        Sum ingredient lines, then apply PriceAdjustment rows in order.
+        Returns final price rounded to the nearest integer (minimum 0).
+        """
+        from decimal import Decimal
+        running = Decimal(0)
+
+        # Step 1 — ingredient lines
+        for ing in self.ingredients.select_related("source_product").order_by("order"):
+            running += (Decimal(str(ing.source_product.price)) * ing.quantity) + ing.fixed_cost
+
+        # Step 2 — adjustments in sequence
+        for adj in self.adjustments.select_related("source_product").order_by("order"):
+            t = adj.adjust_type
+            if t == "fixed_add":
+                running += adj.value
+            elif t == "fixed_sub":
+                running -= adj.value
+            elif t == "pct_total_add":
+                running += running * adj.value / Decimal(100)
+            elif t == "pct_total_sub":
+                running -= running * adj.value / Decimal(100)
+            elif t == "pct_ing_add" and adj.source_product:
+                running += Decimal(str(adj.source_product.price)) * adj.value / Decimal(100)
+            elif t == "pct_ing_sub" and adj.source_product:
+                running -= Decimal(str(adj.source_product.price)) * adj.value / Decimal(100)
+
+        return max(0, int(round(running)))
+
+    def save(self, *args, **kwargs):
+        # Recalculate price from recipe before saving if auto_price is on
+        if self.auto_price and self.pk:
+            try:
+                self.price = self.calculate_recipe_price()
+            except Exception:
+                logger.exception("calculate_recipe_price failed for product pk=%s", self.pk)
+
+        original_name = self.image.name if self.image else None
+        result = _optimize_image(self.image, max_size=(1024, 1024), quality=80, force_jpeg=True)
+        if result:
+            content, new_name = result
+            self.image.save(new_name, content, save=False)
+            # The original upload was replaced by a processed copy — delete it so it doesn't orphan
+            if original_name and original_name != self.image.name:
+                self.image.storage.delete(original_name)
+        super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name        = "Store Product"
+        verbose_name_plural = "Store Products"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def price_main(self):
+        return f"Rs. {self.price}"
+
+    @property
+    def price_unit(self):
+        return self.unit
+
+
+# ── RECIPE PRICING ────────────────────────────────────────────────────────────
+
+class RecipeIngredient(models.Model):
+    """
+    One ingredient line inside a product's recipe.
+    Cost contribution = (source_product.price × quantity) + fixed_cost.
+    """
+    product        = models.ForeignKey(Product, on_delete=models.CASCADE,
+                                        related_name="ingredients")
+    source_product = models.ForeignKey(Product, on_delete=models.CASCADE,
+                                        related_name="used_in_recipes",
+                                        help_text="Product whose price is used as the unit cost")
+    quantity       = models.DecimalField(max_digits=10, decimal_places=3, default=1,
+                                          help_text="Quantity multiplied by source product price")
+    fixed_cost     = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                          help_text="Extra fixed Rs. cost added on top of quantity × price")
+    order          = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering            = ["order"]
+        verbose_name        = "Recipe Ingredient"
+        verbose_name_plural = "Recipe Ingredients"
+
+    def __str__(self):
+        return f"{self.source_product.name} × {self.quantity}"
+
+
+class PriceAdjustment(models.Model):
+    """
+    Post-ingredient adjustment applied to the running total in order sequence.
+    """
+    ADJUST_CHOICES = [
+        ("fixed_add",      "+ Fixed Rs. amount"),
+        ("fixed_sub",      "− Fixed Rs. amount"),
+        ("pct_total_add",  "+ % of running total"),
+        ("pct_total_sub",  "− % of running total"),
+        ("pct_ing_add",    "+ % of ingredient price"),
+        ("pct_ing_sub",    "− % of ingredient price"),
+    ]
+
+    product        = models.ForeignKey(Product, on_delete=models.CASCADE,
+                                        related_name="adjustments")
+    label          = models.CharField(max_length=100,
+                                       help_text="e.g. 'Packaging', 'Markup', 'Discount'")
+    adjust_type    = models.CharField(max_length=20, choices=ADJUST_CHOICES, default="fixed_add")
+    value          = models.DecimalField(max_digits=10, decimal_places=2,
+                                          help_text="Rs. amount or percentage number")
+    source_product = models.ForeignKey(Product, on_delete=models.SET_NULL,
+                                        null=True, blank=True,
+                                        related_name="pct_adjustments",
+                                        help_text="Only used for '% of ingredient price' types — ignored otherwise")
+    order          = models.PositiveIntegerField(default=0,
+                                                  help_text="Lower = applied earlier in the calculation sequence")
+
+    class Meta:
+        ordering            = ["order"]
+        verbose_name        = "Price Adjustment"
+        verbose_name_plural = "Price Adjustments"
+
+    def __str__(self):
+        return f"{self.label} ({self.get_adjust_type_display()})"
+
+
+# ── WHY US FEATURES ──────────────────────────────────────────────────────────
+
+# ── HOW IT WORKS STEPS ────────────────────────────────────────────────────────
+
+class HowStep(models.Model):
+    number = models.PositiveSmallIntegerField(default=1)
+    icon   = models.CharField(max_length=10, default="📱")
+    title  = models.CharField(max_length=80)
+    text   = models.TextField()
+
+    class Meta:
+        verbose_name        = "How It Works Step"
+        verbose_name_plural = "How It Works Steps"
+        ordering = ["number"]
+
+    def __str__(self):
+        return f"Step {self.number}: {self.title}"
+
+
+# ── TESTIMONIALS ─────────────────────────────────────────────────────────────
+
+class Testimonial(models.Model):
+    author_name  = models.CharField(max_length=80)
+    author_location = models.CharField(max_length=80, default="Kathmandu")
+    avatar_initials = models.CharField(max_length=3, default="A",
+                                        help_text="1-2 initials shown in avatar circle")
+    stars        = models.PositiveSmallIntegerField(choices=STARS, default=5)
+    text         = models.TextField()
+    is_active    = models.BooleanField(default=True)
+    order        = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name        = "Customer Testimonial"
+        verbose_name_plural = "Customer Testimonials"
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"{self.author_name} — {self.stars}★"
+
+
+# ── FEEDBACK SUBMISSIONS ──────────────────────────────────────────────────────
+
+class FeedbackSubmission(models.Model):
+    name       = models.CharField(max_length=80)
+    phone      = models.CharField(max_length=20)
+    stars      = models.PositiveSmallIntegerField(choices=STARS, default=5)
+    message    = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_approved= models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name        = "Feedback Submission"
+        verbose_name_plural = "Feedback Submissions"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} — {self.stars}★"
+
+    def approve(self):
+        """Approve and push to live Testimonials."""
+        Testimonial.objects.get_or_create(
+            author_name=self.name,
+            text=self.message,
+            defaults={
+                "stars": self.stars,
+                "avatar_initials": self.name[:2].upper(),
+                "is_active": True,
+                "order": 0,
+            }
+        )
+        self.is_approved = True
+        self.save()
+
+
+# ── FOOTER NAV LINKS ─────────────────────────────────────────────────────────
+
+class FooterLink(models.Model):
+    COLUMN_CHOICES = [
+        ("quick", "Quick Links"),
+        ("products", "Products"),
+        ("contact", "Contact"),
+    ]
+    column    = models.CharField(max_length=20, choices=COLUMN_CHOICES, default="quick")
+    label     = models.CharField(max_length=80)
+    url       = models.CharField(max_length=200, default="#")
+    order     = models.PositiveSmallIntegerField(default=0)
+    open_new_tab = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name        = "Custom Footer Link"
+        verbose_name_plural = "Custom Footer Links"
+        ordering = ["column", "order"]
+
+    def __str__(self):
+        return f"[{self.column}] {self.label}"
+
+
+# ── BRANCHES ─────────────────────────────────────────────────────────────────
+
+class Branch(models.Model):
+    name              = models.CharField(max_length=100)
+    address           = models.CharField(max_length=255)
+    phone             = models.CharField(max_length=50)
+    google_maps_link  = models.URLField(blank=True, null=True, help_text="Link to Google Maps location")
+    operating_hours   = models.CharField(max_length=200, default="Sun-Fri: 9AM - 7PM, Sat: 10AM - 5PM")
+    is_active         = models.BooleanField(default=True)
+    order             = models.PositiveSmallIntegerField(default=0, help_text="Lower number = shown first")
+
+    class Meta:
+        verbose_name        = "Physical Branch"
+        verbose_name_plural = "Physical Branches"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class BranchDetail(models.Model):
+    """Custom key-value details for branches like Email, Secondary Phone, etc."""
+    branch    = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name="details")
+    icon      = models.CharField(max_length=10, default="🔹", help_text="Emoji icon")
+    label     = models.CharField(max_length=50, help_text="e.g. 'Email' or 'Direct Line'")
+    value     = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+    order     = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name        = "Branch Detail"
+        verbose_name_plural = "Branch Details"
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"{self.label}: {self.value}"
+
+
+class Order(models.Model):
+    """
+    Optional model to track orders in the admin.
+    Can be used to log orders sent via WhatsApp for historical records.
+    """
+    STATUS_CHOICES = [
+        ("pending", "⏳ Pending"),
+        ("confirmed", "✅ Confirmed"),
+        ("delivered", "🚚 Delivered"),
+        ("cancelled", "❌ Cancelled"),
+    ]
+    customer_name  = models.CharField(max_length=100)
+    customer_phone = models.CharField(max_length=20)
+    items_summary  = models.TextField(help_text="Summary of items ordered")
+    total_price    = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    status         = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    is_active      = models.BooleanField(default=True, help_text="Checked means order is live/not archived")
+    created_at     = models.DateTimeField(auto_now_add=True)
+    branch         = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name="customer_orders",
+                                        help_text="Branch handling this order")
+    order_code     = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name        = "Customer Order"
+        verbose_name_plural = "Customer Orders"
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        if not self.order_code:
+            from django.utils import timezone
+            from .constants import ORDER_CODE_MAP
+
+            today = timezone.localdate()
+            date_str = today.strftime("%Y%m%d")
+            todays_count = Order.objects.filter(created_at__date=today).count()
+            index = todays_count % 9999
+            code = ORDER_CODE_MAP[index]
+            self.order_code = f"FF-{date_str}-{code}"
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Order #{self.id} - {self.customer_name}"
+
+
+# ── PRICING EXTRAS ────────────────────────────────────────────────────────────
+
+class PricingExtra(models.Model):
+    """
+    Admin-controlled extra pricing items shown as fixed add-ons in the cart.
+    Examples: Delivery Charge, Packaging, Gift Wrapping.
+    """
+    name      = models.CharField(max_length=100, help_text="e.g. 'Delivery Charge' or 'Premium Packaging'")
+    price     = models.PositiveIntegerField(help_text="Price in Rs. (whole number)")
+    is_active = models.BooleanField(default=True, help_text="Uncheck to hide from the cart without deleting")
+    order     = models.PositiveSmallIntegerField(default=0, help_text="Lower number = shown first")
+
+    class Meta:
+        verbose_name        = "Cart Add-On / Extra"
+        verbose_name_plural = "Cart Add-Ons / Extras"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return f"{self.name} — Rs. {self.price}"
+
+
+# ── CACHE INVALIDATION ────────────────────────────────────────────────────────
+# Bust the home view cache instantly when categories or products change in admin.
+# Without this, order/name/availability changes take up to 5 minutes to appear.
+
+def _bust_home_cache(**kwargs):
+    cache.delete(HOME_CACHE_KEY)
+    cache.delete(SITE_CTX_CACHE_KEY)
+
+for _model in (Category, Product, SiteSettings, PricingExtra,
+               HeroVideo, HeroPhoto, Branch, BranchDetail,
+               FooterLink, Testimonial, HowStep):
+    post_save.connect(_bust_home_cache, sender=_model)
+    post_delete.connect(_bust_home_cache, sender=_model)
+
+
+def _recipe_changed(sender, instance, **kwargs):
+    """
+    When a RecipeIngredient or PriceAdjustment is saved/deleted, recalculate
+    the parent product's price (if auto_price is on) and bust the page cache.
+    Uses .update() to avoid re-triggering Product.save() signals.
+    """
+    product = instance.product
+    if product.auto_price:
+        try:
+            Product.objects.filter(pk=product.pk).update(
+                price=product.calculate_recipe_price()
+            )
+        except Exception:
+            logger.exception("_recipe_changed: price recalc failed for product pk=%s", product.pk)
+    cache.delete(HOME_CACHE_KEY)
+    cache.delete(SITE_CTX_CACHE_KEY)
+
+for _model in (RecipeIngredient, PriceAdjustment):
+    post_save.connect(_recipe_changed, sender=_model)
+    post_delete.connect(_recipe_changed, sender=_model)

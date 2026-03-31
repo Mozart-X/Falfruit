@@ -1,0 +1,674 @@
+"""
+core/admin.py
+Professional admin panel — clean sections, no duplicates, logical partitions.
+"""
+from django.contrib import admin
+from django.contrib.admin import AdminSite
+from django.contrib.auth.models import User, Group
+from django.contrib.auth.admin import UserAdmin, GroupAdmin
+from django.http import HttpResponse, HttpResponseRedirect
+from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.text import Truncator
+from django.utils import timezone
+from .models import (
+    SiteSettings, Category, Product,
+    HowStep, Testimonial, FooterLink,
+    Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
+    PricingExtra, RecipeIngredient, PriceAdjustment,
+)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CUSTOM ADMIN SITE  — reorganised index into 4 logical groups
+# ══════════════════════════════════════════════════════════════════════════════
+
+_GROUPS = [
+    ("STORE",     ["Product", "Category", "PricingExtra", "Order"]),
+    ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial"]),
+    ("LOCATIONS", ["Branch"]),
+    ("ENGAGE",    ["FooterLink", "FeedbackSubmission"]),
+    ("ADMIN",     ["User", "Group"]),
+]
+
+
+class FalfruitAdminSite(AdminSite):
+    site_header = "Falfruit Management"
+    site_title  = "Falfruit"
+    index_title = "Dashboard"
+
+    def get_app_list(self, request, app_label=None):
+        # Flatten Django's real model registry into a dict keyed by object_name.
+        # super() has already checked permissions — only models the user can see
+        # appear here.
+        model_dict = {}
+        for app in super().get_app_list(request):
+            for model in app["models"]:
+                model_dict[model["object_name"]] = model
+
+        result = []
+        for group_name, names in _GROUPS:
+            models = [model_dict[n] for n in names if n in model_dict]
+            if models:
+                result.append({
+                    "name":             group_name,
+                    "app_label":        group_name.lower(),
+                    "app_url":          "",
+                    "has_module_perms": True,
+                    "models":           models,
+                })
+        return result
+
+
+falfruit_admin = FalfruitAdminSite(name="admin")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 1. SITE SETTINGS  (singleton — one row only)
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(SiteSettings, site=falfruit_admin)
+class SiteSettingsAdmin(admin.ModelAdmin):
+    fieldsets = (
+
+        # ── Warning ───────────────────────────────────────────────────────────
+        ("", {
+            "fields": ("site_warning",),
+        }),
+
+        # ── Brand ─────────────────────────────────────────────────────────────
+        ("Brand Identity", {
+            "description": "Your company name, logo, and favicon shown across the whole site.",
+            "fields": (
+                "company_name", "company_tagline",
+                ("logo", "logo_preview"),
+                ("logo_alt_text", "show_logo_image", "show_logo_text"),
+                "favicon",
+            ),
+        }),
+
+        # ── Hero Text ─────────────────────────────────────────────────────────
+        ("Hero — Text, Buttons & Fallback Image", {
+            "description": (
+                "Controls the text overlay on the hero section and the fallback background image. "
+                "Upload additional background images/videos via Hero Photos and Hero Videos below."
+            ),
+            "fields": (
+                "hero_badge_text",
+                "hero_headline",
+                "hero_headline_em",
+                "hero_description",
+                ("hero_cta_primary", "hero_cta_secondary"),
+                "hero_video_enabled",
+                "hero_image",
+            ),
+        }),
+
+        # ── Hero Stats (collapsed) ────────────────────────────────────────────
+        ("Hero Stats", {
+            "classes": ("collapse",),
+            "description": "Three numbers shown at the bottom of the hero section. Leave any label blank to hide that stat.",
+            "fields": (
+                ("stat_1_num", "stat_1_label"),
+                ("stat_2_num", "stat_2_label"),
+                ("stat_3_num", "stat_3_label"),
+            ),
+        }),
+
+        # ── Marquee (collapsed) ───────────────────────────────────────────────
+        ("Scrolling Marquee Strip", {
+            "classes": ("collapse",),
+            "description": "Scrolling text bar below the hero. Separate items with ' · '",
+            "fields": ("marquee_text",),
+        }),
+
+        # ── Contact & Social ──────────────────────────────────────────────────
+        ("Contact & Social Links", {
+            "description": "Used in the footer, WhatsApp widget, and Find Us section.",
+            "fields": (
+                "whatsapp_number",
+                "phone_display",
+                "email",
+                "address",
+                "facebook_url",
+                "instagram_url",
+            ),
+        }),
+
+        # ── Footer (collapsed) ────────────────────────────────────────────────
+        ("⚠️ Footer Details — Dev only, do not touch", {
+            "classes": ("collapse",),
+            "description": "Tagline, copyright line, and small footnote shown in the site footer.",
+            "fields": ("footer_tagline", "copyright_text", "footer_note"),
+        }),
+
+        # ── SEO (collapsed) ───────────────────────────────────────────────────
+        ("⚠️ SEO — Dev only, do not touch", {
+            "classes": ("collapse",),
+            "description": "Page title, meta description, and keywords for search engines.",
+            "fields": ("meta_title", "meta_description", "meta_keywords"),
+        }),
+
+        # ── Analytics (collapsed) ─────────────────────────────────────────────
+        ("⚠️ Analytics — Dev only, do not touch", {
+            "classes": ("collapse",),
+            "description": "Google Analytics 4 Measurement ID. Leave blank to disable tracking.",
+            "fields": ("ga4_measurement_id",),
+        }),
+    )
+
+    readonly_fields = ("logo_preview", "site_warning")
+
+    def site_warning(self, obj):
+        return format_html(
+            '<div style="'
+            'background:#b71c1c;color:#fff;padding:10px 18px;border-radius:5px;'
+            'border-left:6px solid #7f0000;font-size:0.82rem;line-height:1.6;'
+            'box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:flex-start;gap:12px;'
+            'margin-left:-13em;width:calc(100% + 13em);box-sizing:border-box;overflow:hidden;">'
+            '<span style="font-size:1.57rem;flex-shrink:0;margin-top:1px;">⚠️</span>'
+            '<span style="min-width:0;word-wrap:break-word;">'
+            '<strong style="font-size:0.88rem;letter-spacing:0.02em;">'
+            'WARNING — You are editing LIVE production data.</strong> '
+            'Any change you save takes effect on the website <strong>instantly</strong>. '
+            'A single wrong edit can break the homepage, wipe contact details, or take down the entire site. '
+            '<strong>DO NOT TOUCH ANYTHING UNLESS YOU KNOW EXACTLY WHAT YOU ARE DOING.</strong>'
+            '<br>If in doubt — close this page and call the developer.'
+            '</span>'
+            '</div>'
+        )
+    site_warning.short_description = ""
+
+    def changelist_view(self, request, extra_context=None):
+        obj = SiteSettings.load()
+        return HttpResponseRedirect(
+            reverse("admin:core_sitesettings_change", args=[obj.pk])
+        )
+
+    def has_add_permission(self, request):
+        return not SiteSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def logo_preview(self, obj):
+        if obj.logo:
+            return format_html('<img src="{}" style="height:48px; border-radius:4px;"/>', obj.logo.url)
+        return "—"
+    logo_preview.short_description = "Preview"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 2. HERO BACKGROUND MEDIA
+#    ONE place for hero images (Hero Photos) and ONE for hero videos (Hero Videos).
+#    No duplicate image upload anywhere else.
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(HeroPhoto, site=falfruit_admin)
+class HeroPhotoAdmin(admin.ModelAdmin):
+    """
+    Hero background photos — shown when no video is playing.
+    The first active photo (lowest order) is also used as the page CSS background fallback.
+    """
+    list_display  = ("photo_preview", "label", "device", "is_active", "order")
+    list_editable = ("label", "device", "is_active", "order")
+    ordering      = ("order",)
+
+    def photo_preview(self, obj):
+        if obj.photo:
+            return format_html(
+                '<img src="{}" width="140" height="80" style="border-radius:6px; object-fit:cover;"/>',
+                obj.photo.url
+            )
+        return "—"
+    photo_preview.short_description = "Preview"
+
+
+@admin.register(HeroVideo, site=falfruit_admin)
+class HeroVideoAdmin(admin.ModelAdmin):
+    """
+    Hero background videos — played when hero_video_enabled is ON.
+    If no video exists or video is off, Hero Photos are shown instead.
+    """
+    list_display  = ("video_preview", "label", "device", "is_active", "order")
+    list_editable = ("label", "device", "is_active", "order")
+    ordering      = ("order",)
+
+    def video_preview(self, obj):
+        if obj.video:
+            return format_html(
+                '<video src="{}" width="140" height="80" style="border-radius:6px; object-fit:cover;" muted></video>',
+                obj.video.url
+            )
+        return "—"
+    video_preview.short_description = "Preview"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 3. STORE — Products & Categories
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(Category, site=falfruit_admin)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display        = ("name", "slug", "order")
+    list_editable       = ("order",)
+    prepopulated_fields = {"slug": ("name",)}
+    search_fields       = ("name", "slug")
+    ordering            = ("order",)
+
+
+class RecipeIngredientInline(admin.TabularInline):
+    model               = RecipeIngredient
+    fk_name             = "product"
+    extra               = 1
+    classes             = ("collapse",)
+    verbose_name        = "Ingredient Line"
+    verbose_name_plural = "Ingredient Lines"
+    fields              = ("source_product", "quantity", "fixed_cost", "order")
+    autocomplete_fields = ("source_product",)
+
+
+class PriceAdjustmentInline(admin.TabularInline):
+    model               = PriceAdjustment
+    fk_name             = "product"
+    extra               = 1
+    classes             = ("collapse",)
+    verbose_name        = "Adjustment Line"
+    verbose_name_plural = "Adjustment Lines"
+    fields              = ("label", "adjust_type", "value", "source_product", "order")
+    autocomplete_fields = ("source_product",)
+
+
+@admin.register(Product, site=falfruit_admin)
+class ProductAdmin(admin.ModelAdmin):
+    list_display        = ("image_preview", "name", "category", "price_display", "badge", "is_available", "is_active", "order")
+    list_editable       = ("is_available", "is_active", "order", "badge")
+    list_filter         = ("category", "badge", "is_active", "is_available")
+    search_fields       = ("name", "description")
+    ordering            = ("order",)
+    list_select_related = ("category",)
+    inlines             = [RecipeIngredientInline, PriceAdjustmentInline]
+
+    fieldsets = (
+        (None, {
+            "fields": (
+                "name", "category",
+                ("image", "emoji"),
+                ("price", "unit"),
+                "description", "badge",
+                ("is_available", "is_active", "order"),
+            ),
+        }),
+        ("Advanced Pricing", {
+            "classes": ("collapse",),
+            "description": (
+                "Automatically calculate this product's price from ingredient costs and adjustments. "
+                "Enable the checkbox below to apply the calculated price on each save. "
+                "Configure ingredient lines and adjustment lines in the sections beneath."
+            ),
+            "fields": (
+                "auto_price",
+                "recipe_price_preview",
+            ),
+        }),
+    )
+
+    readonly_fields = ("recipe_price_preview",)
+
+    def recipe_price_preview(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        try:
+            price = obj.calculate_recipe_price()
+        except Exception:
+            return "Error calculating"
+        if price == 0:
+            return format_html('<span style="color:#999;">Rs. 0 — add ingredients below</span>')
+        return format_html(
+            '<strong style="color:#2e7d32;font-size:1.05rem;">Rs. {}</strong>',
+            price,
+        )
+    recipe_price_preview.short_description = "Calculated Price Preview"
+
+    def image_preview(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" style="height:36px; border-radius:4px; object-fit:cover;"/>', obj.image.url)
+        return format_html('<span style="font-size:1.4rem">{}</span>', obj.emoji or "🍎")
+    image_preview.short_description = "Photo"
+
+    def price_display(self, obj):
+        label = " ⚙" if obj.auto_price else ""
+        return f"Rs. {obj.price} / {obj.unit}{label}"
+    price_display.short_description = "Price"
+    price_display.admin_order_field = "price"
+
+
+@admin.register(HowStep, site=falfruit_admin)
+class HowStepAdmin(admin.ModelAdmin):
+    """How It Works — step cards"""
+    list_display       = ("number", "icon", "title")
+    list_display_links = ("title",)
+    list_editable      = ("number",)
+    ordering           = ("number",)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 5. BRANCHES
+# ══════════════════════════════════════════════════════════════════════════════
+
+class BranchDetailInline(admin.TabularInline):
+    model  = BranchDetail
+    extra  = 1
+    fields = ("icon", "label", "value", "is_active", "order")
+
+
+@admin.register(Branch, site=falfruit_admin)
+class BranchAdmin(admin.ModelAdmin):
+    list_display  = ("name", "phone", "address", "operating_hours", "is_active", "order")
+    list_editable = ("is_active", "order")
+    list_filter   = ("is_active",)
+    search_fields = ("name", "address", "phone", "operating_hours")
+    inlines       = [BranchDetailInline]
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 6. ORDERS
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.action(description="Export to Excel")
+def export_orders_excel(modeladmin, request, queryset):
+    import re as _re
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    if not queryset.exists():
+        queryset = Order.objects.order_by("-created_at")
+
+    # ── PARSER ────────────────────────────────────────────────────────────────
+    def parse_summary(text):
+        location  = ""
+        items     = []
+        addons    = []
+        in_addons = False
+        for line in (text or "").splitlines():
+            line = line.strip()
+            if line.startswith("Location:"):
+                location = line[len("Location:"):].strip()
+            elif line == "Add-ons:":
+                in_addons = True
+            elif line.startswith("•"):
+                content = line[1:].strip()
+                if in_addons:
+                    m = _re.match(r'^(.+?)\s*—\s*Rs\.\s*(\d+)\s*$', content)
+                    if m:
+                        addons.append((m.group(1).strip(), "", int(m.group(2))))
+                    else:
+                        addons.append((content, "", 0))
+                else:
+                    m = _re.match(r'^(.+?)\s*\(([^)]+)\)\s*—\s*(Rs\.\s*\d+)\s*$', content)
+                    if m:
+                        items.append((m.group(1).strip(), m.group(2).strip(), m.group(3).strip()))
+                    else:
+                        items.append((content, "", ""))
+        return location, items, addons
+
+    # ── WORKBOOK ──────────────────────────────────────────────────────────────
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Orders"
+
+    # ── COLUMN WIDTHS ─────────────────────────────────────────────────────────
+    col_widths = [18, 16, 16, 14, 20, 28, 14, 14, 12, 14, 14, 8]
+    for i, w in enumerate(col_widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+
+    # ── STYLE HELPERS ─────────────────────────────────────────────────────────
+    hdr_font  = Font(name="Arial", size=10, bold=True, color="1C3A1C")
+    hdr_fill  = PatternFill(fill_type="solid", fgColor="D9EAD3")
+    hdr_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    def _f(bold=False, italic=False, color="000000"):
+        return Font(name="Arial", size=9, bold=bold, italic=italic, color=color)
+
+    def _a(h="center", v="center"):
+        return Alignment(horizontal=h, vertical=v, wrap_text=False)
+
+    T = Side(style="thin",   color="AAAAAA")   # thin inner separator
+    M = Side(style="medium", color="000000")   # medium outer border
+
+    def _b(top=None, bottom=None, left=None, right=None):
+        return Border(top=top, bottom=bottom, left=left, right=right)
+
+    # ── HEADER ROW ────────────────────────────────────────────────────────────
+    headers = [
+        "Order Code", "Date & Time", "Customer Name", "Phone",
+        "Location", "Item", "Qty / Weight", "Item Price",
+        "Total (Rs.)", "Status", "Branch", "Active",
+    ]
+    for col, hdr in enumerate(headers, start=1):
+        c = ws.cell(row=1, column=col, value=hdr)
+        c.font      = hdr_font
+        c.fill      = hdr_fill
+        c.alignment = hdr_align
+    ws.row_dimensions[1].height = 24
+
+    # ── DATA ──────────────────────────────────────────────────────────────────
+    current_row = 2
+
+    for order in queryset:
+        location, items, addons = parse_summary(order.items_summary)
+        all_lines = [("item", *i) for i in items] + [("addon", *a) for a in addons]
+        if not all_lines:
+            all_lines = [("item", order.items_summary or "", "", "")]
+
+        n_rows    = len(all_lines)
+        start_row = current_row
+        end_row   = start_row + n_rows - 1
+        single    = (n_rows == 1)
+        dt_naive  = timezone.localtime(order.created_at).replace(tzinfo=None)
+
+        # ── Write cell values ─────────────────────────────────────────────────
+        for i, line_data in enumerate(all_lines):
+            row      = current_row
+            is_first = (i == 0)
+            is_addon = (line_data[0] == "addon")
+            item_name, item_qty, item_price = line_data[1], line_data[2], line_data[3]
+
+            ws.row_dimensions[row].height = 17
+
+            if is_first:
+                c = ws.cell(row=row, column=1, value=order.order_code or "")
+                c.font = _f(bold=True); c.alignment = _a()
+                c = ws.cell(row=row, column=2, value=dt_naive)
+                c.font = _f(bold=True); c.number_format = r'dd/mm/yyyy\ hh:mm'; c.alignment = _a()
+                c = ws.cell(row=row, column=3, value=order.customer_name)
+                c.font = _f(bold=True); c.alignment = _a()
+                c = ws.cell(row=row, column=4, value=order.customer_phone)
+                c.font = _f(bold=True); c.alignment = _a()
+                c = ws.cell(row=row, column=9, value=float(order.total_price))
+                c.font = _f(bold=True); c.number_format = "#,##0"; c.alignment = _a()
+                c = ws.cell(row=row, column=10, value=order.get_status_display())
+                c.font = _f(); c.alignment = _a()
+                c = ws.cell(row=row, column=11, value=order.branch.name if order.branch else "")
+                c.font = _f(); c.alignment = _a()
+                c = ws.cell(row=row, column=12, value="Yes" if order.is_active else "No")
+                c.font = _f(); c.alignment = _a()
+
+            c = ws.cell(row=row, column=5, value=location if is_first else None)
+            c.font = _f(bold=True, color="2D5016") if is_first else _f()
+            c.alignment = _a()
+
+            c = ws.cell(row=row, column=6, value=item_name)
+            c.font = _f(italic=is_addon, color="666666" if is_addon else "000000")
+            c.alignment = _a(h="left")
+
+            c = ws.cell(row=row, column=7, value=item_qty)
+            c.font = _f(italic=is_addon, color="666666" if is_addon else "000000")
+            c.alignment = _a()
+
+            if is_addon:
+                try:
+                    price_val = int(item_price) if item_price != "" else 0
+                except (ValueError, TypeError):
+                    price_val = item_price
+                c = ws.cell(row=row, column=8, value=price_val)
+                c.font = _f(italic=True, color="666666")
+            else:
+                c = ws.cell(row=row, column=8, value=item_price)
+                c.font = _f()
+            c.alignment = _a()
+
+            current_row += 1
+
+        # ── Merge vertically for multi-row orders ─────────────────────────────
+        if not single:
+            for col in [1, 2, 3, 4, 9, 10, 11, 12]:
+                ws.merge_cells(
+                    start_row=start_row, start_column=col,
+                    end_row=end_row,     end_column=col,
+                )
+
+        # ── Apply borders ─────────────────────────────────────────────────────
+        #
+        # Merged cols (A,B,C,D,I,J,K,L): border set on anchor only.
+        #   top    = always medium (outer box top edge)
+        #   bottom = medium for single-row orders, thin for multi-row merged cell
+        #   left   = medium on col A, thin elsewhere
+        #   right  = medium on col L, thin elsewhere
+        #
+        for col in [1, 2, 3, 4, 9, 10, 11, 12]:
+            left  = M if col == 1  else T
+            right = M if col == 12 else T
+            bot   = M if single else T
+            ws.cell(row=start_row, column=col).border = _b(top=M, bottom=bot, left=left, right=right)
+            ws.cell(row=start_row, column=col).alignment = _a()
+
+        # Non-merged cols (E,F,G,H): border per row.
+        #
+        #   Col E (location):
+        #     top    = medium on first row, none on middle/last
+        #     bottom = medium on first and last rows, none on middle rows
+        #
+        #   Cols F,G,H (item cols — always have inner thin borders):
+        #     top    = medium on first row, thin on middle/last
+        #     bottom = medium on last row (including single), thin on first/middle
+        #
+        for i in range(n_rows):
+            row      = start_row + i
+            is_first = (i == 0)
+            is_last  = (i == n_rows - 1)
+
+            top_e = M if is_first              else None
+            bot_e = M if (is_first or is_last) else None
+            ws.cell(row=row, column=5).border = _b(top=top_e, bottom=bot_e, left=T, right=T)
+
+            top_fgh = M if is_first else T
+            bot_fgh = M if is_last  else T
+            for col in [6, 7, 8]:
+                ws.cell(row=row, column=col).border = _b(top=top_fgh, bottom=bot_fgh, left=T, right=T)
+
+    ws.freeze_panes = "A2"
+
+    date_str = timezone.localdate().strftime("%Y%m%d")
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = f'attachment; filename="falfruit_orders_{date_str}.xlsx"'
+    wb.save(response)
+    return response
+
+
+@admin.register(Order, site=falfruit_admin)
+class OrderAdmin(admin.ModelAdmin):
+    list_display        = ("order_code", "id", "customer_name", "customer_phone", "branch", "total_price", "order_preview", "status", "is_active", "created_at")
+    list_editable       = ("status", "is_active")
+    list_filter         = ("status", "is_active", "branch")
+    search_fields       = ("order_code", "customer_name", "customer_phone", "items_summary")
+    readonly_fields     = ("order_code", "created_at")
+    date_hierarchy      = "created_at"
+    list_select_related = ("branch",)
+    actions             = [export_orders_excel]
+
+    def order_preview(self, obj):
+        return Truncator(obj.items_summary).chars(60)
+    order_preview.short_description = "Items"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 7. REVIEWS & FEEDBACK
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(Testimonial, site=falfruit_admin)
+class TestimonialAdmin(admin.ModelAdmin):
+    list_display  = ("author_name", "author_location", "stars", "review_preview", "is_active", "order")
+    list_editable = ("is_active", "order")
+    list_filter   = ("stars", "is_active")
+    search_fields = ("author_name", "author_location")
+
+    def review_preview(self, obj):
+        return Truncator(obj.text).chars(55)
+    review_preview.short_description = "Review"
+
+
+@admin.action(description="Approve & push to Testimonials")
+def approve_feedback(modeladmin, request, queryset):
+    for obj in queryset:
+        obj.approve()
+
+
+@admin.register(FeedbackSubmission, site=falfruit_admin)
+class FeedbackSubmissionAdmin(admin.ModelAdmin):
+    list_display    = ("name", "phone", "stars", "short_message", "is_approved", "created_at")
+    list_filter     = ("stars", "is_approved")
+    search_fields   = ("name", "phone")
+    readonly_fields = ("name", "phone", "stars", "message", "created_at")
+    actions         = [approve_feedback]
+    ordering        = ("-created_at",)
+
+    def short_message(self, obj):
+        return Truncator(obj.message).chars(60)
+    short_message.short_description = "Message"
+
+    def has_add_permission(self, request):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 8. FOOTER NAVIGATION
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(FooterLink, site=falfruit_admin)
+class FooterLinkAdmin(admin.ModelAdmin):
+    list_display  = ("label", "column", "url", "order", "open_new_tab")
+    list_editable = ("order", "open_new_tab")
+    list_filter   = ("column",)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 9. CART ADD-ONS / PRICING EXTRAS
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(PricingExtra, site=falfruit_admin)
+class PricingExtraAdmin(admin.ModelAdmin):
+    """
+    Admin-controlled fixed cart charges applied to every order.
+    Toggle is_active to show/hide without deleting. Use order to control display order.
+    """
+    list_display  = ("name", "price_display", "is_active", "order")
+    list_editable = ("is_active", "order")
+    list_filter   = ("is_active",)
+    search_fields = ("name",)
+    ordering      = ("order", "name")
+
+    def price_display(self, obj):
+        return format_html("Rs. {}", obj.price)
+    price_display.short_description = "Price"
+    price_display.admin_order_field = "price"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 10. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
+# ══════════════════════════════════════════════════════════════════════════════
+
+falfruit_admin.register(User,  UserAdmin)
+falfruit_admin.register(Group, GroupAdmin)

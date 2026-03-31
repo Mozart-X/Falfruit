@@ -1,0 +1,1114 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Falfruit – main.js
+   ───────────────────────────────────────────────────────────────────────── */
+
+(function() {
+"use strict";
+
+// ── CONFIG ────────────────────────────────────────────────────────────────
+const ROOT = document.getElementById("app-root");
+const WHATSAPP = ROOT.dataset.whatsapp || "";
+
+// ── CART STATE ────────────────────────────────────────────────────────────
+const CART_TTL = 6 * 60 * 60 * 1000; // 6 hours
+let cart = [];
+
+// ── PRICING EXTRAS STATE ──────────────────────────────────────────────────
+let extrasData = [];  // [{id, name, price}] — loaded from window.PRICING_EXTRAS, always applied
+try {
+  const savedCart = localStorage.getItem("falfruit_cart");
+  const savedAt   = parseInt(localStorage.getItem("falfruit_cart_ts") || "0");
+  if (savedCart && (Date.now() - savedAt) < CART_TTL) {
+    cart = JSON.parse(savedCart);
+  } else {
+    localStorage.removeItem("falfruit_cart");
+    localStorage.removeItem("falfruit_cart_ts");
+  }
+} catch (e) {
+  // Silent fail for cart loading
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────
+function debounce(fn, ms) {
+  let timer;
+  return function(...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), ms);
+  };
+}
+
+function escapeHTML(str) {
+  if (str === null || str === undefined) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+
+function showToast(message, type = "premium") {
+  let container = document.getElementById("toast-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    document.body.appendChild(container);
+  }
+
+  // No stacking — replace any existing toast immediately
+  container.innerHTML = "";
+
+  const toast = document.createElement("div");
+  toast.className = `toast toast-${type}`;
+  toast.innerHTML = `
+    <div class="toast-content">
+      <span class="toast-icon">${type === 'error' ? '✖' : '✨'}</span>
+      <span class="toast-msg">${escapeHTML(message)}</span>
+    </div>
+  `;
+
+  container.appendChild(toast);
+  setTimeout(() => toast.classList.add("show"), 10);
+  setTimeout(() => {
+    toast.classList.remove("show");
+    setTimeout(() => toast.remove(), 300);
+  }, 2000);
+}
+
+// ── NAV SCROLL ────────────────────────────────────────────────────────────
+(function() {
+  var navbar    = document.getElementById("navbar");
+  var hero      = document.getElementById("hero");
+  // Cache threshold — hero height never changes during scroll, only on resize.
+  // Reading hero.offsetHeight inside the scroll handler forces a synchronous
+  // layout flush on every scroll event (60+ times/sec) = main-thread jank.
+  var threshold = hero ? hero.offsetHeight - 60 : 500;
+
+  function checkNav() {
+    navbar.classList.toggle("scrolled", window.scrollY >= threshold);
+  }
+
+  function updateThreshold() {
+    threshold = hero ? hero.offsetHeight - 60 : 500;
+    checkNav();
+  }
+
+  window.addEventListener("scroll", checkNav, { passive: true });
+
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") updateThreshold();
+  });
+  window.addEventListener("pageshow", updateThreshold);
+  window.addEventListener("resize", debounce(updateThreshold, 80), { passive: true });
+})();
+
+// ── HERO VIDEO ────────────────────────────────────────────────────────────
+(function initHeroVideo() {
+  var hero = document.getElementById("hero");
+  if (!hero) return;
+  if (hero.dataset.videoEnabled !== "true") return;
+
+  // Only skip video on genuinely slow connections — core count alone shouldn't block mobile phones.
+  // If the device can't actually play it, play().catch(restorePhoto) handles the fallback.
+  var conn = navigator.connection || {};
+  var slowConn = conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g';
+  if (slowConn || !document.createElement("video").canPlayType) return;
+
+  var isMobile   = window.innerWidth <= 768;
+  var mobileRaw  = (hero.dataset.videosMobile || "").trim();
+  var desktopRaw = (hero.dataset.videos || "").trim();
+  var raw        = (isMobile && mobileRaw) ? mobileRaw : desktopRaw;
+  if (!raw) return;
+  var urls = raw.split("|").filter(Boolean);
+  if (!urls.length) return;
+
+  var url        = urls[Math.floor(Math.random() * urls.length)];
+  var originalBg = hero.getAttribute("style") || "";
+  var XFADE      = 1.2;   // seconds before end to start crossfade
+  var crossfading = false;
+  var revealed    = false;
+  var active, idle, io;
+
+  function makeVid(zIdx) {
+    var v = document.createElement("video");
+    v.className   = "hero-video-bg";
+    v.muted       = true;
+    // iOS Safari checks the HTML *content attribute* for autoplay permission,
+    // not the JS IDL property (v.muted = true). Without setAttribute the video
+    // is treated as unmuted → autoplay blocked → video never plays on iPhone.
+    v.setAttribute("muted", "");
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.setAttribute("preload", "auto");
+    v.setAttribute("disablepictureinpicture", "");
+    v.setAttribute("disableremoteplayback", "");
+    v.style.opacity    = "0";
+    v.style.zIndex     = zIdx;
+    v.style.transition = "opacity " + XFADE + "s ease";
+    var src = document.createElement("source");
+    src.src  = url;
+    src.type = "video/mp4";
+    v.appendChild(src);
+    return v;
+  }
+
+  function restorePhoto() {
+    if (io) io.disconnect();
+    if (active) active.remove();
+    if (idle)   idle.remove();
+    hero.style.cssText = originalBg;
+  }
+
+  // Shared timeupdate handler — fades active out while idle is already opaque underneath.
+  // This keeps combined opacity at 1.0 throughout — background never bleeds through.
+  function onTimeUpdate() {
+    if (this !== active || crossfading || !this.duration) return;
+    if (this.duration < XFADE * 2) return;           // video too short — skip
+    if (this.duration - this.currentTime > XFADE) return;
+    crossfading = true;
+    idle.currentTime = 0;
+    idle.play().catch(function() {});
+    // Show incoming video instantly underneath (no transition) — background never shows through
+    idle.style.transition = "none";
+    idle.style.opacity    = "1";
+    // Fade outgoing video out on top — seamless dissolve
+    active.style.transition = "opacity " + XFADE + "s ease";
+    active.style.opacity    = "0";
+    setTimeout(function() {
+      active.pause();
+      active.currentTime = 0;
+      var tmp = active; active = idle; idle = tmp;
+      crossfading = false;
+    }, XFADE * 1000 + 80);
+  }
+
+  var vidA = makeVid(1);  // active — rendered on top
+  var vidB = makeVid(0);  // idle   — behind
+
+  // Reveal active on first "playing" — NOT "canplay".
+  // iOS Safari fires canplay as a data-buffering signal even when autoplay is blocked.
+  // Using canplay caused: photos stopped → video revealed → video actually blocked → black frame.
+  // "playing" only fires when the browser is genuinely rendering video frames, so if iOS
+  // blocks autoplay this handler never runs and the photo slideshow keeps going as fallback.
+  vidA.addEventListener("playing", function onReveal() {
+    if (revealed) return;
+    revealed = true;
+    vidA.removeEventListener("playing", onReveal);
+    vidA.style.transition = "opacity 1.4s ease";
+    vidA.style.opacity    = "1";
+    // Hand off: fade out photo layers that were showing while video loaded
+    if (typeof window._heroPhotoStop === "function") window._heroPhotoStop();
+    // Remove the CSS background photo — prevents it from bleeding through during video crossfades.
+    // (at crossfade midpoint both videos are ~50% opacity → bg bleeds through at ~25%)
+    // The bg is set via --hero-bg CSS variable on the inline style, so removeProperty is required.
+    hero.style.removeProperty("--hero-bg");
+    hero.style.backgroundColor = "#0a2e18"; /* dark green solid fallback behind videos */
+  });
+  vidA.addEventListener("loadedmetadata", function() {
+    if (this.videoHeight > this.videoWidth) this.classList.add("is-portrait");
+  });
+  vidA.addEventListener("stalled", function() {
+    setTimeout(function() { if (active && active.readyState < 3) active.load(); }, 3000);
+  });
+  vidB.addEventListener("stalled", function() {
+    setTimeout(function() { if (idle && idle.readyState < 3) idle.load(); }, 3000);
+  });
+  vidA.addEventListener("timeupdate", onTimeUpdate);
+  vidB.addEventListener("timeupdate", onTimeUpdate);
+  vidA.addEventListener("error", restorePhoto);
+  vidB.addEventListener("error", restorePhoto);
+
+  window.addEventListener("offline", restorePhoto, { once: true });
+
+  document.addEventListener("visibilitychange", function() {
+    if (!active) return;
+    if (document.hidden) active.pause();
+    else active.play().catch(function() {});
+  });
+
+  if ("IntersectionObserver" in window) {
+    io = new IntersectionObserver(function(entries) {
+      if (entries[0].isIntersecting) active.play().catch(function() {});
+      else active.pause();
+    }, { threshold: 0.05 });
+    io.observe(hero);
+  }
+
+  active = vidA;
+  idle   = vidB;
+  hero.insertBefore(vidB, hero.firstChild);
+  hero.insertBefore(vidA, hero.firstChild);
+
+  // Load + play after page is idle — don't block critical resources
+  function startVideo() {
+    vidA.load();
+    vidB.load();
+    vidA.play().catch(restorePhoto);
+  }
+  if ("requestIdleCallback" in window) {
+    requestIdleCallback(startVideo, { timeout: 1500 });
+  } else {
+    setTimeout(startVideo, 300);
+  }
+})();
+
+// ── HERO PHOTO SLIDESHOW ──────────────────────────────────────────────────
+(function initHeroPhotoSlideshow() {
+  var hero = document.getElementById("hero");
+  if (!hero) return;
+
+  var isMobile    = window.innerWidth <= 768;
+  var mobileRaw   = (hero.dataset.photosMobile || "").trim();
+  var desktopRaw  = (hero.dataset.photos || "").trim();
+  var raw         = (isMobile && mobileRaw) ? mobileRaw : desktopRaw;
+  if (!raw) return;
+
+  var urls = raw.split("|").filter(Boolean);
+  if (urls.length < 1) return;
+
+  // Always show photos on first load — if video is also enabled, the video canplay
+  // handler calls window._heroPhotoStop() to hand off cleanly once the video is ready.
+  var isLowTier = document.documentElement.classList.contains("tier-low");
+
+  // Shuffle for randomness
+  for (var i = urls.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = urls[i]; urls[i] = urls[j]; urls[j] = tmp;
+  }
+
+  var INTERVAL   = 5000; // ms between slides
+  var FADE_MS    = 1600; // cross-fade duration
+  var idx        = 0;
+  var timer      = null;
+  var paused     = false;
+
+  // Two img layers — A/B flip for seamless cross-fade
+  function makeLayer(zIndex) {
+    var img = document.createElement("img");
+    img.className = "hero-photo-bg";
+    img.style.zIndex = zIndex;
+    img.style.opacity = "0";
+    img.setAttribute("aria-hidden", "true");
+    img.setAttribute("decoding", "async");
+    return img;
+  }
+
+  // z-index 1/2 — sit above video layers (vidB=0, vidA=1) but below hero-left (z-index 5)
+  // advance() also uses 1/2 so these stay consistent throughout the slideshow
+  var layerA = makeLayer(1);
+  var layerB = makeLayer(2);
+  hero.insertBefore(layerA, hero.firstChild);
+  hero.insertBefore(layerB, hero.firstChild);
+
+  var active = layerB;  // starts on top
+  var behind = layerA;
+
+  function preload(url, cb) {
+    var img = new Image();
+    img.onload = cb;
+    img.onerror = cb; // still advance on error
+    img.src = url;
+  }
+
+  function showSlide(url, layer, onReady) {
+    layer.src = url;
+    layer.onload = onReady;
+    layer.onerror = onReady;
+  }
+
+  function advance() {
+    if (paused) return;
+    var nextIdx  = (idx + 1) % urls.length;
+    var nextUrl  = urls[nextIdx];
+    var incoming = behind; // swap roles
+    var outgoing = active;
+
+    // Load next image into the behind layer, then cross-fade
+    showSlide(nextUrl, incoming, function() {
+      // Bring incoming to front and fade in — keep outgoing at full opacity
+      // so combined brightness stays at 100% throughout (no dark dip)
+      incoming.style.zIndex     = "2";
+      outgoing.style.zIndex     = "1";
+      outgoing.style.transition = "none";
+      outgoing.style.opacity    = "1";
+      incoming.style.transition = "opacity " + (FADE_MS / 1000) + "s ease";
+      incoming.style.opacity    = "1";
+
+      // Once incoming is fully visible, hide outgoing
+      var _out = outgoing;
+      setTimeout(function() { _out.style.opacity = "0"; }, FADE_MS);
+
+      active = incoming;
+      behind = outgoing;
+      idx    = nextIdx;
+
+      // Preload the one after next
+      if (urls.length > 2) preload(urls[(nextIdx + 1) % urls.length], function() {});
+    });
+  }
+
+  function startTimer() { timer = setInterval(advance, INTERVAL); }
+  function stopTimer()  { if (timer) { clearInterval(timer); timer = null; } }
+
+  // Show first slide immediately, no transition
+  layerB.style.transition = "none";
+  layerB.src = urls[0];
+  layerB.onload = function() {
+    layerB.style.opacity = "1";
+    startTimer();
+    // Preload second
+    if (urls.length > 1) preload(urls[1], function() {});
+  };
+
+  // Export stop function — called by video canplay to hand off cleanly
+  window._heroPhotoStop = function() {
+    stopTimer();
+    paused = true;
+    layerA.style.transition = "opacity 1.4s ease";
+    layerB.style.transition = "opacity 1.4s ease";
+    layerA.style.opacity = "0";
+    layerB.style.opacity = "0";
+    setTimeout(function() {
+      if (layerA.parentNode) layerA.remove();
+      if (layerB.parentNode) layerB.remove();
+    }, 1500);
+  };
+
+  // Pause when tab hidden — but only restart if layers are still in DOM
+  // (_heroPhotoStop removes layers; restarting after that would operate on detached nodes)
+  function slideshowActive() { return !!(layerA.parentNode || layerB.parentNode); }
+
+  document.addEventListener("visibilitychange", function() {
+    if (document.hidden) { paused = true; stopTimer(); }
+    else if (slideshowActive()) { paused = false; startTimer(); }
+  });
+
+  // Pause when hero scrolled out of view
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function(entries) {
+      if (entries[0].isIntersecting && slideshowActive()) { paused = false; startTimer(); }
+      else { paused = true; stopTimer(); }
+    }, { threshold: 0.05 }).observe(hero);
+  }
+})();
+
+// ── HAMBURGER ─────────────────────────────────────────────────────────────
+function toggleMenu(e) {
+  if (e) e.stopPropagation();
+  const ul = document.querySelector("nav ul");
+  const hamburger = document.querySelector(".hamburger");
+  const isOpen = ul.classList.contains("mobile-open");
+  if (isOpen) {
+    closeMobileMenu();
+  } else {
+    ul.classList.add("mobile-open");
+    hamburger.classList.add("open");
+    document.addEventListener("click", handleOutsideClick);
+  }
+}
+function handleOutsideClick(e) {
+  const ul = document.querySelector("nav ul");
+  const hamburger = document.querySelector(".hamburger");
+  if (!ul.contains(e.target) && !hamburger.contains(e.target)) closeMobileMenu();
+}
+function closeMobileMenu() {
+  const ul = document.querySelector("nav ul");
+  const hamburger = document.querySelector(".hamburger");
+  ul.classList.remove("mobile-open");
+  hamburger.classList.remove("open");
+  document.removeEventListener("click", handleOutsideClick);
+}
+document.querySelectorAll("nav ul a").forEach(link => link.addEventListener("click", closeMobileMenu));
+
+// ── iOS SCROLL LOCK ───────────────────────────────────────────────────────
+// On iOS Safari, overflow:hidden alone doesn't prevent scroll AND breaks position:fixed.
+// The fix: position:fixed on body + save/restore scrollY via body.style.top.
+var _scrollLockCount = 0;
+var _savedScrollY    = 0;
+
+function lockBodyScroll() {
+  _scrollLockCount++;
+  if (_scrollLockCount === 1) {
+    _savedScrollY = window.scrollY;
+    document.body.style.top = "-" + _savedScrollY + "px";
+    document.body.classList.add("scroll-locked");
+  }
+}
+function unlockBodyScroll() {
+  _scrollLockCount = Math.max(0, _scrollLockCount - 1);
+  if (_scrollLockCount === 0) {
+    document.body.classList.remove("scroll-locked");
+    document.body.style.top = "";
+    window.scrollTo(0, _savedScrollY);
+  }
+}
+
+// ── CART LOGIC ────────────────────────────────────────────────────────────
+function saveCart() {
+  try {
+    if (cart.length === 0) {
+      localStorage.removeItem("falfruit_cart");
+      localStorage.removeItem("falfruit_cart_ts");
+    } else {
+      localStorage.setItem("falfruit_cart", JSON.stringify(cart));
+      localStorage.setItem("falfruit_cart_ts", Date.now());
+    }
+  } catch (_) {}
+}
+
+function clearCart() {
+  try {
+    localStorage.removeItem("falfruit_cart");
+    localStorage.removeItem("falfruit_cart_ts");
+  } catch (_) {}
+}
+
+function updateCartUI() {
+  const countEl    = document.getElementById("cart-count");
+  const listEl     = document.getElementById("cart-items-list");
+  const totalEl    = document.getElementById("cart-total-amount");
+  const breakdownEl = document.getElementById("cart-price-breakdown");
+  const toggleBtn  = document.getElementById("cart-bill-toggle");
+
+  // ── Badge count ───────────────────────────────────────────────────────────
+  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+  countEl.textContent = totalItems;
+  countEl.style.display = totalItems > 0 ? "flex" : "none";
+
+  if (cart.length === 0) {
+    listEl.innerHTML = `<p style="text-align:center;color:var(--muted);padding:2rem;">Your cart is empty.</p>`;
+    totalEl.textContent = "Rs. 0";
+    if (breakdownEl) { breakdownEl.innerHTML = ""; breakdownEl.style.display = "none"; }
+    if (toggleBtn) toggleBtn.style.display = "none";
+    saveCart();
+    return;
+  }
+
+  // ── Render product items ──────────────────────────────────────────────────
+  listEl.innerHTML = cart.map((item, idx) => {
+    const media = item.image_url
+      ? `<img src="${escapeHTML(item.image_url)}" class="cart-item-img"/>`
+      : `<span class="cart-item-emoji">${escapeHTML(item.emoji)}</span>`;
+    return `
+      <div class="cart-item">
+        ${media}
+        <div class="cart-item-info">
+          <div class="cart-item-name">${escapeHTML(item.name)}</div>
+          <div class="cart-item-price">${escapeHTML(item.price_main)} / ${escapeHTML(item.price_unit)}</div>
+          <div class="cart-item-qty">
+            <button class="cart-qty-btn" onclick="updateCartItemQty(${idx}, -1)">−</button>
+            <span style="font-weight:700;">${item.qty}</span>
+            <button class="cart-qty-btn" onclick="updateCartItemQty(${idx}, 1)">+</button>
+            <button class="cart-item-remove" onclick="removeCartItem(${idx})">Remove</button>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+
+  // ── Recompute totals from scratch — never incremental ────────────────────
+  const productSubtotal = cart.reduce((sum, item) => {
+    return sum + (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
+  }, 0);
+  const extrasSubtotal = extrasData.reduce((sum, e) => sum + e.price, 0);
+  const grandTotal     = productSubtotal + extrasSubtotal;
+
+  totalEl.textContent = `Rs. ${grandTotal}`;
+
+  // ── Invoice breakdown (always rebuilt, shown/hidden via toggle button) ────
+  if (breakdownEl) {
+    const productRows = cart.map(item => {
+      const lineTotal = (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
+      return `<div class="cart-breakdown-row">
+        <span>${escapeHTML(item.name)} × ${item.qty} ${escapeHTML(item.price_unit)}</span>
+        <span>Rs. ${lineTotal}</span>
+      </div>`;
+    }).join("");
+
+    const extraRows = extrasData.length > 0
+      ? `<div class="cart-breakdown-section-label cart-breakdown-section-extras">Extras</div>` +
+        extrasData.map(e =>
+          `<div class="cart-breakdown-row cart-breakdown-extra-row">
+            <span>${escapeHTML(e.name)}</span>
+            <span>Rs. ${e.price}</span>
+          </div>`
+        ).join("") +
+        `<div class="cart-breakdown-divider"></div>`
+      : `<div class="cart-breakdown-divider"></div>`;
+
+    breakdownEl.innerHTML = `
+      <div class="cart-breakdown-section-label">Products</div>
+      ${productRows}
+      ${extraRows}`;
+  }
+
+  // Show the toggle button whenever cart has items
+  if (toggleBtn) toggleBtn.style.display = "flex";
+
+  saveCart();
+
+  // Sync qty display on product cards
+  document.querySelectorAll("[id^='qty-']").forEach(el => {
+    const id   = parseInt(el.id.split("-")[1]);
+    const item = cart.find(c => c.id === id);
+    el.textContent = item ? item.qty : 0;
+  });
+}
+
+// Global click delegation for dynamically added products
+document.addEventListener("click", e => {
+  const addBtn = e.target.closest(".btn-add-cart");
+  if (addBtn) {
+    e.stopPropagation();
+    addToCartFromBtn(addBtn);
+    return;
+  }
+});
+
+function updateProductQty(id, delta) {
+  // Sync all displays for this ID (e.g. main grid and hero grid)
+  const els = [
+    document.getElementById(`qty-${id}`),
+    document.getElementById(`qty-${id}-hero`)
+  ];
+
+  let newQty = 0;
+  els.forEach(el => {
+    if (!el) return;
+    let current = parseInt(el.textContent) || 0;
+    current = Math.max(0, current + delta);
+    el.textContent = current;
+    newQty = current;
+  });
+
+  // If item is already in cart, keep cart in sync immediately
+  const existing = cart.find(c => c.id === id);
+  if (existing) {
+    if (newQty === 0) {
+      cart = cart.filter(c => c.id !== id);
+    } else {
+      existing.qty = newQty;
+    }
+    updateCartUI();
+  }
+}
+
+function addToCartFromBtn(btn) {
+  const d = btn.dataset;
+  addToCartFromEl(
+    parseInt(d.id),
+    d.name,
+    d.emoji,
+    d.imageUrl || "",
+    d.price,
+    d.priceMain,
+    d.priceUnit,
+    1  // always add 1 per click — quantity adjustable inside the cart
+  );
+}
+
+function addToCartFromEl(id, name, emoji, image_url, price, price_main, price_unit, qty) {
+  qty = (qty && qty > 0) ? qty : 1;
+
+  const existing = cart.find(item => item.id === id);
+  if (existing) {
+    existing.qty += qty;
+    showToast(`${name} added to your cart!`, "premium");
+  } else {
+    cart.push({ id, name, emoji, image_url, price, price_main, price_unit, qty });
+    showToast(`${name} added to your cart!`, "premium");
+  }
+  
+  updateCartUI();
+}
+
+function updateCartItemQty(idx, delta) {
+  cart[idx].qty = Math.max(1, cart[idx].qty + delta);
+  updateCartUI();
+}
+
+function removeCartItem(idx) {
+  cart.splice(idx, 1);
+  updateCartUI();
+}
+
+function toggleCart(forceOpen) {
+  const drawer = document.getElementById("cart-drawer");
+  if (forceOpen === true) {
+    drawer.classList.add("open");
+    lockBodyScroll();
+  } else if (forceOpen === false) {
+    drawer.classList.remove("open");
+    unlockBodyScroll();
+  } else {
+    drawer.classList.toggle("open");
+    if (drawer.classList.contains("open")) lockBodyScroll();
+    else unlockBodyScroll();
+  }
+}
+
+function closeCart(e) {
+  if (!e || e.target.id === "cart-drawer" || e.currentTarget.classList.contains("cart-close")) {
+    toggleCart(false);
+  }
+}
+
+function checkoutWhatsApp() {
+  if (cart.length === 0) return;
+  // Show delivery details modal — customer fills name/phone/location first
+  document.getElementById("checkout-overlay").classList.add("open");
+  lockBodyScroll();
+  // Pre-focus first field
+  setTimeout(() => {
+    const f = document.getElementById("co-name");
+    if (f) f.focus();
+  }, 120);
+}
+
+function handleCheckoutOverlayClick(e) {
+  if (e.target.id === "checkout-overlay") closeCheckoutModal();
+}
+
+function closeCheckoutModal() {
+  document.getElementById("checkout-overlay").classList.remove("open");
+  unlockBodyScroll();
+  // Clear validation error if any
+  const err = document.getElementById("checkout-error");
+  if (err) { err.style.display = "none"; err.textContent = ""; }
+}
+
+async function submitOrder(e) {
+  e.preventDefault();
+
+  const name    = (document.getElementById("co-name").value || "").trim();
+  const phone   = (document.getElementById("co-phone").value || "").trim();
+  const address = (document.getElementById("co-address").value || "").trim();
+  const errEl   = document.getElementById("checkout-error");
+  const btn     = document.getElementById("checkout-submit-btn");
+
+  // Client-side validation
+  if (!name || !phone || !address) {
+    errEl.textContent = "Please fill in all fields before continuing.";
+    errEl.style.display = "block";
+    return;
+  }
+  if (!validatePhone(phone, errEl)) return;
+  errEl.style.display = "none";
+
+  // Recompute from source of truth — never trust a previously displayed value
+  const productSubtotal = cart.reduce((sum, item) => {
+    return sum + (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
+  }, 0);
+  const extrasSubtotal = extrasData.reduce((sum, e) => sum + e.price, 0);
+  const cartTotal      = productSubtotal + extrasSubtotal;
+
+  // Disable button to prevent double-submit
+  btn.disabled = true;
+  btn.textContent = "Saving…";
+
+  // Save order to DB — capture order_code for WhatsApp message prefix
+  let orderCode = "";
+  try {
+    const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
+    const csrfToken = csrfEl ? csrfEl.value : "";
+    const res = await fetch("/api/order/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify({
+        name, phone, address,
+        items: cart,
+        extras: extrasData,
+        total: cartTotal,
+      }),
+    });
+    const resData = await res.json();
+    orderCode = resData.order_code || "";
+  } catch (_) {
+    // Network error — still open WhatsApp, order capture is best-effort
+  }
+
+  // Build WhatsApp message — recomputed totals, never from DOM
+  let msg = orderCode ? `🧾 Order: ${orderCode}\n` : "";
+  msg += `Hello Falfruit, I'd like to place an order:\n\n`;
+  msg += `👤 Name: ${name}\n`;
+  msg += `📞 Phone: ${phone}\n`;
+  msg += `📍 Location: ${address}\n`;
+  msg += `\n*Products:*\n`;
+  cart.forEach(item => {
+    const lineTotal = (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
+    msg += `  • ${item.name} (${item.qty} ${item.price_unit}) — Rs. ${lineTotal}\n`;
+  });
+  if (extrasData.length > 0) {
+    msg += `\n*Extras:*\n`;
+    extrasData.forEach(e => { msg += `  • ${e.name}: Rs. ${e.price}\n`; });
+  }
+  msg += `\n----------------------------\n`;
+  msg += `*Total Estimated: Rs. ${cartTotal}*\n`;
+
+  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
+
+  // Clear cart + close everything
+  cart = [];
+  clearCart();
+  updateCartUI();
+  toggleCart(false);
+  closeCheckoutModal();
+
+  // Reset form for next use
+  document.getElementById("checkout-form").reset();
+  btn.disabled = false;
+  btn.innerHTML = `<svg style="width:18px;height:18px;fill:white;flex-shrink:0;" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> Confirm &amp; Open WhatsApp`;
+
+  showToast("Order sent! We'll confirm shortly on WhatsApp. 🙏", "premium");
+}
+
+// ── PRICING EXTRAS ────────────────────────────────────────────────────────
+
+function loadExtras() {
+  extrasData = window.PRICING_EXTRAS || [];
+}
+
+// ── BILL BREAKDOWN TOGGLE ─────────────────────────────────────────────────
+let _billOpen = false;
+
+function toggleBillBreakdown() {
+  _billOpen = !_billOpen;
+  const breakdown  = document.getElementById("cart-price-breakdown");
+  const label      = document.getElementById("cart-bill-toggle-label");
+  const arrow      = document.getElementById("cart-bill-arrow");
+  if (!breakdown) return;
+  breakdown.style.display = _billOpen ? "block" : "none";
+  if (label) label.textContent = _billOpen ? "Hide Estimated Bill" : "View Estimated Bill";
+  if (arrow) arrow.textContent = _billOpen ? "▴" : "▾";
+}
+
+window.toggleBillBreakdown = toggleBillBreakdown;
+
+// ── PRODUCT FILTERING ─────────────────────────────────────────────────────
+let productCache = {};
+let _filterAbort = null;
+
+async function filterProducts(cat, btn) {
+  document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
+  btn.classList.add("active");
+  const grid = document.getElementById("productsGrid");
+  grid.style.opacity = "0.4";
+
+  if (!productCache[cat]) {
+    // Cancel any in-flight request from a previous rapid click
+    if (_filterAbort) { _filterAbort.abort(); }
+    _filterAbort = new AbortController();
+    try {
+      const res = await fetch(`/api/products/?category=${cat}`, { signal: _filterAbort.signal });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      productCache[cat] = data.products;
+    } catch(e) {
+      if (e.name === "AbortError") return; // superseded by a newer click — do nothing
+      showToast("Couldn't load products. Please try again.", "error");
+      grid.style.opacity = "1";
+      return;
+    }
+  }
+
+  if (productCache[cat]) {
+    renderProducts(productCache[cat]);
+    applyViewMode();
+  }
+  grid.style.opacity = "1";
+  observeFadeIns();
+}
+
+function filterProductsBySearch() {
+  const query = document.getElementById("productSearch").value.toLowerCase();
+  // Use data-slug attribute (not textContent) to match data-category on cards
+  const activeTab = document.querySelector(".filter-tab.active");
+  const catSlug = (activeTab && activeTab.dataset.slug) ? activeTab.dataset.slug : "all";
+  const cards = document.querySelectorAll("#productsGrid .product-card");
+
+  let visibleCount = 0;
+  cards.forEach(card => {
+    const name = card.dataset.name || "";
+    const category = card.dataset.category || "";
+    const matchesQuery = name.includes(query);
+    const matchesCat = (catSlug === "all" || category === catSlug);
+    const visible = matchesQuery && matchesCat;
+    card.style.display = visible ? "flex" : "none";
+    if (visible) visibleCount++;
+  });
+
+  // Remove any previous empty state, then inject if nothing is visible
+  const grid = document.getElementById("productsGrid");
+  const prev = grid.querySelector(".search-empty");
+  if (prev) prev.remove();
+  if (visibleCount === 0 && cards.length > 0) {
+    const el = document.createElement("div");
+    el.className = "search-empty";
+    el.style.gridColumn = "1/-1";
+    el.innerHTML = `<p class="search-empty-emoji">🍃</p><p class="search-empty-title">Not in season just yet</p><p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p>`;
+    grid.appendChild(el);
+  }
+}
+
+function renderProducts(products) {
+  const grid = document.getElementById("productsGrid");
+  if (!products.length) {
+    grid.innerHTML = `<div class="search-empty" style="grid-column:1/-1"><p class="search-empty-emoji">🍃</p><p class="search-empty-title">Not in season just yet</p><p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p></div>`;
+    return;
+  }
+  grid.innerHTML = products.map(p => {
+    const cartItem = cart.find(c => c.id === p.id);
+    const cartQty = cartItem ? cartItem.qty : 0;
+    // Use category_slug (not name) so data-category matches filter tab data-slug
+    const catSlug = p.category_slug || "all";
+
+    return `
+      <div class="product-card fade-in ${!p.is_available ? 'out-of-stock' : ''}" data-name="${escapeHTML(p.name).toLowerCase()}" data-category="${escapeHTML(catSlug)}">
+        <div class="product-img">
+          ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" class="product-photo" loading="lazy" decoding="async"/>` : `<span class="product-emoji-span">${escapeHTML(p.emoji)}</span>`}
+          ${p.badge ? `<div class="product-badge ${escapeHTML(p.badge)}">${escapeHTML(p.badge.toUpperCase())}</div>` : ""}
+        </div>
+        <div class="product-body">
+          <div class="product-category">${escapeHTML(p.category || "")}</div>
+          <div class="product-name">${escapeHTML(p.name)}</div>
+          <div class="product-desc">${escapeHTML(p.desc)}</div>
+          <div class="product-footer">
+            ${p.is_available ? `
+              <div class="product-price">${escapeHTML(p.price_main)} <span>/ ${escapeHTML(p.price_unit)}</span></div>
+              <button type="button" class="btn-add-cart"
+                  data-id="${p.id}" data-name="${escapeHTML(p.name)}" data-emoji="${escapeHTML(p.emoji)}"
+                  data-image-url="${escapeHTML(p.image_url || '')}" data-price="${escapeHTML(p.price)}"
+                  data-price-main="${escapeHTML(p.price_main)}" data-price-unit="${escapeHTML(p.price_unit)}">
+                  Add to Cart
+                </button>
+            ` : `<div class="out-of-stock-label">Out of Stock</div>`}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ── FADE IN OBSERVER ──────────────────────────────────────────────────────
+function observeFadeIns() {
+  const io = new IntersectionObserver(entries => {
+    const toReveal = [];
+    entries.forEach(e => { if (e.isIntersecting) { toReveal.push(e.target); io.unobserve(e.target); } });
+    // Batch classList changes at frame start — prevents style recalc mid-scroll composite
+    if (toReveal.length) requestAnimationFrame(() => toReveal.forEach(el => el.classList.add("visible")));
+  }, { threshold: 0.1 });
+  document.querySelectorAll(".fade-in:not(.visible)").forEach(el => io.observe(el));
+}
+
+// ── PHONE VALIDATION HELPERS ──────────────────────────────────────────────
+function digitsOnly(val) { return val.replace(/\D/g, ""); }
+
+function attachPhoneCounter(inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const counter = document.createElement("span");
+  counter.className = "phone-counter";
+  counter.textContent = "0 / 10 digits";
+  inp.insertAdjacentElement("afterend", counter);
+
+  inp.addEventListener("input", () => {
+    inp.value = digitsOnly(inp.value);
+    const n = inp.value.length;
+    counter.textContent = `${n} / 10 digits`;
+    counter.classList.toggle("phone-counter-ok", n === 10);
+    counter.classList.toggle("phone-counter-bad", n > 0 && n !== 10);
+  });
+}
+
+function validatePhone(phone, errEl) {
+  const digits = digitsOnly(phone);
+  if (digits.length !== 10) {
+    if (errEl) { errEl.textContent = "Phone number must be exactly 10 digits."; errEl.style.display = "block"; }
+    return false;
+  }
+  return true;
+}
+
+// ── JIBBERISH DETECTION ───────────────────────────────────────────────────
+function jibberishError(text) {
+  const t = text.trim();
+  if (t.length < 15) return "Please write at least a brief message (15+ characters).";
+  const words = t.split(/\s+/).filter(w => w.length > 0);
+  if (words.length < 3) return "Please write at least 3 words.";
+  if (/(.)\1{4,}/.test(t)) return "Please write a genuine message.";
+  if (/qwert|asdfg|zxcvb|jkl;|uiop|ghjkl/i.test(t)) return "Please write a genuine message.";
+  const unique = new Set(t.toLowerCase().replace(/\s/g, "")).size;
+  if (unique < 5) return "Please write a genuine message.";
+  return null;
+}
+
+// ── VIEW MODE TOGGLE ──────────────────────────────────────────────────────
+let viewMode = "double";
+try { viewMode = localStorage.getItem("falfruit_view") || "double"; } catch(_) {}
+
+function applyViewMode() {
+  const grid = document.getElementById("productsGrid");
+  const btn  = document.getElementById("viewToggleBtn");
+  if (!grid || !btn) return;
+  const isList = viewMode === "list";
+  // Explicitly add/remove both classes so no stale state can linger
+  grid.classList.remove("view-list", "view-double");
+  grid.classList.add(isList ? "view-list" : "view-double");
+  // Swap icon via explicit class
+  if (isList) {
+    btn.classList.add("is-list");
+  } else {
+    btn.classList.remove("is-list");
+  }
+}
+
+function toggleViewMode() {
+  viewMode = viewMode === "double" ? "list" : "double";
+  applyViewMode();
+  try { localStorage.setItem("falfruit_view", viewMode); } catch(_) {}
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  updateCartUI();
+  observeFadeIns();
+  attachPhoneCounter("co-phone");
+  attachPhoneCounter("fb-phone");
+  applyViewMode();
+  loadExtras();
+});
+
+// ── CART DISCLAIMER ───────────────────────────────────────────────────────
+(function () {
+  var STORAGE_KEY = 'falfruit_disclaimer_hidden';
+
+  function initDisclaimer() {
+    var disclaimer = document.getElementById('cart-disclaimer');
+    var hideBtn    = document.getElementById('cart-disclaimer-hide');
+    if (!disclaimer || !hideBtn) return;
+
+    // Already hidden — suppress instantly, no animation flash
+    if (localStorage.getItem(STORAGE_KEY) === 'true') {
+      disclaimer.style.transition = 'none';
+      disclaimer.classList.add('hidden');
+      return;
+    }
+
+    hideBtn.addEventListener('click', function () {
+      disclaimer.classList.add('hidden');
+      localStorage.setItem(STORAGE_KEY, 'true');
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDisclaimer);
+  } else {
+    initDisclaimer();
+  }
+})();
+
+
+// ── EXPORTS ───────────────────────────────────────────────────────────────
+window.toggleMenu = toggleMenu;
+window.toggleCart = toggleCart;
+window.closeCart = closeCart;
+window.updateProductQty = updateProductQty;
+window.addToCartFromBtn = addToCartFromBtn;
+window.addToCartFromEl = addToCartFromEl;
+window.updateCartItemQty = updateCartItemQty;
+window.removeCartItem = removeCartItem;
+window.checkoutWhatsApp = checkoutWhatsApp;
+window.handleCheckoutOverlayClick = handleCheckoutOverlayClick;
+window.closeCheckoutModal = closeCheckoutModal;
+window.submitOrder = submitOrder;
+window.filterProducts = filterProducts;
+window.toggleViewMode = toggleViewMode;
+window.filterProductsBySearch = debounce(filterProductsBySearch, 250);
+window.toggleWaPopup = () => document.getElementById('wa-popup').classList.toggle('show');
+
+// ── FEEDBACK MODAL ────────────────────────────────────────────────────────
+let fbStarValue = 5;
+
+function openFeedbackModal() {
+  fbStarValue = 5;
+  const modal = document.getElementById("feedback-modal");
+  if (!modal) return;
+  ["fb-name","fb-phone","fb-message"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  setFeedbackStar(5);
+  const msg = document.getElementById("fb-msg");
+  if (msg) { msg.textContent = ""; msg.className = ""; }
+  modal.style.display = "flex";
+  lockBodyScroll();
+}
+
+function closeFeedbackModal() {
+  const modal = document.getElementById("feedback-modal");
+  if (modal) modal.style.display = "none";
+  unlockBodyScroll();
+}
+
+function setFeedbackStar(val) {
+  fbStarValue = val;
+  document.querySelectorAll("#fb-stars .fb-star").forEach((btn, i) => {
+    btn.classList.toggle("active", i < val);
+  });
+}
+
+async function submitFeedback() {
+  const name    = (document.getElementById("fb-name")?.value || "").trim();
+  const phone   = (document.getElementById("fb-phone")?.value || "").trim();
+  const message = (document.getElementById("fb-message")?.value || "").trim();
+  const msg     = document.getElementById("fb-msg");
+
+  if (!name || !phone || !message) {
+    if (msg) { msg.textContent = "Please fill in all fields."; msg.className = "fb-msg-error"; }
+    return;
+  }
+  if (digitsOnly(phone).length !== 10) {
+    if (msg) { msg.textContent = "Phone number must be exactly 10 digits."; msg.className = "fb-msg-error"; }
+    return;
+  }
+  const jibErr = jibberishError(message);
+  if (jibErr) {
+    if (msg) { msg.textContent = jibErr; msg.className = "fb-msg-error"; }
+    return;
+  }
+
+  const btn = document.getElementById("fb-submit-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+
+  try {
+    const res = await fetch("/api/feedback/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+      body: JSON.stringify({ name, phone, stars: fbStarValue, message }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (msg) { msg.textContent = "Thank you! Your feedback has been received."; msg.className = "fb-msg-success"; }
+      ["fb-name","fb-phone","fb-message"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      setTimeout(closeFeedbackModal, 2200);
+    } else {
+      if (msg) { msg.textContent = data.error || "Something went wrong."; msg.className = "fb-msg-error"; }
+    }
+  } catch {
+    if (msg) { msg.textContent = "Network error. Please try again."; msg.className = "fb-msg-error"; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Submit Feedback"; }
+  }
+}
+
+function getCsrfToken() {
+  const cookie = document.cookie.split(";").find(c => c.trim().startsWith("csrftoken="));
+  return cookie ? cookie.split("=")[1].trim() : "";
+}
+
+window.openFeedbackModal  = openFeedbackModal;
+window.closeFeedbackModal = closeFeedbackModal;
+window.setFeedbackStar    = setFeedbackStar;
+window.submitFeedback     = submitFeedback;
+
+})();

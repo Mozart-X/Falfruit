@@ -1,0 +1,24 @@
+{
+  "name": "Falfruit — Fresh Produce",
+  "short_name": "Falfruit",
+  "description": "Premium fresh fruits delivered to your door in Kathmandu, Nepal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4faf4",
+  "theme_color": "#1a6b1f",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/static/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
