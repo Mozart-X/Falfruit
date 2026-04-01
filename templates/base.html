@@ -76,9 +76,14 @@
       <li><a href="/#products">Products</a></li>
       <li><a href="/about/">About</a></li>
       <li><a href="/info/">Delivery & FAQ</a></li>
-{% if branches %}<li><a href="/#branches">Branches</a></li>{% endif %}
       {% if user.is_authenticated %}
-        <li><a href="/dashboard/" class="nav-account">👤 {{ user.first_name|default:user.username }}</a></li>
+        <li class="nav-dropdown">
+          <a href="/dashboard/" class="nav-account nav-dropdown-toggle" onclick="toggleNavDropdown(event)">👤 {{ user.first_name|default:user.username }} <span class="nav-dropdown-caret">▾</span></a>
+          <ul class="nav-dropdown-menu">
+            <li><a href="/dashboard/">Dashboard</a></li>
+            <li><a href="/logout/">Logout</a></li>
+          </ul>
+        </li>
       {% else %}
         <li><a href="/login/" class="nav-account">Login</a></li>
       {% endif %}
@@ -265,5 +270,17 @@
     window.PRICING_EXTRAS = {{ pricing_extras_json|default:"[]"|safe }};
   </script>
   <script src="{% static 'js/main.js' %}"></script>
+  <script>
+  function toggleNavDropdown(e) {
+    var li = e.currentTarget.closest('.nav-dropdown');
+    // On mobile (menu is open), let the link navigate normally to dashboard
+    if (document.querySelector('nav ul').classList.contains('mobile-open')) return;
+    e.preventDefault();
+    li.classList.toggle('active');
+    document.addEventListener('click', function closeDD(ev) {
+      if (!li.contains(ev.target)) { li.classList.remove('active'); document.removeEventListener('click', closeDD); }
+    });
+  }
+  </script>
 </body>
 </html>
