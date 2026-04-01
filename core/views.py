@@ -1,13 +1,17 @@
 import json
 import logging
 import re
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.core.cache import cache
 from django.views.decorators.http import require_POST
+from django.contrib.auth import login, logout, authenticate
+from django.contrib.auth.models import User
+from django.contrib.auth.decorators import login_required
 from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
+    UserProfile, SavedAddress,
     HOME_CACHE_KEY,
 )
 
@@ -86,6 +90,10 @@ def products_api(request):
             "desc":           p.description,
             "badge":          p.badge,
             "is_available":   p.is_available,
+            "freshness_note": p.freshness_note,
+            "best_for":       p.best_for,
+            "product_type":   p.product_type,
+            "is_popular":     p.is_popular,
         }
         for p in qs
     ]
@@ -189,6 +197,185 @@ def feedback_api(request):
         return JsonResponse({"success": True})
     except (json.JSONDecodeError, ValueError, TypeError):
         return JsonResponse({"error": "Invalid request."}, status=400)
+
+
+# ── AUTH VIEWS ────────────────────────────────────────────────────────────────
+
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    error         = None
+    forgot_success = False
+    show_forgot   = False
+
+    if request.method == "POST":
+        action = request.POST.get("action", "login")
+
+        if action == "login":
+            identifier = request.POST.get("identifier", "").strip()
+            password   = request.POST.get("password", "")
+            # Try phone number first (username = cleaned digits), then email lookup
+            user = None
+            clean_id = re.sub(r"\D", "", identifier)
+            if clean_id:
+                user = authenticate(request, username=clean_id, password=password)
+            if not user:
+                try:
+                    u = User.objects.get(email__iexact=identifier)
+                    user = authenticate(request, username=u.username, password=password)
+                except (User.DoesNotExist, User.MultipleObjectsReturned):
+                    pass
+            if user:
+                login(request, user)
+                return redirect(request.GET.get("next") or "dashboard")
+            error = "Incorrect phone/email or password. Please try again."
+
+        elif action == "forgot":
+            show_forgot = True
+            name  = request.POST.get("forgot_name", "").strip()
+            phone = request.POST.get("forgot_phone", "").strip()
+            if not name or not phone:
+                error = "Please enter your name and phone number."
+            else:
+                PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
+                forgot_success = True
+
+    return render(request, "core/login.html", {
+        "error":          error,
+        "forgot_success": forgot_success,
+        "show_forgot":    show_forgot,
+    })
+
+
+def logout_view(request):
+    logout(request)
+    return redirect("home")
+
+
+def register_view(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    error     = None
+    form_data = {}
+
+    if request.method == "POST":
+        name      = request.POST.get("name", "").strip()
+        phone     = re.sub(r"\D", "", request.POST.get("phone", "").strip())
+        email     = request.POST.get("email", "").strip()
+        address   = request.POST.get("address", "").strip()
+        password  = request.POST.get("password", "")
+        password2 = request.POST.get("password2", "")
+
+        form_data = {"name": name, "email": email, "address": address}
+
+        if not name:
+            error = "Full name is required."
+        elif not phone or len(phone) < 7:
+            error = "Please enter a valid phone number (at least 7 digits)."
+        elif User.objects.filter(username=phone).exists():
+            error = "An account with this phone number already exists. Please log in."
+        elif len(password) < 8:
+            error = "Password must be at least 8 characters long."
+        elif not re.search(r"\d", password):
+            error = "Password must contain at least one number."
+        elif password != password2:
+            error = "Passwords do not match."
+        else:
+            user = User.objects.create_user(
+                username=phone,
+                email=email,
+                password=password,
+                first_name=name,
+            )
+            UserProfile.objects.create(user=user, phone=phone, address=address)
+            login(request, user)
+            return redirect("dashboard")
+
+    return render(request, "core/register.html", {"error": error, "form_data": form_data})
+
+
+@login_required
+def dashboard_view(request):
+    profile, _ = UserProfile.objects.get_or_create(
+        user=request.user,
+        defaults={"phone": request.user.username},
+    )
+
+    success_msg = request.session.pop("dash_success", None)
+    error_msg   = request.session.pop("dash_error", None)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "update_profile":
+            name    = request.POST.get("name", "").strip()
+            email   = request.POST.get("email", "").strip()
+            address = request.POST.get("address", "").strip()
+            if not name:
+                request.session["dash_error"] = "Name cannot be empty."
+            else:
+                request.user.first_name = name
+                request.user.email      = email
+                request.user.save(update_fields=["first_name", "email"])
+                profile.address = address
+                profile.save(update_fields=["address"])
+                request.session["dash_success"] = "Profile updated successfully."
+
+        elif action == "change_password":
+            old_pw  = request.POST.get("old_password", "")
+            new_pw  = request.POST.get("new_password", "")
+            new_pw2 = request.POST.get("new_password2", "")
+            if not request.user.check_password(old_pw):
+                request.session["dash_error"] = "Current password is incorrect."
+            elif len(new_pw) < 8:
+                request.session["dash_error"] = "New password must be at least 8 characters."
+            elif not re.search(r"\d", new_pw):
+                request.session["dash_error"] = "New password must include at least one number."
+            elif new_pw != new_pw2:
+                request.session["dash_error"] = "New passwords do not match."
+            else:
+                request.user.set_password(new_pw)
+                request.user.save()
+                login(request, request.user)
+                request.session["dash_success"] = "Password changed successfully."
+
+        elif action == "add_address":
+            label    = request.POST.get("label", "").strip()
+            addr_txt = request.POST.get("address_text", "").strip()
+            if label and addr_txt:
+                SavedAddress.objects.create(user=request.user, label=label, address=addr_txt)
+                request.session["dash_success"] = "Address saved."
+            else:
+                request.session["dash_error"] = "Both label and address are required."
+
+        elif action == "delete_address":
+            addr_id = request.POST.get("address_id")
+            SavedAddress.objects.filter(user=request.user, pk=addr_id).delete()
+            request.session["dash_success"] = "Address removed."
+
+        elif action == "forgot_password":
+            fname  = request.user.get_full_name() or request.user.username
+            fphone = profile.phone
+            PasswordResetRequest.objects.create(name=fname, phone=fphone)
+            request.session["dash_success"] = "Password reset requested. We will contact you on WhatsApp shortly."
+
+        return redirect("dashboard")
+
+    orders = Order.objects.filter(
+        customer_phone=profile.phone
+    ).order_by("-created_at")[:20]
+
+    saved_addresses = SavedAddress.objects.filter(user=request.user)
+
+    return render(request, "core/dashboard.html", {
+        "profile":         profile,
+        "orders":          orders,
+        "saved_addresses": saved_addresses,
+        "success_msg":     success_msg,
+        "error_msg":       error_msg,
+    })
 
 
 def about(request):

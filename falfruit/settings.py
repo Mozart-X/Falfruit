@@ -111,6 +111,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# ── AUTH REDIRECTS ────────────────────────────────────────────────────────────
+LOGIN_URL          = "/login/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/"
+
 # ── DATABASE CONNECTION POOLING ───────────────────────────────────────────────
 # Keeps DB connections alive between requests — big win when switching to Postgres
 CONN_MAX_AGE = 60  # seconds

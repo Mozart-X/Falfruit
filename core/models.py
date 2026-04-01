@@ -271,6 +271,12 @@ class Product(models.Model):
         ("sale",  "🔥 Sale"),
         ("new",   "✨ New"),
     ]
+    TYPE_CHOICES = [
+        ("",        "Unspecified"),
+        ("local",   "🌱 Local"),
+        ("imported","🌍 Imported"),
+        ("organic", "🌿 Organic"),
+    ]
 
     name      = models.CharField(max_length=100)
     category  = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True,
@@ -289,6 +295,23 @@ class Product(models.Model):
     is_active = models.BooleanField(default=True)
     order     = models.PositiveSmallIntegerField(default=0,
                                                   help_text="Lower number = shown first")
+    # ── ENHANCED PRODUCT FIELDS ───────────────────────────────────────────────
+    freshness_note = models.CharField(
+        max_length=120, blank=True, default="",
+        help_text="Short freshness note shown on card, e.g. 'Sourced this morning from Dhading'",
+    )
+    best_for = models.CharField(
+        max_length=100, blank=True, default="",
+        help_text="Comma-separated use tags shown on card, e.g. 'juice, diet, kids, gym'",
+    )
+    product_type = models.CharField(
+        max_length=10, choices=TYPE_CHOICES, blank=True, default="",
+        help_text="Origin type shown as a filter badge.",
+    )
+    is_popular = models.BooleanField(
+        default=False,
+        help_text="Mark as Popular — shown first in recommendations.",
+    )
 
     auto_price = models.BooleanField(
         default=False,
@@ -580,6 +603,9 @@ class Order(models.Model):
                                         related_name="customer_orders",
                                         help_text="Branch handling this order")
     order_code     = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
+    user           = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name="orders",
+                                        help_text="Linked registered user (if logged in when ordering)")
 
     class Meta:
         verbose_name        = "Customer Order"
@@ -623,6 +649,40 @@ class PricingExtra(models.Model):
 
     def __str__(self):
         return f"{self.name} — Rs. {self.price}"
+
+
+# ── USER PROFILES ─────────────────────────────────────────────────────────────
+
+class UserProfile(models.Model):
+    """Extended profile data for registered site users."""
+    user    = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
+    phone   = models.CharField(max_length=20, default="")
+    address = models.CharField(max_length=300, blank=True, default="",
+                                help_text="Default delivery address.")
+
+    class Meta:
+        verbose_name        = "User Profile"
+        verbose_name_plural = "User Profiles"
+
+    def __str__(self):
+        return self.user.get_full_name() or self.user.username
+
+
+class SavedAddress(models.Model):
+    """User-saved delivery addresses for quick reorder."""
+    user       = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="saved_addresses")
+    label      = models.CharField(max_length=60, help_text="e.g. Home, Office, Parents'")
+    address    = models.CharField(max_length=300)
+    is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering            = ["-is_default", "-created_at"]
+        verbose_name        = "Saved Address"
+        verbose_name_plural = "Saved Addresses"
+
+    def __str__(self):
+        return f"{self.label}: {self.address[:60]}"
 
 
 # ── ABOUT PAGE ───────────────────────────────────────────────────────────────

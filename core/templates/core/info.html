@@ -23,7 +23,6 @@
   <a href="#delivery">🚚 Delivery</a>
   <a href="#faq">❓ FAQ</a>
   <a href="#policies">📄 Policies</a>
-  <a href="#reset">🔐 Account Help</a>
 </nav>
 
 <!-- ── DELIVERY INFORMATION ──────────────────────────────────────────────── -->
@@ -168,36 +167,6 @@
   </div>
 </section>
 
-<!-- ── PASSWORD RESET ─────────────────────────────────────────────────────── -->
-<section class="info-section info-section--alt" id="reset">
-  <div class="info-container info-container--narrow">
-    <div class="info-section-header">
-      <span class="section-eyebrow">Account Help</span>
-      <h2 class="info-heading">Forgot Your Password?</h2>
-      <p class="info-section-sub">Submit your name and phone number. Our team will contact you shortly to verify your account and reset your access.</p>
-    </div>
-
-    <form class="reset-form" id="reset-form" onsubmit="submitPasswordReset(event)" novalidate>
-      {% csrf_token %}
-      <div class="reset-field">
-        <label for="reset-name">Your Name</label>
-        <input type="text" id="reset-name" placeholder="e.g. Ram Sharma" required maxlength="100" autocomplete="name"/>
-      </div>
-      <div class="reset-field">
-        <label for="reset-phone">Phone Number</label>
-        <input type="tel" id="reset-phone" placeholder="e.g. 9841234567" required maxlength="15" inputmode="numeric" autocomplete="tel"/>
-      </div>
-      <p id="reset-error" class="reset-error" style="display:none;"></p>
-      <p id="reset-success" class="reset-success" style="display:none;">
-        ✅ Request submitted. We will contact you shortly to verify your account.
-      </p>
-      <button type="submit" class="reset-submit-btn" id="reset-submit-btn">
-        Send Reset Request
-      </button>
-    </form>
-  </div>
-</section>
-
 <!-- ── FIXED BACK TO SHOP ─────────────────────────────────────────────────── -->
 <a href="/#products" class="back-to-shop-btn" aria-label="Back to shop">
   🛒 Back to Shop
@@ -233,51 +202,6 @@ function togglePolicy(btn) {
   }
 }
 
-function submitPasswordReset(e) {
-  e.preventDefault();
-  var btn     = document.getElementById('reset-submit-btn');
-  var errEl   = document.getElementById('reset-error');
-  var okEl    = document.getElementById('reset-success');
-  var name    = document.getElementById('reset-name').value.trim();
-  var phone   = document.getElementById('reset-phone').value.trim();
-
-  errEl.style.display = 'none';
-  okEl.style.display  = 'none';
-
-  if (!name || !phone) {
-    errEl.textContent = 'Please fill in both fields.';
-    errEl.style.display = 'block';
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = 'Sending…';
-
-  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
-  fetch('/api/password-reset/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-    body: JSON.stringify({ name: name, phone: phone }),
-  })
-  .then(function(r) { return r.json(); })
-  .then(function(data) {
-    if (data.success) {
-      okEl.style.display = 'block';
-      document.getElementById('reset-form').reset();
-    } else {
-      errEl.textContent = data.error || 'Something went wrong. Please try again.';
-      errEl.style.display = 'block';
-    }
-    btn.disabled = false;
-    btn.textContent = 'Send Reset Request';
-  })
-  .catch(function() {
-    errEl.textContent = 'Network error. Please try again.';
-    errEl.style.display = 'block';
-    btn.disabled = false;
-    btn.textContent = 'Send Reset Request';
-  });
-}
 </script>
 
 {% endblock %}

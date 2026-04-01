@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block meta %}
+<title>My Account — Falfruit</title>
+<meta name="description" content="Manage your Falfruit account, view orders, and update your profile."/>
+{% endblock %}
+
+{% block content %}
+<section class="dash-page">
+
+  <!-- ── HEADER ─────────────────────────────────────────────────────────────── -->
+  <div class="dash-hero">
+    <div class="dash-hero-inner">
+      <div class="dash-avatar">{{ user.first_name|first|upper }}{{ user.last_name|first|upper|default:user.username|first|upper }}</div>
+      <div class="dash-hero-info">
+        <h1 class="dash-name">{{ user.get_full_name|default:user.username }}</h1>
+        <p class="dash-meta">{{ profile.phone }}{% if user.email %} · {{ user.email }}{% endif %}</p>
+      </div>
+      <a href="/logout/" class="dash-logout-btn">Sign Out</a>
+    </div>
+
+    <!-- Anchor nav -->
+    <nav class="dash-anchors">
+      <a href="#orders">📦 Orders</a>
+      <a href="#addresses">📍 Addresses</a>
+      <a href="#profile">👤 Profile</a>
+      <a href="#security">🔐 Security</a>
+    </nav>
+  </div>
+
+  <div class="dash-body">
+
+    <!-- Flash messages -->
+    {% if success_msg %}
+    <div class="dash-flash dash-flash--ok">✅ {{ success_msg }}</div>
+    {% endif %}
+    {% if error_msg %}
+    <div class="dash-flash dash-flash--err">⚠️ {{ error_msg }}</div>
+    {% endif %}
+
+    <!-- ── ORDERS ────────────────────────────────────────────────────────────── -->
+    <section class="dash-section" id="orders">
+      <h2 class="dash-section-title">Order History</h2>
+
+      {% if orders %}
+      <div class="order-list">
+        {% for order in orders %}
+        <div class="order-card">
+          <div class="order-card-head">
+            <span class="order-code">{{ order.order_code }}</span>
+            <span class="order-status order-status--{{ order.status }}">{{ order.get_status_display }}</span>
+          </div>
+          <div class="order-card-meta">
+            <span>{{ order.created_at|date:"d M Y, g:i A" }}</span>
+            <span class="order-total">Rs. {{ order.total_price|floatformat:0 }}</span>
+          </div>
+          <div class="order-card-summary">{{ order.items_summary|truncatechars:120 }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="dash-empty">
+        <span>🛒</span>
+        <p>No orders yet. Your order history will appear here after you shop.</p>
+        <a href="/#products" class="dash-empty-cta">Shop Now</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- ── SAVED ADDRESSES ───────────────────────────────────────────────────── -->
+    <section class="dash-section" id="addresses">
+      <h2 class="dash-section-title">Saved Addresses</h2>
+
+      {% if saved_addresses %}
+      <div class="address-list">
+        {% for addr in saved_addresses %}
+        <div class="address-card">
+          <div class="address-card-label">
+            <span>{{ addr.label }}</span>
+            {% if addr.is_default %}<span class="address-default-badge">Default</span>{% endif %}
+          </div>
+          <p class="address-card-text">{{ addr.address }}</p>
+          <form method="post" class="address-delete-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_address"/>
+            <input type="hidden" name="address_id" value="{{ addr.pk }}"/>
+            <button type="submit" class="address-delete-btn" onclick="return confirm('Remove this address?')">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="dash-note">No saved addresses yet. Add one below.</p>
+      {% endif %}
+
+      <!-- Add address form -->
+      <details class="dash-details" id="add-address-details">
+        <summary class="dash-details-summary">+ Add New Address</summary>
+        <form method="post" class="dash-inline-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_address"/>
+          <div class="dash-inline-fields">
+            <div class="auth-field">
+              <label>Label</label>
+              <input type="text" name="label" placeholder="e.g. Home, Office" required maxlength="60"/>
+            </div>
+            <div class="auth-field" style="flex:2;">
+              <label>Full Address</label>
+              <textarea name="address_text" rows="2" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu" required maxlength="300"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="dash-save-btn">Save Address</button>
+        </form>
+      </details>
+    </section>
+
+    <!-- ── PROFILE ───────────────────────────────────────────────────────────── -->
+    <section class="dash-section" id="profile">
+      <h2 class="dash-section-title">Edit Profile</h2>
+      <form method="post" class="dash-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_profile"/>
+        <div class="auth-grid-2">
+          <div class="auth-field">
+            <label>Full Name</label>
+            <input type="text" name="name" value="{{ user.first_name }}" required maxlength="100"/>
+          </div>
+          <div class="auth-field">
+            <label>Phone Number <span class="auth-opt">(linked to orders)</span></label>
+            <input type="text" value="{{ profile.phone }}" disabled class="auth-disabled"/>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label>Email Address <span class="auth-opt">(optional)</span></label>
+          <input type="email" name="email" value="{{ user.email }}" maxlength="254"/>
+        </div>
+        <div class="auth-field">
+          <label>Default Delivery Address</label>
+          <textarea name="address" rows="2" maxlength="300">{{ profile.address }}</textarea>
+        </div>
+        <button type="submit" class="dash-save-btn">Save Changes</button>
+      </form>
+    </section>
+
+    <!-- ── SECURITY ──────────────────────────────────────────────────────────── -->
+    <section class="dash-section" id="security">
+      <h2 class="dash-section-title">Security</h2>
+
+      <details class="dash-details">
+        <summary class="dash-details-summary">Change Password</summary>
+        <form method="post" class="dash-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="change_password"/>
+          <div class="auth-field">
+            <label>Current Password</label>
+            <div class="auth-pw-wrap">
+              <input type="password" name="old_password" required autocomplete="current-password"/>
+              <button type="button" class="auth-pw-toggle" onclick="togglePw2(this)" aria-label="Show">👁</button>
+            </div>
+          </div>
+          <div class="auth-grid-2">
+            <div class="auth-field">
+              <label>New Password</label>
+              <div class="auth-pw-wrap">
+                <input type="password" name="new_password" placeholder="Min 8 chars, 1 number" required autocomplete="new-password"/>
+                <button type="button" class="auth-pw-toggle" onclick="togglePw2(this)" aria-label="Show">👁</button>
+              </div>
+            </div>
+            <div class="auth-field">
+              <label>Confirm New Password</label>
+              <div class="auth-pw-wrap">
+                <input type="password" name="new_password2" required autocomplete="new-password"/>
+                <button type="button" class="auth-pw-toggle" onclick="togglePw2(this)" aria-label="Show">👁</button>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="dash-save-btn">Change Password</button>
+        </form>
+      </details>
+
+      <details class="dash-details" style="margin-top:1rem;">
+        <summary class="dash-details-summary">Forgot / Reset Password</summary>
+        <div class="dash-forgot-box">
+          <p>If you've forgotten your password, click below to submit a reset request. Our team will contact you on WhatsApp to verify your identity and provide a new password.</p>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="forgot_password"/>
+            <button type="submit" class="dash-save-btn dash-save-btn--outline">Request Password Reset via WhatsApp</button>
+          </form>
+        </div>
+      </details>
+    </section>
+
+  </div>
+</section>
+
+<script>
+function togglePw2(btn) {
+  var inp = btn.previousElementSibling;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  btn.textContent = inp.type === 'password' ? '👁' : '🙈';
+}
+// Auto-scroll to flash message
+document.addEventListener('DOMContentLoaded', function() {
+  var flash = document.querySelector('.dash-flash');
+  if (flash) flash.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+</script>
+{% endblock %}

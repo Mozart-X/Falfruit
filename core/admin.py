@@ -17,6 +17,7 @@ from .models import (
     Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
+    UserProfile, SavedAddress,
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -29,7 +30,7 @@ _GROUPS = [
                    "AboutPage", "DeliveryInfo", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest"]),
-    ("ADMIN",     ["User", "Group"]),
+    ("USERS",     ["User", "Group", "UserProfile", "SavedAddress"]),
 ]
 
 
@@ -298,6 +299,14 @@ class ProductAdmin(admin.ModelAdmin):
                 ("price", "unit"),
                 "description", "badge",
                 ("is_available", "is_active", "order"),
+            ),
+        }),
+        ("Product Details", {
+            "description": "Extra info shown on product cards for better customer experience.",
+            "fields": (
+                "freshness_note",
+                "best_for",
+                ("product_type", "is_popular"),
             ),
         }),
         ("Advanced Pricing", {
@@ -821,7 +830,37 @@ class PasswordResetRequestAdmin(admin.ModelAdmin):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 15. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
+# 15. USER PROFILES & SAVED ADDRESSES
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(UserProfile, site=falfruit_admin)
+class UserProfileAdmin(admin.ModelAdmin):
+    list_display  = ("user", "phone", "short_address")
+    search_fields = ("user__first_name", "user__email", "phone")
+    readonly_fields = ("user",)
+
+    def short_address(self, obj):
+        return Truncator(obj.address).chars(60) or "—"
+    short_address.short_description = "Default Address"
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(SavedAddress, site=falfruit_admin)
+class SavedAddressAdmin(admin.ModelAdmin):
+    list_display  = ("user", "label", "short_address", "is_default", "created_at")
+    list_filter   = ("is_default",)
+    search_fields = ("user__first_name", "user__email", "label", "address")
+    readonly_fields = ("created_at",)
+
+    def short_address(self, obj):
+        return Truncator(obj.address).chars(60)
+    short_address.short_description = "Address"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 16. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
 # ══════════════════════════════════════════════════════════════════════════════
 
 falfruit_admin.register(User,  UserAdmin)
