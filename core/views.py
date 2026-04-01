@@ -5,7 +5,11 @@ from django.shortcuts import render
 from django.http import JsonResponse
 from django.core.cache import cache
 from django.views.decorators.http import require_POST
-from .models import Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra, HOME_CACHE_KEY
+from .models import (
+    Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
+    AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
+    HOME_CACHE_KEY,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -184,6 +188,54 @@ def feedback_api(request):
         )
         return JsonResponse({"success": True})
     except (json.JSONDecodeError, ValueError, TypeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+
+
+def about(request):
+    about_page = AboutPage.load()
+    about_images = list(about_page.images.order_by("order"))
+    # Pull a few active products as freshness credibility examples
+    sample_products = list(
+        Product.objects.filter(is_active=True, badge="fresh").select_related("category")[:4]
+    )
+    if not sample_products:
+        sample_products = list(
+            Product.objects.filter(is_active=True).select_related("category")[:4]
+        )
+    return render(request, "core/about.html", {
+        "about": about_page,
+        "about_images": about_images,
+        "sample_products": sample_products,
+    })
+
+
+def info(request):
+    delivery = DeliveryInfo.load()
+    faqs     = list(FAQItem.objects.filter(is_active=True))
+    policy   = PolicyPage.load()
+    return render(request, "core/info.html", {
+        "delivery": delivery,
+        "faqs":     faqs,
+        "policy":   policy,
+    })
+
+
+@require_POST
+def password_reset_api(request):
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_pwreset_{ip}", 3, 3600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    try:
+        data  = json.loads(request.body)
+        name  = (data.get("name") or "").strip()
+        phone = (data.get("phone") or "").strip()
+        if not name or not phone:
+            return JsonResponse({"error": "Name and phone number are required."}, status=400)
+        if len(_clean_phone(phone)) < 7:
+            return JsonResponse({"error": "Please enter a valid phone number."}, status=400)
+        PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
+        return JsonResponse({"success": True})
+    except (json.JSONDecodeError, TypeError):
         return JsonResponse({"error": "Invalid request."}, status=400)
 
 

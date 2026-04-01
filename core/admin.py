@@ -16,6 +16,7 @@ from .models import (
     HowStep, Testimonial, FooterLink,
     Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
+    AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -24,9 +25,10 @@ from .models import (
 
 _GROUPS = [
     ("STORE",     ["Product", "Category", "PricingExtra", "Order"]),
-    ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial"]),
+    ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
+                   "AboutPage", "DeliveryInfo", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
-    ("ENGAGE",    ["FooterLink", "FeedbackSubmission"]),
+    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest"]),
     ("ADMIN",     ["User", "Group"]),
 ]
 
@@ -667,7 +669,159 @@ class PricingExtraAdmin(admin.ModelAdmin):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 10. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
+# 10. ABOUT PAGE
+# ══════════════════════════════════════════════════════════════════════════════
+
+class AboutImageInline(admin.TabularInline):
+    model               = AboutImage
+    extra               = 1
+    fields              = ("image", "image_preview", "caption", "order")
+    readonly_fields     = ("image_preview",)
+
+    def image_preview(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" style="height:60px;border-radius:4px;object-fit:cover;"/>', obj.image.url)
+        return "—"
+    image_preview.short_description = "Preview"
+
+
+@admin.register(AboutPage, site=falfruit_admin)
+class AboutPageAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Sourcing Story", {
+            "description": "Where do your fruits come from? Tell the origin story.",
+            "fields": ("sourcing_story",),
+        }),
+        ("Logistics", {
+            "description": "Delivery speed, freshness handling, cold chain info.",
+            "fields": ("logistics_text",),
+        }),
+        ("Quality & Pricing", {
+            "description": "Why fresher than the local market, how pricing compares.",
+            "fields": ("quality_pricing_text",),
+        }),
+        ("Visual Block — Photos + Paragraph", {
+            "description": "Text shown alongside the staff/branch/fruit photos. Add images below.",
+            "fields": ("visual_paragraph",),
+        }),
+        ("Online Presence", {
+            "description": "Online ordering info, social channels, how to reach Falfruit online.",
+            "fields": ("online_presence_text",),
+        }),
+    )
+    inlines = [AboutImageInline]
+
+    def changelist_view(self, request, extra_context=None):
+        obj = AboutPage.load()
+        return HttpResponseRedirect(
+            reverse("admin:core_aboutpage_change", args=[obj.pk])
+        )
+
+    def has_add_permission(self, request):
+        return not AboutPage.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 11. DELIVERY INFO
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(DeliveryInfo, site=falfruit_admin)
+class DeliveryInfoAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Coverage & Timing", {
+            "fields": ("areas_covered", "delivery_time"),
+        }),
+        ("Charges", {
+            "fields": ("delivery_charge",),
+        }),
+        ("Notes / Instructions", {
+            "fields": ("notes",),
+        }),
+        ("Map Embed (optional)", {
+            "classes": ("collapse",),
+            "description": "Paste a Google Maps <iframe> embed code here. Leave blank to hide the map.",
+            "fields": ("map_embed",),
+        }),
+    )
+
+    def changelist_view(self, request, extra_context=None):
+        obj = DeliveryInfo.load()
+        return HttpResponseRedirect(
+            reverse("admin:core_deliveryinfo_change", args=[obj.pk])
+        )
+
+    def has_add_permission(self, request):
+        return not DeliveryInfo.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 12. FAQ ITEMS
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(FAQItem, site=falfruit_admin)
+class FAQItemAdmin(admin.ModelAdmin):
+    list_display  = ("question_preview", "is_active", "order")
+    list_editable = ("is_active", "order")
+    ordering      = ("order",)
+    search_fields = ("question", "answer")
+
+    def question_preview(self, obj):
+        return Truncator(obj.question).chars(70)
+    question_preview.short_description = "Question"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 13. POLICY PAGE
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(PolicyPage, site=falfruit_admin)
+class PolicyPageAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Terms & Conditions", {"fields": ("terms_conditions",)}),
+        ("Refund Policy",      {"fields": ("refund_policy",)}),
+        ("Privacy Policy",     {"fields": ("privacy_policy",)}),
+        ("Payment Policy",     {"fields": ("payment_policy",)}),
+    )
+
+    def changelist_view(self, request, extra_context=None):
+        obj = PolicyPage.load()
+        return HttpResponseRedirect(
+            reverse("admin:core_policypage_change", args=[obj.pk])
+        )
+
+    def has_add_permission(self, request):
+        return not PolicyPage.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 14. PASSWORD RESET REQUESTS
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(PasswordResetRequest, site=falfruit_admin)
+class PasswordResetRequestAdmin(admin.ModelAdmin):
+    list_display  = ("name", "phone", "status", "created_at")
+    list_editable = ("status",)
+    list_filter   = ("status",)
+    search_fields = ("name", "phone")
+    readonly_fields = ("name", "phone", "created_at")
+    ordering      = ("-created_at",)
+    fields        = ("name", "phone", "created_at", "status", "admin_note")
+
+    def has_add_permission(self, request):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 15. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
 # ══════════════════════════════════════════════════════════════════════════════
 
 falfruit_admin.register(User,  UserAdmin)

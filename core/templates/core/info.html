@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block meta %}
+<title>Delivery, FAQ & Policies — Falfruit</title>
+<meta name="description" content="Falfruit delivery information, frequently asked questions, and terms and policies for ordering fresh fruits in Kathmandu."/>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
+<section class="page-hero page-hero--info">
+  <div class="page-hero-overlay"></div>
+  <div class="page-hero-content">
+    <span class="page-hero-badge">Help Centre</span>
+    <h1 class="page-hero-title">Delivery, FAQ<br><em>&amp; Policies</em></h1>
+    <p class="page-hero-sub">Everything you need to know about ordering, delivery, and our commitments to you.</p>
+  </div>
+</section>
+
+<!-- ── QUICK ANCHORS ──────────────────────────────────────────────────────── -->
+<nav class="info-anchors" aria-label="Page sections">
+  <a href="#delivery">🚚 Delivery</a>
+  <a href="#faq">❓ FAQ</a>
+  <a href="#policies">📄 Policies</a>
+  <a href="#reset">🔐 Account Help</a>
+</nav>
+
+<!-- ── DELIVERY INFORMATION ──────────────────────────────────────────────── -->
+<section class="info-section" id="delivery">
+  <div class="info-container">
+    <div class="info-section-header">
+      <span class="section-eyebrow">We Come to You</span>
+      <h2 class="info-heading">Delivery Information</h2>
+    </div>
+
+    <div class="delivery-cards">
+
+      <div class="delivery-card">
+        <div class="delivery-card-icon">📍</div>
+        <h3>Areas We Cover</h3>
+        <ul class="delivery-areas">
+          {% for area in delivery.areas_covered.splitlines %}
+            {% if area.strip %}<li>{{ area.strip }}</li>{% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="delivery-card">
+        <div class="delivery-card-icon">⏰</div>
+        <h3>Delivery Time</h3>
+        <p>{{ delivery.delivery_time }}</p>
+      </div>
+
+      <div class="delivery-card">
+        <div class="delivery-card-icon">💰</div>
+        <h3>Delivery Charge</h3>
+        {% if delivery.delivery_charge == 0 %}
+          <p class="delivery-free">Free Delivery</p>
+        {% else %}
+          <p class="delivery-charge-amount">Rs. {{ delivery.delivery_charge }}</p>
+        {% endif %}
+      </div>
+
+      {% if delivery.notes %}
+      <div class="delivery-card delivery-card--wide">
+        <div class="delivery-card-icon">📝</div>
+        <h3>Notes & Instructions</h3>
+        <div class="delivery-notes">{{ delivery.notes|linebreaks }}</div>
+      </div>
+      {% endif %}
+
+    </div>
+
+    {% if delivery.map_embed %}
+    <div class="delivery-map">
+      {{ delivery.map_embed|safe }}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ── FAQ ───────────────────────────────────────────────────────────────── -->
+{% if faqs %}
+<section class="info-section info-section--alt" id="faq">
+  <div class="info-container">
+    <div class="info-section-header">
+      <span class="section-eyebrow">Got Questions?</span>
+      <h2 class="info-heading">Frequently Asked Questions</h2>
+    </div>
+
+    <div class="faq-list" id="faq-list">
+      {% for item in faqs %}
+      <div class="faq-item" id="faq-{{ forloop.counter }}">
+        <button class="faq-question" onclick="toggleFAQ({{ forloop.counter }})" aria-expanded="false">
+          <span>{{ item.question }}</span>
+          <span class="faq-arrow">▾</span>
+        </button>
+        <div class="faq-answer" id="faq-ans-{{ forloop.counter }}" hidden>
+          <div class="faq-answer-inner">{{ item.answer|linebreaks }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ── POLICIES ───────────────────────────────────────────────────────────── -->
+<section class="info-section" id="policies">
+  <div class="info-container">
+    <div class="info-section-header">
+      <span class="section-eyebrow">Our Commitments</span>
+      <h2 class="info-heading">Terms &amp; Policies</h2>
+    </div>
+
+    <div class="policy-list">
+
+      {% if policy.terms_conditions %}
+      <div class="policy-item">
+        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="true">
+          <span>📋 Terms &amp; Conditions</span>
+          <span class="policy-arrow">▾</span>
+        </button>
+        <div class="policy-body policy-body--open">
+          {{ policy.terms_conditions|linebreaks }}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if policy.refund_policy %}
+      <div class="policy-item">
+        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="false">
+          <span>↩️ Refund &amp; Return Policy</span>
+          <span class="policy-arrow">▾</span>
+        </button>
+        <div class="policy-body">
+          {{ policy.refund_policy|linebreaks }}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if policy.privacy_policy %}
+      <div class="policy-item">
+        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="false">
+          <span>🔒 Privacy Policy</span>
+          <span class="policy-arrow">▾</span>
+        </button>
+        <div class="policy-body">
+          {{ policy.privacy_policy|linebreaks }}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if policy.payment_policy %}
+      <div class="policy-item">
+        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="false">
+          <span>💳 Payment Policy</span>
+          <span class="policy-arrow">▾</span>
+        </button>
+        <div class="policy-body">
+          {{ policy.payment_policy|linebreaks }}
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+</section>
+
+<!-- ── PASSWORD RESET ─────────────────────────────────────────────────────── -->
+<section class="info-section info-section--alt" id="reset">
+  <div class="info-container info-container--narrow">
+    <div class="info-section-header">
+      <span class="section-eyebrow">Account Help</span>
+      <h2 class="info-heading">Forgot Your Password?</h2>
+      <p class="info-section-sub">Submit your name and phone number. Our team will contact you shortly to verify your account and reset your access.</p>
+    </div>
+
+    <form class="reset-form" id="reset-form" onsubmit="submitPasswordReset(event)" novalidate>
+      {% csrf_token %}
+      <div class="reset-field">
+        <label for="reset-name">Your Name</label>
+        <input type="text" id="reset-name" placeholder="e.g. Ram Sharma" required maxlength="100" autocomplete="name"/>
+      </div>
+      <div class="reset-field">
+        <label for="reset-phone">Phone Number</label>
+        <input type="tel" id="reset-phone" placeholder="e.g. 9841234567" required maxlength="15" inputmode="numeric" autocomplete="tel"/>
+      </div>
+      <p id="reset-error" class="reset-error" style="display:none;"></p>
+      <p id="reset-success" class="reset-success" style="display:none;">
+        ✅ Request submitted. We will contact you shortly to verify your account.
+      </p>
+      <button type="submit" class="reset-submit-btn" id="reset-submit-btn">
+        Send Reset Request
+      </button>
+    </form>
+  </div>
+</section>
+
+<!-- ── FIXED BACK TO SHOP ─────────────────────────────────────────────────── -->
+<a href="/#products" class="back-to-shop-btn" aria-label="Back to shop">
+  🛒 Back to Shop
+</a>
+
+<script>
+function toggleFAQ(n) {
+  var btn = document.querySelector('#faq-' + n + ' .faq-question');
+  var ans = document.getElementById('faq-ans-' + n);
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  // Close all
+  document.querySelectorAll('.faq-question').forEach(function(b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.classList.remove('faq-open');
+  });
+  document.querySelectorAll('.faq-answer').forEach(function(a) { a.hidden = true; });
+  // Open clicked (unless it was already open)
+  if (!open) {
+    btn.setAttribute('aria-expanded', 'true');
+    btn.classList.add('faq-open');
+    ans.hidden = false;
+  }
+}
+
+function togglePolicy(btn) {
+  var body = btn.nextElementSibling;
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+  if (open) {
+    body.classList.remove('policy-body--open');
+  } else {
+    body.classList.add('policy-body--open');
+  }
+}
+
+function submitPasswordReset(e) {
+  e.preventDefault();
+  var btn     = document.getElementById('reset-submit-btn');
+  var errEl   = document.getElementById('reset-error');
+  var okEl    = document.getElementById('reset-success');
+  var name    = document.getElementById('reset-name').value.trim();
+  var phone   = document.getElementById('reset-phone').value.trim();
+
+  errEl.style.display = 'none';
+  okEl.style.display  = 'none';
+
+  if (!name || !phone) {
+    errEl.textContent = 'Please fill in both fields.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+
+  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  fetch('/api/password-reset/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+    body: JSON.stringify({ name: name, phone: phone }),
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (data.success) {
+      okEl.style.display = 'block';
+      document.getElementById('reset-form').reset();
+    } else {
+      errEl.textContent = data.error || 'Something went wrong. Please try again.';
+      errEl.style.display = 'block';
+    }
+    btn.disabled = false;
+    btn.textContent = 'Send Reset Request';
+  })
+  .catch(function() {
+    errEl.textContent = 'Network error. Please try again.';
+    errEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Send Reset Request';
+  });
+}
+</script>
+
+{% endblock %}

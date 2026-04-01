@@ -625,6 +625,200 @@ class PricingExtra(models.Model):
         return f"{self.name} — Rs. {self.price}"
 
 
+# ── ABOUT PAGE ───────────────────────────────────────────────────────────────
+
+class AboutPage(models.Model):
+    """Singleton — About / Trust page content, fully editable from admin."""
+    sourcing_story       = models.TextField(
+        default="",
+        help_text="Where our fruits come from — farms, sourcing partners, origin story.",
+    )
+    logistics_text       = models.TextField(
+        default="",
+        help_text="Delivery speed, freshness handling, cold chain information.",
+    )
+    quality_pricing_text = models.TextField(
+        default="",
+        help_text="Why our quality beats the local market and how our pricing compares.",
+    )
+    visual_paragraph     = models.TextField(
+        default="",
+        help_text="Text shown alongside the staff / branch / fruit photos block.",
+    )
+    online_presence_text = models.TextField(
+        default="",
+        help_text="Online ordering info, social presence, how customers can reach us online.",
+    )
+
+    class Meta:
+        verbose_name        = "About Page"
+        verbose_name_plural = "About Page"
+
+    def __str__(self):
+        return "About Page Content"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+        cache.delete(HOME_CACHE_KEY)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class AboutImage(models.Model):
+    """Images shown in the visual block on the About page."""
+    about   = models.ForeignKey(AboutPage, on_delete=models.CASCADE, related_name="images")
+    image   = models.ImageField(upload_to="about/", help_text="Staff, branch, or fruit photo.")
+    caption = models.CharField(max_length=120, blank=True,
+                                help_text="Optional caption shown below the image.")
+    order   = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering            = ["order"]
+        verbose_name        = "About Page Image"
+        verbose_name_plural = "About Page Images"
+
+    def __str__(self):
+        return self.caption or f"About Image #{self.pk}"
+
+    def save(self, *args, **kwargs):
+        original_name = self.image.name if self.image else None
+        result = _optimize_image(self.image, max_size=(1200, 900), quality=85, force_jpeg=True)
+        if result:
+            content, new_name = result
+            self.image.save(new_name, content, save=False)
+            if original_name and original_name != self.image.name:
+                self.image.storage.delete(original_name)
+        super().save(*args, **kwargs)
+
+
+# ── DELIVERY INFO ─────────────────────────────────────────────────────────────
+
+class DeliveryInfo(models.Model):
+    """Singleton — Delivery areas, timing, charges, and special instructions."""
+    areas_covered   = models.TextField(
+        default="Kathmandu\nLalitpur\nBhaktapur",
+        help_text="Delivery coverage areas — one per line.",
+    )
+    map_embed       = models.TextField(
+        blank=True, default="",
+        help_text="Optional: paste an <iframe> embed code from Google Maps. Leave blank to hide.",
+    )
+    delivery_time   = models.CharField(
+        max_length=120,
+        default="Same day (order before 2 PM), next day otherwise",
+        help_text="Short delivery time description shown on the Info page.",
+    )
+    delivery_charge = models.PositiveIntegerField(
+        default=0,
+        help_text="Fixed delivery charge in Rs. Set to 0 for free delivery.",
+    )
+    notes           = models.TextField(
+        blank=True, default="",
+        help_text="Extra delivery notes — COD rules, minimum order, special instructions, etc.",
+    )
+
+    class Meta:
+        verbose_name        = "Delivery Information"
+        verbose_name_plural = "Delivery Information"
+
+    def __str__(self):
+        return "Delivery Info"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+# ── FAQ ───────────────────────────────────────────────────────────────────────
+
+class FAQItem(models.Model):
+    """Frequently Asked Questions — displayed as an accordion on the Info page."""
+    question  = models.CharField(max_length=200)
+    answer    = models.TextField()
+    order     = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering            = ["order"]
+        verbose_name        = "FAQ Item"
+        verbose_name_plural = "FAQ Items"
+
+    def __str__(self):
+        return self.question
+
+
+# ── POLICY PAGE ───────────────────────────────────────────────────────────────
+
+class PolicyPage(models.Model):
+    """Singleton — Legal and operational policies shown on the Info page."""
+    terms_conditions = models.TextField(
+        default="By placing an order with Falfruit, you agree to our delivery schedule and product availability. Orders are subject to change based on seasonal supply.",
+        help_text="Terms and Conditions text.",
+    )
+    refund_policy    = models.TextField(
+        default="Damaged or incorrect items can be returned on the same day of delivery for a replacement or full refund. Contact us via WhatsApp immediately upon receipt.",
+        help_text="Refund and return policy.",
+    )
+    privacy_policy   = models.TextField(
+        default="We collect your name and phone number only for the purpose of processing and delivering your order. Your personal data is never shared with third parties.",
+        help_text="Privacy policy.",
+    )
+    payment_policy   = models.TextField(
+        default="We currently accept Cash on Delivery (COD) only. Payment is collected by our delivery staff upon successful delivery.",
+        help_text="Payment policy.",
+    )
+
+    class Meta:
+        verbose_name        = "Policies Page"
+        verbose_name_plural = "Policies Page"
+
+    def __str__(self):
+        return "Policies"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+# ── PASSWORD RESET REQUESTS ────────────────────────────────────────────────────
+
+class PasswordResetRequest(models.Model):
+    """User-submitted manual password reset requests — admin verifies and resets manually."""
+    STATUS_CHOICES = [
+        ("pending",   "⏳ Pending"),
+        ("contacted", "📞 Contacted"),
+        ("resolved",  "✅ Resolved"),
+    ]
+    name       = models.CharField(max_length=100)
+    phone      = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+    status     = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    admin_note = models.TextField(blank=True, default="",
+                                   help_text="Internal note after contacting the user.")
+
+    class Meta:
+        verbose_name        = "Password Reset Request"
+        verbose_name_plural = "Password Reset Requests"
+        ordering            = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.phone}) — {self.get_status_display()}"
+
+
 # ── CACHE INVALIDATION ────────────────────────────────────────────────────────
 # Bust the home view cache instantly when categories or products change in admin.
 # Without this, order/name/availability changes take up to 5 minutes to appear.
@@ -635,7 +829,8 @@ def _bust_home_cache(**kwargs):
 
 for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,
-               FooterLink, Testimonial, HowStep):
+               FooterLink, Testimonial, HowStep,
+               AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage):
     post_save.connect(_bust_home_cache, sender=_model)
     post_delete.connect(_bust_home_cache, sender=_model)
 
