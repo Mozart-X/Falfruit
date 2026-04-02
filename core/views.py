@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.core.cache import cache
 from django.views.decorators.http import require_POST
@@ -375,6 +375,24 @@ def dashboard_view(request):
         "saved_addresses": saved_addresses,
         "success_msg":     success_msg,
         "error_msg":       error_msg,
+    })
+
+
+def shop(request):
+    categories = Category.objects.all()
+    return render(request, "core/shop.html", {"categories": categories})
+
+
+def shop_category(request, slug):
+    category = get_object_or_404(Category, slug=slug)
+    products = Product.objects.filter(category=category, is_active=True).order_by("order", "name")
+    pricing_extras_json = json.dumps(
+        list(PricingExtra.objects.filter(is_active=True).values("id", "name", "price"))
+    )
+    return render(request, "core/shop_category.html", {
+        "category":           category,
+        "products":           products,
+        "pricing_extras_json": pricing_extras_json,
     })
 
 

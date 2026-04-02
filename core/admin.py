@@ -252,11 +252,50 @@ class HeroVideoAdmin(admin.ModelAdmin):
 
 @admin.register(Category, site=falfruit_admin)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display        = ("name", "slug", "order")
+    list_display        = ("cover_preview", "name", "slug", "category_type", "is_organic", "order")
     list_editable       = ("order",)
     prepopulated_fields = {"slug": ("name",)}
     search_fields       = ("name", "slug")
     ordering            = ("order",)
+    readonly_fields     = ("cover_preview", "hero_preview")
+
+    fieldsets = (
+        (None, {
+            "fields": ("name", "slug", "order"),
+        }),
+        ("Story & Details", {
+            "description": "What makes this category special? Fill these once — every product inside inherits this context.",
+            "fields": ("description", "story", "best_for", "nutrition_note"),
+        }),
+        ("Tags", {
+            "fields": (("category_type", "is_organic"),),
+        }),
+        ("Images", {
+            "description": "Cover image shown on the /shop/ listing card. Hero image shown as full-width banner on the category page.",
+            "fields": (
+                ("cover_image", "cover_preview"),
+                ("hero_image",  "hero_preview"),
+            ),
+        }),
+    )
+
+    def cover_preview(self, obj):
+        if obj.cover_image:
+            return format_html(
+                '<img src="{}" style="height:40px;border-radius:6px;object-fit:cover;"/>',
+                obj.cover_image.url,
+            )
+        return "—"
+    cover_preview.short_description = "Cover"
+
+    def hero_preview(self, obj):
+        if obj.hero_image:
+            return format_html(
+                '<img src="{}" style="height:60px;width:160px;border-radius:6px;object-fit:cover;"/>',
+                obj.hero_image.url,
+            )
+        return "—"
+    hero_preview.short_description = "Hero Preview"
 
 
 class RecipeIngredientInline(admin.TabularInline):

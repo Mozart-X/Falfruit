@@ -251,9 +251,30 @@ class HeroPhoto(models.Model):
 # ── PRODUCTS ─────────────────────────────────────────────────────────────────
 
 class Category(models.Model):
+    TYPE_CHOICES = [
+        ("local",    "Local"),
+        ("imported", "Imported"),
+    ]
+
     name  = models.CharField(max_length=60)
     slug  = models.SlugField(unique=True)
     order = models.PositiveSmallIntegerField(default=0)
+
+    # ── RICH CONTENT ──────────────────────────────────────────────────────────
+    description    = models.TextField(blank=True, default="",
+                                      help_text="Rich paragraph about this category, shown on the category page.")
+    story          = models.TextField(blank=True, default="",
+                                      help_text="Sourcing story or origin note, e.g. 'Handpicked from Dolakha farms'")
+    best_for       = models.CharField(max_length=200, blank=True, default="",
+                                      help_text="Comma-separated tags, e.g. 'juice, diet, kids, gym, snacking'")
+    category_type  = models.CharField(max_length=20, choices=TYPE_CHOICES, default="local")
+    is_organic     = models.BooleanField(default=False)
+    nutrition_note = models.CharField(max_length=200, blank=True, default="",
+                                      help_text="e.g. 'High in Vitamin C and fibre'")
+    hero_image     = models.ImageField(upload_to="categories/", blank=True, null=True,
+                                       help_text="Full-width banner image shown at the top of the category page.")
+    cover_image    = models.ImageField(upload_to="categories/", blank=True, null=True,
+                                       help_text="Card thumbnail shown on the /shop/ listing page.")
 
     class Meta:
         verbose_name        = "Product Category"
@@ -262,6 +283,22 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def best_for_list(self):
+        return [t.strip() for t in self.best_for.split(",") if t.strip()]
+
+    def save(self, *args, **kwargs):
+        for field, kw in (
+            (self.cover_image, {"max_size": (800, 600),   "quality": 85, "force_jpeg": True}),
+            (self.hero_image,  {"max_size": (1920, 1080), "quality": 88, "force_jpeg": True}),
+        ):
+            result = _optimize_image(field, **kw)
+            if result:
+                content, new_name = result
+                field.save(new_name, content, save=False)
+        super().save(*args, **kwargs)
+        cache.delete(HOME_CACHE_KEY)
 
 
 class Product(models.Model):
