@@ -1397,3 +1397,168 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   background: var(--green);
   color: #fff;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   VACANCY / CAREERS PAGE — /vacancy/
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.vacancy-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 7rem 5vw 5rem;
+}
+
+.vacancy-hero {
+  text-align: center;
+  margin-bottom: 3rem;
+}
+
+.vacancy-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 900;
+  color: var(--green);
+  margin: 0.4rem 0 0.9rem;
+}
+
+.vacancy-intro {
+  font-size: 1rem;
+  color: var(--muted);
+  line-height: 1.75;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.vacancy-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.vacancy-card {
+  background: var(--card-bg);
+  border-radius: 20px;
+  padding: 1.6rem 1.8rem;
+}
+
+.vacancy-card-header {
+  margin-bottom: 1rem;
+}
+
+.vacancy-role-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--green);
+  margin-bottom: 0.35rem;
+}
+
+.vacancy-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.vacancy-type {
+  background: var(--green);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.6rem;
+  border-radius: 100px;
+}
+
+.vacancy-meta-sep { opacity: 0.4; }
+
+.vacancy-location { font-weight: 500; }
+
+.vacancy-desc {
+  font-size: 0.92rem;
+  color: var(--muted);
+  line-height: 1.7;
+  margin-bottom: 1.1rem;
+}
+
+.vacancy-apply {
+  background: rgba(11,77,46,0.06);
+  border-left: 3px solid var(--green);
+  border-radius: 0 10px 10px 0;
+  padding: 0.8rem 1rem;
+}
+
+.vacancy-apply-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--green);
+  margin-bottom: 0.3rem;
+}
+
+.vacancy-apply-text {
+  font-size: 0.88rem;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.vacancy-empty {
+  text-align: center;
+  padding: 3rem 1rem;
+}
+
+.vacancy-empty-emoji { font-size: 2.5rem; margin-bottom: 0.8rem; }
+
+.vacancy-empty-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--green);
+  margin-bottom: 0.5rem;
+}
+
+.vacancy-empty-sub {
+  font-size: 0.92rem;
+  color: var(--muted);
+  line-height: 1.65;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.vacancy-empty-contact {
+  margin-top: 1rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.vacancy-empty-contact a {
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.vacancy-empty-contact a:hover { text-decoration: underline; }
+
+.vacancy-back {
+  text-align: center;
+  margin-top: 3rem;
+}
+
+.vacancy-back-link {
+  display: inline-block;
+  border: 2px solid var(--green);
+  color: var(--green);
+  padding: 0.6rem 1.4rem;
+  border-radius: 100px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+
+.vacancy-back-link:hover {
+  background: var(--green);
+  color: #fff;
+}
+
+.vacancy-body { min-height: 200px; }

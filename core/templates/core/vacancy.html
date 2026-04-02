@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block meta %}
+<title>Careers — {{ settings.company_name }}</title>
+<meta name="description" content="Join the {{ settings.company_name }} team. {% if page.is_hiring %}We have open positions available.{% else %}Check back for future openings.{% endif %}"/>
+{% endblock %}
+
+{% block content %}
+
+<div class="vacancy-page">
+
+  <!-- HERO -->
+  <div class="vacancy-hero">
+    <div class="section-label">Work With Us</div>
+    <h1 class="vacancy-title">Careers at {{ settings.company_name }}</h1>
+    {% if page.intro_text %}
+      <p class="vacancy-intro">{{ page.intro_text }}</p>
+    {% endif %}
+  </div>
+
+  <!-- CONTENT -->
+  <div class="vacancy-body">
+
+    {% if page.is_hiring and listings %}
+
+      <div class="vacancy-grid">
+        {% for role in listings %}
+        <div class="vacancy-card">
+          <div class="vacancy-card-header">
+            <div>
+              <h2 class="vacancy-role-title">{{ role.title }}</h2>
+              <div class="vacancy-meta">
+                <span class="vacancy-type">{{ role.get_job_type_display }}</span>
+                <span class="vacancy-meta-sep">·</span>
+                <span class="vacancy-location">{{ role.location }}</span>
+              </div>
+            </div>
+          </div>
+          <p class="vacancy-desc">{{ role.description }}</p>
+          <div class="vacancy-apply">
+            <div class="vacancy-apply-label">How to apply</div>
+            <p class="vacancy-apply-text">{{ role.how_to_apply }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+    {% elif page.is_hiring and not listings %}
+      <div class="vacancy-empty">
+        <p class="vacancy-empty-emoji">📋</p>
+        <p class="vacancy-empty-title">Roles coming soon</p>
+        <p class="vacancy-empty-sub">We're preparing open positions. Check back shortly.</p>
+      </div>
+
+    {% else %}
+      <div class="vacancy-empty">
+        <p class="vacancy-empty-emoji">🌿</p>
+        <p class="vacancy-empty-title">No open positions right now</p>
+        <p class="vacancy-empty-sub">We're not actively hiring at this moment. Check back soon — we grow with the seasons.</p>
+        {% if settings.whatsapp_number %}
+          <p class="vacancy-empty-contact">Interested in future roles? <a href="https://wa.me/{{ settings.whatsapp_clean }}">Send us a message on WhatsApp</a>.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+  </div>
+
+  <div class="vacancy-back">
+    <a href="/" class="vacancy-back-link">&larr; Back to Home</a>
+  </div>
+
+</div>
+
+{% endblock %}

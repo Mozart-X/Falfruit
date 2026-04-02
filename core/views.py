@@ -12,6 +12,7 @@ from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress,
+    VacancyPage, VacancyListing,
     HOME_CACHE_KEY,
 )
 
@@ -442,6 +443,15 @@ def password_reset_api(request):
         return JsonResponse({"success": True})
     except (json.JSONDecodeError, TypeError):
         return JsonResponse({"error": "Invalid request."}, status=400)
+
+
+def vacancy(request):
+    page     = VacancyPage.load()
+    listings = VacancyListing.objects.filter(is_active=True) if page.is_hiring else []
+    return render(request, "core/vacancy.html", {
+        "page":     page,
+        "listings": listings,
+    })
 
 
 def robots_txt(request):

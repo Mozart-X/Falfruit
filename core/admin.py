@@ -18,6 +18,7 @@ from .models import (
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress,
+    VacancyPage, VacancyListing,
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -29,7 +30,7 @@ _GROUPS = [
     ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
                    "AboutPage", "DeliveryInfo", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
-    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest"]),
+    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest", "VacancyPage", "VacancyListing"]),
     ("USERS",     ["User", "Group", "UserProfile", "SavedAddress"]),
 ]
 
@@ -899,7 +900,56 @@ class SavedAddressAdmin(admin.ModelAdmin):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 16. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
+# 16. VACANCY PAGE
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(VacancyPage, site=falfruit_admin)
+class VacancyPageAdmin(admin.ModelAdmin):
+    fieldsets = (
+        (None, {
+            "description": "Controls the /vacancy/ page. Toggle 'Is hiring' to show or hide open roles.",
+            "fields": ("is_hiring", "intro_text"),
+        }),
+    )
+
+    def changelist_view(self, request, extra_context=None):
+        obj = VacancyPage.load()
+        return HttpResponseRedirect(
+            reverse("admin:core_vacancypage_change", args=[obj.pk])
+        )
+
+    def has_add_permission(self, request):
+        return not VacancyPage.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(VacancyListing, site=falfruit_admin)
+class VacancyListingAdmin(admin.ModelAdmin):
+    list_display  = ("title", "job_type", "location", "is_active", "created_at")
+    list_editable = ("is_active",)
+    list_filter   = ("job_type", "is_active")
+    search_fields = ("title", "location")
+    readonly_fields = ("created_at",)
+    ordering      = ("-created_at",)
+
+    fieldsets = (
+        (None, {
+            "fields": ("title", ("job_type", "location"), "is_active"),
+        }),
+        ("Role Details", {
+            "fields": ("description", "how_to_apply"),
+        }),
+        ("Meta", {
+            "classes": ("collapse",),
+            "fields": ("created_at",),
+        }),
+    )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 17. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
 # ══════════════════════════════════════════════════════════════════════════════
 
 falfruit_admin.register(User,  UserAdmin)

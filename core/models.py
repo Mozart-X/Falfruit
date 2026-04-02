@@ -891,6 +891,64 @@ class PolicyPage(models.Model):
         return obj
 
 
+# ── VACANCY PAGE ──────────────────────────────────────────────────────────────
+
+class VacancyPage(models.Model):
+    """Singleton — controls the /vacancy/ page intro and hiring status."""
+    intro_text = models.TextField(
+        default="We're always looking for passionate people to join our team.",
+        help_text="Short paragraph shown at the top of the vacancies page.",
+    )
+    is_hiring  = models.BooleanField(
+        default=False,
+        help_text="Switch ON to show open positions. Switch OFF to show 'No open positions' message.",
+    )
+
+    class Meta:
+        verbose_name        = "Vacancy Page"
+        verbose_name_plural = "Vacancy Page"
+
+    def __str__(self):
+        return "Vacancy Page"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class VacancyListing(models.Model):
+    """Individual job opening shown on the /vacancy/ page."""
+    TYPE_CHOICES = [
+        ("full_time", "Full Time"),
+        ("part_time", "Part Time"),
+        ("contract",  "Contract"),
+    ]
+    title        = models.CharField(max_length=100,
+                                    help_text="e.g. Delivery Rider, Packing Staff")
+    job_type     = models.CharField(max_length=20, choices=TYPE_CHOICES, default="full_time")
+    location     = models.CharField(max_length=100, default="Kathmandu")
+    description  = models.TextField(help_text="What the role involves.")
+    how_to_apply = models.TextField(
+        help_text="e.g. Call us or WhatsApp your name and role to 9XXXXXXXXX",
+    )
+    is_active    = models.BooleanField(default=True,
+                                       help_text="Uncheck to hide this role without deleting it.")
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name        = "Vacancy"
+        verbose_name_plural = "Vacancies"
+        ordering            = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.get_job_type_display()})"
+
+
 # ── PASSWORD RESET REQUESTS ────────────────────────────────────────────────────
 
 class PasswordResetRequest(models.Model):
