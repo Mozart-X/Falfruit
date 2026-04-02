@@ -138,7 +138,6 @@
       <div class="footer-col">
         <div class="footer-col-title">Contact</div>
         <ul>
-          {% if settings.whatsapp_number %}<li><a href="https://wa.me/{{ settings.whatsapp_clean }}">WhatsApp Support</a></li>{% endif %}
           {% if settings.phone_display %}<li>{{ settings.phone_display }}</li>{% endif %}
           {% if settings.email %}<li><a href="mailto:{{ settings.email }}">{{ settings.email }}</a></li>{% endif %}
           {% if settings.address %}<li>{{ settings.address }}</li>{% endif %}
@@ -158,18 +157,9 @@
       </div>
     </div>
 
-    <!-- Freshness promise strip -->
-    <div class="footer-promise">
-      <span>🌿 Farm Fresh Daily</span>
-      <span class="footer-promise-sep">·</span>
-      <span>🚛 Same-Day Delivery</span>
-      <span class="footer-promise-sep">·</span>
-      <span>✅ 100% Natural Produce</span>
-    </div>
-
     <div class="footer-bottom">
       <span>{{ settings.copyright_text }}</span>
-      <span>{{ settings.footer_note }} &nbsp;·&nbsp; <a href="/vacancy/" class="footer-careers-link">Careers</a></span>
+      <a href="/vacancy/" class="footer-careers-link">Careers</a>
     </div>
   </footer>
 
