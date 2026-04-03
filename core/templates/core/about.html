@@ -9,7 +9,14 @@
 {% block content %}
 
 <!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
-<section class="page-hero">
+<section class="page-hero{% if about.hero_image or about.hero_video %} page-hero--media{% endif %}">
+  {% if about.hero_video %}
+    <video class="page-hero-video" autoplay muted loop playsinline preload="auto">
+      <source src="{{ about.hero_video.url }}"/>
+    </video>
+  {% elif about.hero_image %}
+    <img class="page-hero-bg-img" src="{{ about.hero_image.url }}" alt="About Falfruit" fetchpriority="high"/>
+  {% endif %}
   <div class="page-hero-overlay"></div>
   <div class="page-hero-content">
     <span class="page-hero-badge">Our Story</span>

@@ -736,7 +736,12 @@ class AboutImageInline(admin.TabularInline):
 
 @admin.register(AboutPage, site=falfruit_admin)
 class AboutPageAdmin(admin.ModelAdmin):
+    readonly_fields = ("hero_image_preview",)
     fieldsets = (
+        ("Hero Background", {
+            "description": "Upload a photo or video to show behind the page title. If both are set, the video plays. If neither, a green gradient is used.",
+            "fields": (("hero_image", "hero_image_preview"), "hero_video"),
+        }),
         ("Sourcing Story", {
             "description": "Where do your fruits come from? Tell the origin story.",
             "fields": ("sourcing_story",),
@@ -753,12 +758,21 @@ class AboutPageAdmin(admin.ModelAdmin):
             "description": "Text shown alongside the staff/branch/fruit photos. Add images below.",
             "fields": ("visual_paragraph",),
         }),
-        ("Online Presence", {
-            "description": "Online ordering info, social channels, how to reach Falfruit online.",
+        ("Trust & Online Presence", {
+            "description": "Why customers should trust you — social presence, guarantees, contact info.",
             "fields": ("online_presence_text",),
         }),
     )
     inlines = [AboutImageInline]
+
+    def hero_image_preview(self, obj):
+        if obj.hero_image:
+            return format_html(
+                '<img src="{}" style="height:80px;width:200px;border-radius:8px;object-fit:cover;"/>',
+                obj.hero_image.url,
+            )
+        return "—"
+    hero_image_preview.short_description = "Preview"
 
     def changelist_view(self, request, extra_context=None):
         obj = AboutPage.load()

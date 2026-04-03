@@ -726,6 +726,16 @@ class SavedAddress(models.Model):
 
 class AboutPage(models.Model):
     """Singleton — About / Trust page content, fully editable from admin."""
+    # ── HERO ─────────────────────────────────────────────────────────────────
+    hero_image           = models.ImageField(
+        upload_to="about/", blank=True, null=True,
+        help_text="Full-width hero background photo. Shown behind the page title.",
+    )
+    hero_video           = models.FileField(
+        upload_to="about/", blank=True, null=True,
+        help_text="Hero background video (MP4/WebM). Plays silently on loop. Takes priority over photo if both are set.",
+    )
+    # ── CONTENT ──────────────────────────────────────────────────────────────
     sourcing_story       = models.TextField(
         default="",
         help_text="Where our fruits come from — farms, sourcing partners, origin story.",
@@ -756,6 +766,10 @@ class AboutPage(models.Model):
 
     def save(self, *args, **kwargs):
         self.pk = 1
+        result = _optimize_image(self.hero_image, max_size=(1920, 1080), quality=88, force_jpeg=True)
+        if result:
+            content, new_name = result
+            self.hero_image.save(new_name, content, save=False)
         super().save(*args, **kwargs)
         cache.delete(HOME_CACHE_KEY)
 
