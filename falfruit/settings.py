@@ -16,6 +16,13 @@ SECRET_KEY    = env("SECRET_KEY")                          # Required — no fal
 DEBUG         = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 
+# Fail loudly on startup rather than silently rejecting every request
+if not DEBUG and not ALLOWED_HOSTS:
+    raise RuntimeError(
+        "ALLOWED_HOSTS is empty and DEBUG=False. "
+        "Set ALLOWED_HOSTS=yourdomain.com in your .env file."
+    )
+
 # ── APPS ─────────────────────────────────────────────────────────────────────
 INSTALLED_APPS = [
     "core",                               # must be before django.contrib.admin to override admin static
@@ -110,6 +117,19 @@ MEDIA_URL  = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ── CACHE ─────────────────────────────────────────────────────────────────────
+# File-based cache is shared across all Gunicorn workers — required for rate
+# limiting to work correctly. LocMemCache (Django default) is per-process so
+# rate limits would be 1/workers of the intended threshold.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": BASE_DIR / "cache",
+        "TIMEOUT": 3600,
+        "OPTIONS": {"MAX_ENTRIES": 5000},
+    }
+}
 
 # ── AUTH REDIRECTS ────────────────────────────────────────────────────────────
 LOGIN_URL          = "/login/"

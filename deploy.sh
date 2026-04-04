@@ -14,6 +14,7 @@ IFS=$'\n\t'
 # ─────────────────────────────────────────────────────────────────────────────
 DOMAIN="dahalaayush.com.np"                   # primary domain
 DOMAIN_WWW="www.dahalaayush.com.np"           # www subdomain (leave empty "" to skip)
+SERVER_IP=""                                   # server public IP — used for direct-IP testing before DNS. Leave "" to skip.
 APP_USER="www-data"                            # system user that runs the app
 APP_DIR="/var/www/falfruit"                    # deployment directory on server
 REPO_URL=""                                    # git repo URL (optional — leave empty if pushing manually)
@@ -83,6 +84,7 @@ mkdir -p "${APP_DIR}/media/hero"
 mkdir -p "${APP_DIR}/media/logos"
 mkdir -p "${APP_DIR}/media/products"
 mkdir -p "${APP_DIR}/media/login"
+mkdir -p "${APP_DIR}/cache"
 
 success "Directories created."
 
@@ -242,6 +244,7 @@ chmod 640 "${APP_DIR}/.env"
 # media/ — writable so uploads work
 chmod -R 755 "${APP_DIR}/media"
 chmod -R 755 "${APP_DIR}/logs"
+chmod -R 755 "${APP_DIR}/cache"
 
 # Gunicorn socket dir
 chown "${APP_USER}:${APP_USER}" "/run/falfruit"
@@ -255,7 +258,7 @@ info "Creating systemd service: falfruit.service..."
 
 cat > /etc/systemd/system/falfruit.service << EOF
 [Unit]
-Description=Falfruit — Gunicorn WSGI Server
+Description=Falfruit Gunicorn WSGI Server
 Documentation=https://${DOMAIN}
 After=network.target
 
@@ -263,23 +266,13 @@ After=network.target
 User=${APP_USER}
 Group=${APP_USER}
 WorkingDirectory=${APP_DIR}
-Environment="DJANGO_SETTINGS_MODULE=falfruit.settings"
-ExecStart=${GUNICORN} falfruit.wsgi:application \\
-          --workers ${GUNICORN_WORKERS} \\
-          --bind unix:/run/falfruit/gunicorn.sock \\
-          --worker-class sync \\
-          --timeout 60 \\
-          --max-requests 1000 \\
-          --max-requests-jitter 100 \\
-          --access-logfile ${APP_DIR}/logs/gunicorn-access.log \\
-          --error-logfile  ${APP_DIR}/logs/gunicorn-error.log \\
-          --log-level warning
+Environment=DJANGO_SETTINGS_MODULE=falfruit.settings
+ExecStart=${GUNICORN} falfruit.wsgi:application --workers ${GUNICORN_WORKERS} --bind unix:/run/falfruit/gunicorn.sock --worker-class sync --timeout 60 --max-requests 1000 --max-requests-jitter 100 --access-logfile ${APP_DIR}/logs/gunicorn-access.log --error-logfile ${APP_DIR}/logs/gunicorn-error.log --log-level warning
 ExecReload=/bin/kill -s HUP \$MAINPID
 RuntimeDirectory=falfruit
 RuntimeDirectoryMode=0755
 Restart=on-failure
 RestartSec=5s
-# Hardening
 PrivateTmp=true
 NoNewPrivileges=true
 
@@ -313,6 +306,35 @@ fi
 
 cat > /etc/nginx/sites-available/falfruit << EOF
 # ── Falfruit — Nginx site configuration ──────────────────────────────────────
+
+# ── IP fallback: plain HTTP for direct-IP testing before DNS propagates ───────
+$(if [[ -n "${SERVER_IP}" ]]; then cat << IPBLOCK
+server {
+    listen 80;
+    server_name ${SERVER_IP};
+
+    location /static/ {
+        alias ${APP_DIR}/staticfiles/;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location /media/ {
+        alias ${APP_DIR}/media/;
+        expires 30d;
+    }
+
+    location / {
+        proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
+        proxy_set_header   Host              \$host;
+        proxy_set_header   X-Real-IP         \$remote_addr;
+        proxy_set_header   X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto http;
+    }
+}
+IPBLOCK
+fi)
+
 # HTTP → HTTPS redirect
 server {
     listen 80;
@@ -331,8 +353,9 @@ server {
 
 # ── HTTPS main server block ───────────────────────────────────────────────────
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name ${NGINX_SERVER_NAME};
 
     # SSL — managed by Certbot (paths will be written by certbot below)
