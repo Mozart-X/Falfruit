@@ -19,6 +19,7 @@ from .models import (
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress,
     VacancyPage, VacancyListing,
+    PromoCode, WishlistItem, ContactMessage,
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -26,12 +27,13 @@ from .models import (
 # ══════════════════════════════════════════════════════════════════════════════
 
 _GROUPS = [
-    ("STORE",     ["Product", "Category", "PricingExtra", "Order"]),
+    ("STORE",     ["Product", "Category", "PricingExtra", "Order", "PromoCode"]),
     ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
                    "AboutPage", "DeliveryInfo", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
-    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest", "VacancyPage", "VacancyListing"]),
-    ("USERS",     ["User", "Group", "UserProfile", "SavedAddress"]),
+    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest",
+                   "VacancyPage", "VacancyListing", "ContactMessage"]),
+    ("USERS",     ["User", "Group", "UserProfile", "SavedAddress", "WishlistItem"]),
 ]
 
 
@@ -105,6 +107,12 @@ class SiteSettingsAdmin(admin.ModelAdmin):
                 "hero_video_enabled",
                 "hero_image",
             ),
+        }),
+
+        # ── Login Page ───────────────────────────────────────────────────────
+        ("Login Page Background", {
+            "description": "Optional background photo shown behind the login/register card.",
+            "fields": ("login_bg",),
         }),
 
         # ── Hero Stats (collapsed) ────────────────────────────────────────────
@@ -272,7 +280,7 @@ class CategoryAdmin(admin.ModelAdmin):
             "fields": (("category_type", "is_organic"),),
         }),
         ("Images", {
-            "description": "Cover image shown on the /shop/ listing card. Hero image shown as full-width banner on the category page.",
+            "description": "Cover image shown on category cards. Hero image shown as full-width banner.",
             "fields": (
                 ("cover_image", "cover_preview"),
                 ("hero_image",  "hero_preview"),
@@ -331,10 +339,12 @@ class ProductAdmin(admin.ModelAdmin):
     list_select_related = ("category",)
     inlines             = [RecipeIngredientInline, PriceAdjustmentInline]
 
+    prepopulated_fields = {"slug": ("name",)}
+
     fieldsets = (
         (None, {
             "fields": (
-                "name", "category",
+                "name", "slug", "category",
                 ("image", "emoji"),
                 ("price", "unit"),
                 "description", "badge",
@@ -348,6 +358,10 @@ class ProductAdmin(admin.ModelAdmin):
                 "best_for",
                 ("product_type", "is_popular"),
             ),
+        }),
+        ("Extra Detail", {
+            "classes": ("collapse",),
+            "fields": ("long_description", "nutrition_info"),
         }),
         ("Advanced Pricing", {
             "classes": ("collapse",),
@@ -424,6 +438,25 @@ class BranchAdmin(admin.ModelAdmin):
 # ══════════════════════════════════════════════════════════════════════════════
 # 6. ORDERS
 # ══════════════════════════════════════════════════════════════════════════════
+
+# ── BULK STATUS ACTIONS ───────────────────────────────────────────────────────
+
+def _make_status_action(status_value, label):
+    def action_fn(modeladmin, request, queryset):
+        updated = queryset.update(
+            status=status_value,
+            status_updated_at=timezone.now(),
+        )
+        modeladmin.message_user(request, f"{updated} order(s) {label.lower()}.")
+    action_fn.__name__ = f"mark_{status_value}"
+    action_fn.short_description = label
+    return action_fn
+
+mark_pending   = _make_status_action("pending",   "Mark as Pending")
+mark_confirmed = _make_status_action("confirmed", "Mark as Confirmed")
+mark_delivered = _make_status_action("delivered", "Mark as Delivered")
+mark_cancelled = _make_status_action("cancelled", "Mark as Cancelled")
+
 
 @admin.action(description="Export to Excel")
 def export_orders_excel(modeladmin, request, queryset):
@@ -638,7 +671,7 @@ class OrderAdmin(admin.ModelAdmin):
     readonly_fields     = ("order_code", "created_at")
     date_hierarchy      = "created_at"
     list_select_related = ("branch",)
-    actions             = [export_orders_excel]
+    actions             = [export_orders_excel, mark_pending, mark_confirmed, mark_delivered, mark_cancelled]
 
     def order_preview(self, obj):
         return Truncator(obj.items_summary).chars(60)
@@ -963,7 +996,66 @@ class VacancyListingAdmin(admin.ModelAdmin):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 17. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
+# 17. PROMO CODES
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(PromoCode, site=falfruit_admin)
+class PromoCodeAdmin(admin.ModelAdmin):
+    list_display  = ("code", "discount_type", "discount_value", "min_order_amount",
+                     "uses_count", "max_uses", "valid_from", "valid_until", "is_active")
+    list_editable = ("is_active",)
+    list_filter   = ("discount_type", "is_active")
+    search_fields = ("code",)
+    readonly_fields = ("uses_count", "created_at")
+    ordering      = ("-created_at",)
+
+    fieldsets = (
+        (None, {"fields": ("code", "discount_type", "discount_value", "min_order_amount", "is_active")}),
+        ("Usage Limits", {"fields": ("max_uses", "uses_count")}),
+        ("Validity", {"fields": (("valid_from", "valid_until"),)}),
+        ("Meta", {"classes": ("collapse",), "fields": ("created_at",)}),
+    )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 18. WISHLIST ITEMS
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(WishlistItem, site=falfruit_admin)
+class WishlistItemAdmin(admin.ModelAdmin):
+    list_display    = ("user", "product", "added_at")
+    list_filter     = ("added_at",)
+    search_fields   = ("user__first_name", "user__email", "product__name")
+    readonly_fields = ("user", "product", "added_at")
+    ordering        = ("-added_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 19. CONTACT MESSAGES
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(ContactMessage, site=falfruit_admin)
+class ContactMessageAdmin(admin.ModelAdmin):
+    list_display    = ("name", "email", "phone", "subject_preview", "status", "created_at")
+    list_editable   = ("status",)
+    list_filter     = ("status",)
+    search_fields   = ("name", "email", "phone", "subject", "message")
+    readonly_fields = ("name", "email", "phone", "subject", "message", "created_at")
+    ordering        = ("-created_at",)
+
+    def subject_preview(self, obj):
+        return Truncator(obj.subject).chars(50)
+    subject_preview.short_description = "Subject"
+
+    def has_add_permission(self, request):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 21. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
 # ══════════════════════════════════════════════════════════════════════════════
 
 falfruit_admin.register(User,  UserAdmin)

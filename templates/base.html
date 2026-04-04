@@ -48,12 +48,12 @@
   <link rel="stylesheet" href="{% static 'css/pages.css' %}"/>
 
   {% if settings.ga4_measurement_id %}
-  <script async src="https://www.googletagmanager.com/gtag/js?id={{ settings.ga4_measurement_id }}"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ settings.ga4_measurement_id|urlencode }}"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', '{{ settings.ga4_measurement_id }}');
+    gtag('config', '{{ settings.ga4_measurement_id|escapejs }}');
   </script>
   {% endif %}
 </head>
@@ -73,22 +73,21 @@
 
     <ul>
       <li><a href="/#hero">Home</a></li>
-      <li><a href="/shop/">Shop</a></li>
-      <li><a href="/#products">Products</a></li>
       <li><a href="/about/">About</a></li>
+      <li><a href="/#products">Products</a></li>
+      <li><a href="/contact/">Branches</a></li>
       <li><a href="/info/">Delivery & FAQ</a></li>
       {% if user.is_authenticated %}
         <li class="nav-dropdown">
-          <a href="/dashboard/" class="nav-account nav-dropdown-toggle" onclick="toggleNavDropdown(event)">👤 {{ user.first_name|default:user.username }} <span class="nav-dropdown-caret">▾</span></a>
+          <a href="/dashboard/" class="nav-account nav-dropdown-toggle nav-cta" onclick="toggleNavDropdown(event)">👤 {{ user.first_name|default:user.username }} <span class="nav-dropdown-caret">▾</span></a>
           <ul class="nav-dropdown-menu">
             <li><a href="/dashboard/">Dashboard</a></li>
             <li><a href="/logout/">Logout</a></li>
           </ul>
         </li>
       {% else %}
-        <li><a href="/login/" class="nav-account">Login</a></li>
+        <li><a href="/login/" class="nav-cta">Login</a></li>
       {% endif %}
-      <li><a href="/#products" class="nav-cta">Order Now</a></li>
     </ul>
 
     <div class="hamburger" onclick="toggleMenu(event)">
@@ -198,6 +197,24 @@
         </button>
         <div id="cart-price-breakdown" class="cart-price-breakdown" style="display:none;"></div>
 
+        <!-- Promo Code (collapsed by default) -->
+        <div id="promo-section" style="margin-bottom:0.75rem;display:none;">
+          <button type="button" id="promo-toggle-btn" onclick="togglePromoInput()"
+                  style="background:none;border:none;color:var(--primary);font-size:0.82rem;cursor:pointer;padding:0.25rem 0;display:flex;align-items:center;gap:0.35rem;font-weight:500;width:100%;text-align:left;">
+            <span>🏷</span>
+            <span id="promo-toggle-label">Have a promo code?</span>
+            <span id="promo-toggle-arrow" style="margin-left:auto;font-size:0.7rem;transition:transform 0.2s;">▾</span>
+          </button>
+          <div id="promo-input-area" style="display:none;margin-top:0.45rem;">
+            <div style="display:flex;gap:0.5rem;">
+              <input id="promo-input" type="text" placeholder="Enter promo code"
+                     style="flex:1;padding:0.55rem 0.75rem;border:1px solid rgba(11,77,46,0.15);border-radius:8px;background:#fff;color:var(--text);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;"/>
+              <button onclick="applyPromo()" style="padding:0.55rem 0.9rem;background:var(--green);color:white;border:none;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;white-space:nowrap;">Apply</button>
+            </div>
+            <div id="promo-msg" style="font-size:0.8rem;margin-top:0.3rem;"></div>
+          </div>
+        </div>
+
         <div class="cart-total">
           <span>Total Estimated Amount</span>
           <span id="cart-total-amount">Rs. 0</span>
@@ -271,18 +288,80 @@
 
   <script>
     window.PRICING_EXTRAS = {{ pricing_extras_json|default:"[]"|safe }};
+    window._promoData = null; // { promo_id, discount_amount }
+
+    function togglePromoInput() {
+      var area  = document.getElementById('promo-input-area');
+      var arrow = document.getElementById('promo-toggle-arrow');
+      var open  = area.style.display !== 'none';
+      area.style.display   = open ? 'none' : 'block';
+      arrow.style.transform = open ? '' : 'rotate(-180deg)';
+      if (!open) document.getElementById('promo-input').focus();
+    }
+
+    function applyPromo() {
+      var code  = document.getElementById('promo-input').value.trim();
+      var msg   = document.getElementById('promo-msg');
+      var total = parseInt((document.getElementById('cart-total-amount').textContent || '0').replace(/\D/g,'')) || 0;
+      if (!code) { msg.textContent = 'Enter a code first.'; msg.style.color = '#e65100'; return; }
+      fetch('/api/promo/validate/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': _getCsrfToken()},
+        body: JSON.stringify({code: code, cart_total: total}),
+      })
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        if (data.valid) {
+          window._promoData = {promo_id: data.promo_id, discount_amount: data.discount_amount};
+          msg.textContent = data.message;
+          msg.style.color = '#2e7d32';
+          document.getElementById('promo-toggle-label').textContent = '✓ Promo applied (−Rs. ' + data.discount_amount + ')';
+          document.getElementById('promo-toggle-label').style.color = '#2e7d32';
+          if (typeof updateCartUI === 'function') updateCartUI();
+        } else {
+          window._promoData = null;
+          msg.textContent = data.message || 'Invalid code.';
+          msg.style.color = '#e65100';
+          document.getElementById('promo-toggle-label').textContent = 'Have a promo code?';
+          document.getElementById('promo-toggle-label').style.color = '';
+        }
+      })
+      .catch(function() {
+        msg.textContent = 'Network error. Please try again.';
+        msg.style.color = '#e65100';
+      });
+    }
+
+    function _getCsrfToken() {
+      var el = document.querySelector('[name=csrfmiddlewaretoken]');
+      if (el) return el.value;
+      var m = document.cookie.match('(^|;) ?csrftoken=([^;]*)(;|$)');
+      return m ? m[2] : '';
+    }
   </script>
   <script src="{% static 'js/main.js' %}"></script>
   <script>
   function toggleNavDropdown(e) {
-    var li = e.currentTarget.closest('.nav-dropdown');
-    // On mobile (menu is open), let the link navigate normally to dashboard
-    if (document.querySelector('nav ul').classList.contains('mobile-open')) return;
     e.preventDefault();
-    li.classList.toggle('active');
-    document.addEventListener('click', function closeDD(ev) {
-      if (!li.contains(ev.target)) { li.classList.remove('active'); document.removeEventListener('click', closeDD); }
+    e.stopPropagation(); // prevent the outside-click handler closing it immediately
+    var li = e.currentTarget.closest('.nav-dropdown');
+    var isOpen = li.classList.contains('active');
+    // Close any other open dropdowns first
+    document.querySelectorAll('.nav-dropdown.active').forEach(function(d) {
+      if (d !== li) d.classList.remove('active');
     });
+    li.classList.toggle('active', !isOpen);
+    // Desktop only: close when clicking anywhere outside this dropdown
+    if (!document.querySelector('nav ul').classList.contains('mobile-open')) {
+      if (!isOpen) {
+        document.addEventListener('click', function closeDD(ev) {
+          if (!li.contains(ev.target)) {
+            li.classList.remove('active');
+            document.removeEventListener('click', closeDD);
+          }
+        });
+      }
+    }
   }
   </script>
 </body>

@@ -13,17 +13,11 @@
   <div class="page-hero-overlay"></div>
   <div class="page-hero-content">
     <span class="page-hero-badge">Help Centre</span>
-    <h1 class="page-hero-title">Delivery, FAQ<br><em>&amp; Policies</em></h1>
+    <h1 class="page-hero-title"><em>Delivery</em> &amp; Help Centre</h1>
     <p class="page-hero-sub">Everything you need to know about ordering, delivery, and our commitments to you.</p>
   </div>
 </section>
 
-<!-- ── QUICK ANCHORS ──────────────────────────────────────────────────────── -->
-<nav class="info-anchors" aria-label="Page sections">
-  <a href="#delivery">🚚 Delivery</a>
-  <a href="#faq">❓ FAQ</a>
-  <a href="#policies">📄 Policies</a>
-</nav>
 
 <!-- ── DELIVERY INFORMATION ──────────────────────────────────────────────── -->
 <section class="info-section" id="delivery">
@@ -35,8 +29,26 @@
 
     <div class="delivery-cards">
 
-      <div class="delivery-card">
-        <div class="delivery-card-icon">📍</div>
+      <!-- Feature card: Time -->
+      <div class="delivery-card delivery-card--feature">
+        <span class="delivery-card-icon">⏰</span>
+        <h3>Delivery Time</h3>
+        <div class="delivery-card-value">{{ delivery.delivery_time }}</div>
+      </div>
+
+      <!-- Feature card: Charge -->
+      <div class="delivery-card delivery-card--feature">
+        <span class="delivery-card-icon">💰</span>
+        <h3>Delivery Charge</h3>
+        <div class="delivery-card-value">
+          {% if delivery.delivery_charge == 0 %}Free Delivery
+          {% else %}Rs. {{ delivery.delivery_charge }}{% endif %}
+        </div>
+      </div>
+
+      <!-- Areas card: full width -->
+      <div class="delivery-card delivery-card--areas">
+        <span class="delivery-card-icon">📍</span>
         <h3>Areas We Cover</h3>
         <ul class="delivery-areas">
           {% for area in delivery.areas_covered.splitlines %}
@@ -45,26 +57,10 @@
         </ul>
       </div>
 
-      <div class="delivery-card">
-        <div class="delivery-card-icon">⏰</div>
-        <h3>Delivery Time</h3>
-        <p>{{ delivery.delivery_time }}</p>
-      </div>
-
-      <div class="delivery-card">
-        <div class="delivery-card-icon">💰</div>
-        <h3>Delivery Charge</h3>
-        {% if delivery.delivery_charge == 0 %}
-          <p class="delivery-free">Free Delivery</p>
-        {% else %}
-          <p class="delivery-charge-amount">Rs. {{ delivery.delivery_charge }}</p>
-        {% endif %}
-      </div>
-
       {% if delivery.notes %}
       <div class="delivery-card delivery-card--wide">
-        <div class="delivery-card-icon">📝</div>
-        <h3>Notes & Instructions</h3>
+        <span class="delivery-card-icon">📝</span>
+        <h3>Notes &amp; Instructions</h3>
         <div class="delivery-notes">{{ delivery.notes|linebreaks }}</div>
       </div>
       {% endif %}
@@ -72,9 +68,7 @@
     </div>
 
     {% if delivery.map_embed %}
-    <div class="delivery-map">
-      {{ delivery.map_embed|safe }}
-    </div>
+    <div class="delivery-map">{{ delivery.map_embed|safe }}</div>
     {% endif %}
   </div>
 </section>
@@ -121,9 +115,7 @@
           <span>📋 Terms &amp; Conditions</span>
           <span class="policy-arrow">▾</span>
         </button>
-        <div class="policy-body policy-body--open">
-          {{ policy.terms_conditions|linebreaks }}
-        </div>
+        <div class="policy-body policy-body--open">{{ policy.terms_conditions|linebreaks }}</div>
       </div>
       {% endif %}
 
@@ -133,9 +125,7 @@
           <span>↩️ Refund &amp; Return Policy</span>
           <span class="policy-arrow">▾</span>
         </button>
-        <div class="policy-body">
-          {{ policy.refund_policy|linebreaks }}
-        </div>
+        <div class="policy-body" hidden>{{ policy.refund_policy|linebreaks }}</div>
       </div>
       {% endif %}
 
@@ -145,9 +135,7 @@
           <span>🔒 Privacy Policy</span>
           <span class="policy-arrow">▾</span>
         </button>
-        <div class="policy-body">
-          {{ policy.privacy_policy|linebreaks }}
-        </div>
+        <div class="policy-body" hidden>{{ policy.privacy_policy|linebreaks }}</div>
       </div>
       {% endif %}
 
@@ -157,9 +145,7 @@
           <span>💳 Payment Policy</span>
           <span class="policy-arrow">▾</span>
         </button>
-        <div class="policy-body">
-          {{ policy.payment_policy|linebreaks }}
-        </div>
+        <div class="policy-body" hidden>{{ policy.payment_policy|linebreaks }}</div>
       </div>
       {% endif %}
 
@@ -167,12 +153,20 @@
   </div>
 </section>
 
-<!-- ── FIXED BACK TO SHOP ─────────────────────────────────────────────────── -->
-<a href="/#products" class="back-to-shop-btn" aria-label="Back to shop">
-  🛒 Back to Shop
-</a>
+<!-- ── CTA ────────────────────────────────────────────────────────────────── -->
+<section class="info-cta-section">
+  <div class="info-cta-inner">
+    <h2>Ready to order fresh fruits?</h2>
+    <p>Same-day delivery across Kathmandu — farm-sourced, quality guaranteed.</p>
+    <a href="/#products" class="info-cta-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 5H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg>
+      Shop Fresh Fruits
+    </a>
+  </div>
+</section>
 
 <script>
+/* ── FAQ accordion ─────────────────────────────────────────────────────── */
 function toggleFAQ(n) {
   var btn = document.querySelector('#faq-' + n + ' .faq-question');
   var ans = document.getElementById('faq-ans-' + n);
@@ -182,24 +176,62 @@ function toggleFAQ(n) {
     b.setAttribute('aria-expanded', 'false');
     b.classList.remove('faq-open');
   });
-  document.querySelectorAll('.faq-answer').forEach(function(a) { a.hidden = true; });
-  // Open clicked (unless it was already open)
+  document.querySelectorAll('.faq-answer').forEach(function(a) {
+    collapseEl(a);
+  });
   if (!open) {
     btn.setAttribute('aria-expanded', 'true');
     btn.classList.add('faq-open');
-    ans.hidden = false;
+    expandEl(ans);
   }
 }
 
+/* ── Policy accordion ──────────────────────────────────────────────────── */
 function togglePolicy(btn) {
   var body = btn.nextElementSibling;
   var open = btn.getAttribute('aria-expanded') === 'true';
   btn.setAttribute('aria-expanded', open ? 'false' : 'true');
   if (open) {
+    collapseEl(body);
     body.classList.remove('policy-body--open');
   } else {
+    expandEl(body);
     body.classList.add('policy-body--open');
   }
+}
+
+/* ── Smooth expand/collapse helpers ────────────────────────────────────── */
+function expandEl(el) {
+  el.hidden = false;
+  el.style.height = '0px';
+  el.style.overflow = 'hidden';
+  el.style.transition = 'height 0.3s ease';
+  requestAnimationFrame(function() {
+    el.style.height = el.scrollHeight + 'px';
+    el.addEventListener('transitionend', function onEnd() {
+      el.style.height = '';
+      el.style.overflow = '';
+      el.style.transition = '';
+      el.removeEventListener('transitionend', onEnd);
+    }, { once: true });
+  });
+}
+
+function collapseEl(el) {
+  if (el.hidden) return;
+  el.style.height = el.offsetHeight + 'px';
+  el.style.overflow = 'hidden';
+  el.style.transition = 'height 0.3s ease';
+  requestAnimationFrame(function() {
+    el.style.height = '0px';
+    el.addEventListener('transitionend', function onEnd() {
+      el.hidden = true;
+      el.style.height = '';
+      el.style.overflow = '';
+      el.style.transition = '';
+      el.removeEventListener('transitionend', onEnd);
+    }, { once: true });
+  });
 }
 
 </script>

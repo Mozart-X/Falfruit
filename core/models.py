@@ -95,7 +95,7 @@ class SiteSettings(models.Model):
     hero_description  = models.TextField(default="Premium fruits sourced directly from the best farms. "
                                          "We deliver freshness to your doorstep — every single day.")
     hero_cta_primary  = models.CharField(max_length=60, default="Shop Now")
-    hero_cta_secondary= models.CharField(max_length=60, default="How It Works")
+    hero_cta_secondary= models.CharField(max_length=60, default="About Us")
     hero_image        = models.ImageField(upload_to="hero/", blank=True, null=True,
                                           help_text="Upload a high-quality photo (JPG/PNG). Shown when videos are off or none uploaded.")
     hero_video_enabled= models.BooleanField(default=True,
@@ -149,6 +149,10 @@ class SiteSettings(models.Model):
     meta_keywords     = models.CharField(max_length=300, blank=True,
                                           default="fresh fruits, Kathmandu, Nepal, fruit delivery, Falfruit")
 
+    # ── LOGIN PAGE ───────────────────────────────────────────────────────────
+    login_bg = models.ImageField(upload_to="login/", blank=True, null=True,
+                                 help_text="Background photo for the login/register page. Landscape, 1920×1080 recommended.")
+
     # ── ANALYTICS ────────────────────────────────────────────────────────────
     ga4_measurement_id = models.CharField(
         max_length=30, blank=True, default="",
@@ -167,6 +171,7 @@ class SiteSettings(models.Model):
             'logo':       {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
             'favicon':    {'max_size': (128, 128),   'quality': 90, 'force_jpeg': False},
             'hero_image': {'max_size': (1920, 1080), 'quality': 90, 'force_jpeg': False},
+            'login_bg':   {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
         }
         for field_name, cfg in field_configs.items():
             result = _optimize_image(
@@ -274,7 +279,7 @@ class Category(models.Model):
     hero_image     = models.ImageField(upload_to="categories/", blank=True, null=True,
                                        help_text="Full-width banner image shown at the top of the category page.")
     cover_image    = models.ImageField(upload_to="categories/", blank=True, null=True,
-                                       help_text="Card thumbnail shown on the /shop/ listing page.")
+                                       help_text="Card thumbnail shown on category/product listing pages.")
 
     class Meta:
         verbose_name        = "Product Category"
@@ -354,6 +359,18 @@ class Product(models.Model):
         default=False,
         help_text="When checked, price is automatically calculated from the ingredient recipe and adjustments configured below.",
     )
+    slug = models.SlugField(
+        max_length=120, blank=True, default="",
+        help_text="URL-safe identifier. Auto-filled from name if left blank.",
+    )
+    long_description = models.TextField(
+        blank=True, default="",
+        help_text="Full product description shown on the detail page.",
+    )
+    nutrition_info = models.TextField(
+        blank=True, default="",
+        help_text="Nutrition info for the detail page, e.g. 'Calories: 52kcal per 100g, Vitamin C: 89% DV'",
+    )
 
     def calculate_recipe_price(self):
         """
@@ -386,6 +403,17 @@ class Product(models.Model):
         return max(0, int(round(running)))
 
     def save(self, *args, **kwargs):
+        # Auto-generate slug from name if blank
+        if not self.slug:
+            from django.utils.text import slugify
+            base = slugify(self.name) or f"product-{self.pk or 'new'}"
+            slug = base
+            n = 1
+            while Product.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{n}"
+                n += 1
+            self.slug = slug
+
         # Recalculate price from recipe before saving if auto_price is on
         if self.auto_price and self.pk:
             try:
@@ -643,6 +671,19 @@ class Order(models.Model):
     user           = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True,
                                         related_name="orders",
                                         help_text="Linked registered user (if logged in when ordering)")
+    status_updated_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Timestamp of the last status change.",
+    )
+    discount_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text="Discount applied in Rs. via promo code.",
+    )
+    promo_code = models.ForeignKey(
+        "PromoCode", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="orders",
+        help_text="Promo code applied at checkout, if any.",
+    )
 
     class Meta:
         verbose_name        = "Customer Order"
@@ -650,16 +691,32 @@ class Order(models.Model):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
+        if self.pk:
+            try:
+                old = Order.objects.get(pk=self.pk)
+                if old.status != self.status:
+                    from django.utils import timezone as _tz
+                    self.status_updated_at = _tz.now()
+            except Order.DoesNotExist:
+                pass
         if not self.order_code:
+            import secrets
             from django.utils import timezone
-            from .constants import ORDER_CODE_MAP
 
             today = timezone.localdate()
             date_str = today.strftime("%Y%m%d")
-            todays_count = Order.objects.filter(created_at__date=today).count()
-            index = todays_count % 9999
-            code = ORDER_CODE_MAP[index]
-            self.order_code = f"FF-{date_str}-{code}"
+            # Generate a cryptographically random, unpredictable order code.
+            # 6 random bytes → 12 hex chars, take first 8 → 16^8 = 4B possibilities/day.
+            for _ in range(10):
+                code = secrets.token_hex(4).upper()
+                candidate = f"FF-{date_str}-{code}"
+                if not Order.objects.filter(order_code=candidate).exists():
+                    self.order_code = candidate
+                    break
+            else:
+                # Astronomically unlikely, but guarantee uniqueness with a full UUID fallback
+                import uuid
+                self.order_code = f"FF-{date_str}-{uuid.uuid4().hex[:8].upper()}"
 
         super().save(*args, **kwargs)
 
@@ -988,6 +1045,141 @@ class PasswordResetRequest(models.Model):
         return f"{self.name} ({self.phone}) — {self.get_status_display()}"
 
 
+# ── PROMO CODES ──────────────────────────────────────────────────────────────
+
+class PromoCode(models.Model):
+    DISCOUNT_TYPE_CHOICES = [
+        ("percent", "Percentage Off"),
+        ("fixed",   "Fixed Rs. Off"),
+    ]
+    code           = models.CharField(max_length=30, unique=True,
+                                       help_text="e.g. FRESH20 — stored uppercase, case-insensitive lookup")
+    discount_type  = models.CharField(max_length=10, choices=DISCOUNT_TYPE_CHOICES, default="percent")
+    discount_value = models.DecimalField(max_digits=8, decimal_places=2,
+                                          help_text="Percentage (0-100) or fixed Rs. amount")
+    min_order_amount = models.PositiveIntegerField(
+        default=0,
+        help_text="Minimum cart total in Rs. before this code can be applied. 0 = no minimum.",
+    )
+    max_uses       = models.PositiveIntegerField(
+        default=0,
+        help_text="Maximum total uses across all customers. 0 = unlimited.",
+    )
+    uses_count     = models.PositiveIntegerField(default=0, editable=False,
+                                                  help_text="Auto-incremented on each valid redemption.")
+    valid_from     = models.DateField(null=True, blank=True)
+    valid_until    = models.DateField(null=True, blank=True)
+    is_active      = models.BooleanField(default=True)
+    created_at     = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name        = "Promo Code"
+        verbose_name_plural = "Promo Codes"
+        ordering            = ["-created_at"]
+
+    def __str__(self):
+        sym = "%" if self.discount_type == "percent" else " Rs."
+        return f"{self.code} — {self.discount_value}{sym} off"
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.upper().strip()
+        super().save(*args, **kwargs)
+
+
+# ── WISHLIST ──────────────────────────────────────────────────────────────────
+
+class WishlistItem(models.Model):
+    user     = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="wishlist_items")
+    product  = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="wishlisted_by")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together     = ("user", "product")
+        ordering            = ["-added_at"]
+        verbose_name        = "Wishlist Item"
+        verbose_name_plural = "Wishlist Items"
+
+    def __str__(self):
+        return f"{self.user.username} — {self.product.name}"
+
+
+# ── BLOG / RECIPES ────────────────────────────────────────────────────────────
+
+class BlogPost(models.Model):
+    title        = models.CharField(max_length=200)
+    slug         = models.SlugField(max_length=220, unique=True, blank=True, default="")
+    excerpt      = models.TextField(
+        blank=True, default="",
+        help_text="Short teaser shown on the listing page (1-2 sentences).",
+    )
+    body         = models.TextField(
+        help_text="Full post content. Plain text with paragraph breaks.",
+    )
+    cover_image  = models.ImageField(
+        upload_to="blog/", blank=True, null=True,
+        help_text="Featured image shown on the listing card and at top of post.",
+    )
+    published_at = models.DateField(null=True, blank=True,
+                                    help_text="Leave blank for draft.")
+    is_published = models.BooleanField(default=False)
+    tagged_products = models.ManyToManyField(
+        Product, blank=True, related_name="blog_posts",
+        help_text="Products featured in this post — shown as 'Shop these products' at the bottom.",
+    )
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name        = "Blog Post"
+        verbose_name_plural = "Blog Posts"
+        ordering            = ["-published_at", "-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            from django.utils.text import slugify
+            base = slugify(self.title) or f"post-{self.pk or 'new'}"
+            slug = base
+            n = 1
+            while BlogPost.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{n}"
+                n += 1
+            self.slug = slug
+        result = _optimize_image(self.cover_image, max_size=(1200, 800), quality=85, force_jpeg=True)
+        if result:
+            content, new_name = result
+            self.cover_image.save(new_name, content, save=False)
+        super().save(*args, **kwargs)
+
+
+# ── CONTACT MESSAGES ──────────────────────────────────────────────────────────
+
+class ContactMessage(models.Model):
+    STATUS_CHOICES = [
+        ("new",     "New"),
+        ("read",    "Read"),
+        ("replied", "Replied"),
+    ]
+    name       = models.CharField(max_length=100)
+    email      = models.EmailField(blank=True, default="")
+    phone      = models.CharField(max_length=20, blank=True, default="")
+    subject    = models.CharField(max_length=200)
+    message    = models.TextField()
+    status     = models.CharField(max_length=10, choices=STATUS_CHOICES, default="new")
+    created_at = models.DateTimeField(auto_now_add=True)
+    admin_note = models.TextField(blank=True, default="",
+                                   help_text="Internal reply notes.")
+
+    class Meta:
+        verbose_name        = "Contact Message"
+        verbose_name_plural = "Contact Messages"
+        ordering            = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} — {self.subject[:50]}"
+
+
 # ── CACHE INVALIDATION ────────────────────────────────────────────────────────
 # Bust the home view cache instantly when categories or products change in admin.
 # Without this, order/name/availability changes take up to 5 minutes to appear.
@@ -999,7 +1191,8 @@ def _bust_home_cache(**kwargs):
 for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,
                FooterLink, Testimonial, HowStep,
-               AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage):
+               AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage,
+               BlogPost):
     post_save.connect(_bust_home_cache, sender=_model)
     post_delete.connect(_bust_home_cache, sender=_model)
 

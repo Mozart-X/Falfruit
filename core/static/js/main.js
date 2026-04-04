@@ -77,16 +77,21 @@ function showToast(message, type = "premium") {
   // Cache threshold — hero height never changes during scroll, only on resize.
   // Reading hero.offsetHeight inside the scroll handler forces a synchronous
   // layout flush on every scroll event (60+ times/sec) = main-thread jank.
-  var threshold = hero ? hero.offsetHeight - 60 : 500;
+  // Non-hero pages: threshold=0 so nav is always solid (scrollY >= 0 is always true)
+  var threshold = hero ? hero.offsetHeight - 60 : 0;
 
   function checkNav() {
     navbar.classList.toggle("scrolled", window.scrollY >= threshold);
   }
 
   function updateThreshold() {
-    threshold = hero ? hero.offsetHeight - 60 : 500;
+    threshold = hero ? hero.offsetHeight - 60 : 0;
     checkNav();
   }
+
+  // On non-hero pages threshold is 0 so we can set scrolled immediately.
+  // On the home page defer to pageshow — hero.offsetHeight may be 0 at parse time.
+  if (!hero) checkNav();
 
   window.addEventListener("scroll", checkNav, { passive: true });
 
@@ -95,6 +100,21 @@ function showToast(message, type = "premium") {
   });
   window.addEventListener("pageshow", updateThreshold);
   window.addEventListener("resize", debounce(updateThreshold, 80), { passive: true });
+})();
+
+// ── NAV HEIGHT → CSS VARIABLE ─────────────────────────────────────────────
+// CSS sets --nav-height correctly at each breakpoint (see main.css :root rules).
+// JS only overrides on resize to catch any edge cases (e.g. orientation change,
+// unusual DPR, or custom logo that doesn't match the CSS-calculated defaults).
+(function () {
+  var nav = document.getElementById('navbar');
+  if (!nav) return;
+  function syncNavHeight() {
+    var h = nav.offsetHeight;
+    if (h > 0) document.documentElement.style.setProperty('--nav-height', h + 'px');
+  }
+  window.addEventListener('load', syncNavHeight);
+  window.addEventListener('resize', syncNavHeight, { passive: true });
 })();
 
 // ── HERO VIDEO ────────────────────────────────────────────────────────────
@@ -119,8 +139,10 @@ function showToast(message, type = "premium") {
 
   var url        = urls[Math.floor(Math.random() * urls.length)];
   var originalBg = hero.getAttribute("style") || "";
-  var XFADE      = 1.2;   // seconds before end to start crossfade
+  var XFADE      = 2.0;   // dissolve duration (seconds)
+  var PRESTART   = 3.0;   // start idle playing this many seconds before dissolve begins
   var crossfading = false;
+  var prestarted  = false;
   var revealed    = false;
   var active, idle, io;
 
@@ -128,9 +150,6 @@ function showToast(message, type = "premium") {
     var v = document.createElement("video");
     v.className   = "hero-video-bg";
     v.muted       = true;
-    // iOS Safari checks the HTML *content attribute* for autoplay permission,
-    // not the JS IDL property (v.muted = true). Without setAttribute the video
-    // is treated as unmuted → autoplay blocked → video never plays on iPhone.
     v.setAttribute("muted", "");
     v.playsInline = true;
     v.setAttribute("playsinline", "");
@@ -139,7 +158,9 @@ function showToast(message, type = "premium") {
     v.setAttribute("disableremoteplayback", "");
     v.style.opacity    = "0";
     v.style.zIndex     = zIdx;
-    v.style.transition = "opacity " + XFADE + "s ease";
+    // GPU compositing — makes opacity transitions butter-smooth
+    v.style.willChange = "opacity";
+    v.style.transform  = "translateZ(0)";
     var src = document.createElement("source");
     src.src  = url;
     src.type = "video/mp4";
@@ -154,27 +175,42 @@ function showToast(message, type = "premium") {
     hero.style.cssText = originalBg;
   }
 
-  // Shared timeupdate handler — fades active out while idle is already opaque underneath.
-  // This keeps combined opacity at 1.0 throughout — background never bleeds through.
   function onTimeUpdate() {
-    if (this !== active || crossfading || !this.duration) return;
-    if (this.duration < XFADE * 2) return;           // video too short — skip
-    if (this.duration - this.currentTime > XFADE) return;
-    crossfading = true;
-    idle.currentTime = 0;
-    idle.play().catch(function() {});
-    // Show incoming video instantly underneath (no transition) — background never shows through
-    idle.style.transition = "none";
-    idle.style.opacity    = "1";
-    // Fade outgoing video out on top — seamless dissolve
-    active.style.transition = "opacity " + XFADE + "s ease";
-    active.style.opacity    = "0";
-    setTimeout(function() {
-      active.pause();
-      active.currentTime = 0;
-      var tmp = active; active = idle; idle = tmp;
-      crossfading = false;
-    }, XFADE * 1000 + 80);
+    if (this !== active || !this.duration) return;
+    var remaining = this.duration - this.currentTime;
+    if (this.duration < (XFADE + PRESTART + 1)) return; // video too short
+
+    // Phase 1 — pre-start idle (opacity 0, already rendering frames)
+    // so there is zero decode lag when the dissolve begins
+    if (!prestarted && remaining <= PRESTART) {
+      prestarted = true;
+      idle.style.transition = "none";
+      idle.style.opacity    = "0";
+      idle.play().catch(function() {});
+    }
+
+    // Phase 2 — dissolve: idle is already playing, just fade the layers
+    if (!crossfading && remaining <= XFADE) {
+      crossfading = true;
+      // Snap idle fully visible underneath (no flash — it's already playing)
+      idle.style.transition = "none";
+      idle.style.opacity    = "1";
+      // Smoothly fade active out on top
+      active.style.transition = "opacity " + XFADE + "s ease-in-out";
+      active.style.opacity    = "0";
+
+      setTimeout(function() {
+        active.pause();
+        var tmp = active; active = idle; idle = tmp;
+        active.style.zIndex = "1";
+        idle.style.zIndex   = "0";
+        crossfading = false;
+        prestarted  = false;
+        // Seek idle back to start — video stays fully buffered (no re-fetch),
+        // so the next prestart play() fires instantly with no decode lag.
+        idle.currentTime = 0;
+      }, XFADE * 1000 + 100);
+    }
   }
 
   var vidA = makeVid(1);  // active — rendered on top
@@ -237,7 +273,6 @@ function showToast(message, type = "premium") {
   // Load + play after page is idle — don't block critical resources
   function startVideo() {
     vidA.load();
-    vidB.load();
     vidA.play().catch(restorePhoto);
   }
   if ("requestIdleCallback" in window) {
@@ -411,9 +446,15 @@ function closeMobileMenu() {
   const hamburger = document.querySelector(".hamburger");
   ul.classList.remove("mobile-open");
   hamburger.classList.remove("open");
+  // Collapse any open account dropdown so it doesn't bleed into desktop state
+  ul.querySelectorAll(".nav-dropdown.active").forEach(function(d) { d.classList.remove("active"); });
   document.removeEventListener("click", handleOutsideClick);
 }
-document.querySelectorAll("nav ul a").forEach(link => link.addEventListener("click", closeMobileMenu));
+// Close hamburger when any nav link is clicked — but NOT the dropdown toggle
+// (tapping the toggle should expand/collapse sub-items, not close the whole menu)
+document.querySelectorAll("nav ul a:not(.nav-dropdown-toggle)").forEach(function(link) {
+  link.addEventListener("click", closeMobileMenu);
+});
 
 // ── iOS SCROLL LOCK ───────────────────────────────────────────────────────
 // On iOS Safari, overflow:hidden alone doesn't prevent scroll AND breaks position:fixed.
@@ -434,7 +475,7 @@ function unlockBodyScroll() {
   if (_scrollLockCount === 0) {
     document.body.classList.remove("scroll-locked");
     document.body.style.top = "";
-    window.scrollTo(0, _savedScrollY);
+    window.scrollTo({ top: _savedScrollY, behavior: "instant" });
   }
 }
 
@@ -470,14 +511,20 @@ function updateCartUI() {
   countEl.textContent = totalItems;
   countEl.style.display = totalItems > 0 ? "flex" : "none";
 
+  const promoSection = document.getElementById("promo-section");
+
   if (cart.length === 0) {
     listEl.innerHTML = `<p style="text-align:center;color:var(--muted);padding:2rem;">Your cart is empty.</p>`;
     totalEl.textContent = "Rs. 0";
     if (breakdownEl) { breakdownEl.innerHTML = ""; breakdownEl.style.display = "none"; }
     if (toggleBtn) toggleBtn.style.display = "none";
+    if (promoSection) promoSection.style.display = "none";
+    window._promoData = null;
     saveCart();
     return;
   }
+
+  if (promoSection) promoSection.style.display = "block";
 
   // ── Render product items ──────────────────────────────────────────────────
   listEl.innerHTML = cart.map((item, idx) => {
@@ -505,7 +552,9 @@ function updateCartUI() {
     return sum + (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
   }, 0);
   const extrasSubtotal = extrasData.reduce((sum, e) => sum + e.price, 0);
-  const grandTotal     = productSubtotal + extrasSubtotal;
+  const subtotal       = productSubtotal + extrasSubtotal;
+  const discount       = (window._promoData && window._promoData.discount_amount) ? window._promoData.discount_amount : 0;
+  const grandTotal     = Math.max(0, subtotal - discount);
 
   totalEl.textContent = `Rs. ${grandTotal}`;
 
@@ -693,8 +742,10 @@ async function submitOrder(e) {
   const productSubtotal = cart.reduce((sum, item) => {
     return sum + (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
   }, 0);
-  const extrasSubtotal = extrasData.reduce((sum, e) => sum + e.price, 0);
-  const cartTotal      = productSubtotal + extrasSubtotal;
+  const extrasSubtotal  = extrasData.reduce((sum, e) => sum + e.price, 0);
+  const subtotal        = productSubtotal + extrasSubtotal;
+  const discount        = (window._promoData && window._promoData.discount_amount) ? window._promoData.discount_amount : 0;
+  const cartTotal       = Math.max(0, subtotal - discount);
 
   // Disable button to prevent double-submit
   btn.disabled = true;
@@ -705,18 +756,23 @@ async function submitOrder(e) {
   try {
     const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
     const csrfToken = csrfEl ? csrfEl.value : "";
+    const orderPayload = {
+      name, phone, address,
+      items: cart,
+      extras: extrasData,
+      total: cartTotal,
+    };
+    if (window._promoData) {
+      orderPayload.promo_id        = window._promoData.promo_id;
+      orderPayload.discount_amount = window._promoData.discount_amount;
+    }
     const res = await fetch("/api/order/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-CSRFToken": csrfToken,
       },
-      body: JSON.stringify({
-        name, phone, address,
-        items: cart,
-        extras: extrasData,
-        total: cartTotal,
-      }),
+      body: JSON.stringify(orderPayload),
     });
     const resData = await res.json();
     orderCode = resData.order_code || "";
@@ -1006,6 +1062,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 // ── EXPORTS ───────────────────────────────────────────────────────────────
+window.updateCartUI = updateCartUI;
+window.lockBodyScroll = lockBodyScroll;
+window.unlockBodyScroll = unlockBodyScroll;
 window.toggleMenu = toggleMenu;
 window.toggleCart = toggleCart;
 window.closeCart = closeCart;

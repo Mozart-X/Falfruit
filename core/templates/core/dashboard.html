@@ -9,146 +9,231 @@
 {% block content %}
 <section class="dash-page">
 
-  <!-- ── HEADER ─────────────────────────────────────────────────────────────── -->
-  <div class="dash-hero">
-    <div class="dash-hero-inner">
-      <div class="dash-avatar">{{ user.first_name|first|upper }}{{ user.last_name|first|upper|default:user.username|first|upper }}</div>
-      <div class="dash-hero-info">
-        <h1 class="dash-name">{{ user.get_full_name|default:user.username }}</h1>
-        <p class="dash-meta">{{ profile.phone }}{% if user.email %} · {{ user.email }}{% endif %}</p>
+  <!-- ── TOP BAR ─────────────────────────────────────────────────────────────── -->
+  <div class="dash-topbar">
+    <div class="dash-topbar-inner">
+      <div class="dash-user-mini">
+        <div class="dash-avatar">{{ user.first_name|first|upper }}{{ user.last_name|first|upper|default:user.username|first|upper }}</div>
+        <div>
+          <div class="dash-name">{{ user.get_full_name|default:user.username }}</div>
+          <div class="dash-meta">{{ profile.phone }}{% if user.email %} · {{ user.email }}{% endif %}</div>
+        </div>
       </div>
       <a href="/logout/" class="dash-logout-btn">Sign Out</a>
     </div>
-
-    <!-- Anchor nav -->
-    <nav class="dash-anchors">
-      <a href="#orders">📦 Orders</a>
-      <a href="#addresses">📍 Addresses</a>
-      <a href="#profile">👤 Profile</a>
-      <a href="#security">🔐 Security</a>
-    </nav>
   </div>
 
-  <div class="dash-body">
+  <!-- ── LAYOUT ──────────────────────────────────────────────────────────────── -->
+  <div class="dash-layout">
 
-    <!-- Flash messages -->
-    {% if success_msg %}
-    <div class="dash-flash dash-flash--ok">✅ {{ success_msg }}</div>
-    {% endif %}
-    {% if error_msg %}
-    <div class="dash-flash dash-flash--err">⚠️ {{ error_msg }}</div>
-    {% endif %}
-
-    <!-- ── ORDERS ────────────────────────────────────────────────────────────── -->
-    <section class="dash-section" id="orders">
-      <h2 class="dash-section-title">Order History</h2>
-
-      {% if orders %}
-      <div class="order-list">
-        {% for order in orders %}
-        <div class="order-card">
-          <div class="order-card-head">
-            <span class="order-code">{{ order.order_code }}</span>
-            <span class="order-status order-status--{{ order.status }}">{{ order.get_status_display }}</span>
-          </div>
-          <div class="order-card-meta">
-            <span>{{ order.created_at|date:"d M Y, g:i A" }}</span>
-            <span class="order-total">Rs. {{ order.total_price|floatformat:0 }}</span>
-          </div>
-          <div class="order-card-summary">{{ order.items_summary|truncatechars:120 }}</div>
-        </div>
-        {% endfor %}
+    <!-- Sidebar -->
+    <aside class="dash-sidebar">
+      <nav class="dash-sidenav">
+        <a href="#" class="dash-nav-item active" data-nav="orders" onclick="showPanel('orders',this);return false;">
+          <span class="dash-nav-icon">📦</span><span>My Orders</span>
+        </a>
+        <a href="#" class="dash-nav-item" data-nav="addresses" onclick="showPanel('addresses',this);return false;">
+          <span class="dash-nav-icon">📍</span><span>Addresses</span>
+        </a>
+        <a href="#" class="dash-nav-item" data-nav="wishlist" onclick="showPanel('wishlist',this);return false;">
+          <span class="dash-nav-icon">💚</span><span>Saved Items</span>
+        </a>
+        <div class="dash-nav-divider"></div>
+        <a href="#" class="dash-nav-item" data-nav="profile" onclick="showPanel('profile',this);return false;">
+          <span class="dash-nav-icon">⚙️</span><span>Account Details</span>
+        </a>
+        <a href="#" class="dash-nav-item" data-nav="password" onclick="showPanel('password',this);return false;">
+          <span class="dash-nav-icon">🔐</span><span>Change Password</span>
+        </a>
+        <a href="#" class="dash-nav-item" data-nav="reset" onclick="showPanel('reset',this);return false;">
+          <span class="dash-nav-icon">🔑</span><span>Reset Password</span>
+        </a>
+      </nav>
+      <div class="dash-sidebar-footer">
+        <a href="/#products" class="dash-shop-link">🛒&nbsp; Shop Fresh Fruits</a>
       </div>
-      {% else %}
-      <div class="dash-empty">
-        <span>🛒</span>
-        <p>No orders yet. Your order history will appear here after you shop.</p>
-        <a href="/#products" class="dash-empty-cta">Shop Now</a>
-      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="dash-main">
+
+      <!-- Flash messages -->
+      {% if success_msg %}
+      <div class="dash-flash dash-flash--ok">✅ {{ success_msg }}</div>
       {% endif %}
-    </section>
+      {% if error_msg %}
+      <div class="dash-flash dash-flash--err">⚠️ {{ error_msg }}</div>
+      {% endif %}
 
-    <!-- ── SAVED ADDRESSES ───────────────────────────────────────────────────── -->
-    <section class="dash-section" id="addresses">
-      <h2 class="dash-section-title">Saved Addresses</h2>
-
-      {% if saved_addresses %}
-      <div class="address-list">
-        {% for addr in saved_addresses %}
-        <div class="address-card">
-          <div class="address-card-label">
-            <span>{{ addr.label }}</span>
-            {% if addr.is_default %}<span class="address-default-badge">Default</span>{% endif %}
+      <!-- ── ORDERS ──────────────────────────────────────────────────────────── -->
+      <div class="dash-panel" id="panel-orders" data-panel="orders">
+        <h2 class="dash-panel-title">My Orders</h2>
+        {% if orders %}
+        <div class="order-list">
+          {% for order in orders %}
+          <div class="order-card">
+            <div class="order-card-head">
+              <span class="order-code">{{ order.order_code }}</span>
+              <span class="order-status order-status--{{ order.status }}">{{ order.get_status_display }}</span>
+            </div>
+            <div class="order-card-meta">
+              <span>{{ order.created_at|date:"d M Y, g:i A" }}</span>
+              <span class="order-total">Rs. {{ order.total_price|floatformat:0 }}</span>
+            </div>
+            <div class="order-card-summary">{{ order.items_summary|truncatechars:120 }}</div>
+            <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-top:0.75rem;">
+              {% if order.order_code %}
+              <a href="/orders/{{ order.order_code }}/" class="order-track-link" style="margin-top:0;">Track Order →</a>
+              {% endif %}
+              {% if order.can_cancel %}
+              <button onclick="dashCancelOrder('{{ order.order_code }}', this)"
+                      style="background:none;border:1px solid #d32f2f;color:#d32f2f;padding:0.35rem 0.85rem;border-radius:8px;font-size:0.8rem;font-weight:600;cursor:pointer;">
+                ✕ Cancel
+              </button>
+              {% elif order.too_late %}
+              <a href="https://wa.me/{{ settings.whatsapp_clean }}?text=Hi! I'd like to cancel order {{ order.order_code }}."
+                 target="_blank" rel="noopener"
+                 style="display:inline-flex;align-items:center;gap:0.35rem;background:#25d366;color:white;padding:0.35rem 0.85rem;border-radius:8px;font-size:0.8rem;font-weight:600;text-decoration:none;">
+                <svg style="width:13px;height:13px;fill:white;" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                WhatsApp to Cancel
+              </a>
+              {% endif %}
+            </div>
           </div>
-          <p class="address-card-text">{{ addr.address }}</p>
-          <form method="post" class="address-delete-form">
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="dash-empty">
+          <span>🛒</span>
+          <p>No orders yet. Your order history will appear here after you shop.</p>
+          <a href="/#products" class="dash-empty-cta">Shop Now</a>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- ── ADDRESSES ───────────────────────────────────────────────────────── -->
+      <div class="dash-panel" id="panel-addresses" data-panel="addresses" style="display:none;">
+        <h2 class="dash-panel-title">Saved Addresses</h2>
+        {% if saved_addresses %}
+        <div class="address-list">
+          {% for addr in saved_addresses %}
+          <div class="address-card">
+            <div class="address-card-label">
+              <span>{{ addr.label }}</span>
+              {% if addr.is_default %}<span class="address-default-badge">Default</span>{% endif %}
+            </div>
+            <p class="address-card-text">{{ addr.address }}</p>
+            <form method="post" class="address-delete-form">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_address"/>
+              <input type="hidden" name="address_id" value="{{ addr.pk }}"/>
+              <button type="submit" class="address-delete-btn" onclick="return confirm('Remove this address?')">Remove</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="dash-note">No saved addresses yet. Add one below.</p>
+        {% endif %}
+
+        <details class="dash-details" id="add-address-details">
+          <summary class="dash-details-summary">+ Add New Address</summary>
+          <form method="post" class="dash-inline-form">
             {% csrf_token %}
-            <input type="hidden" name="action" value="delete_address"/>
-            <input type="hidden" name="address_id" value="{{ addr.pk }}"/>
-            <button type="submit" class="address-delete-btn" onclick="return confirm('Remove this address?')">Remove</button>
+            <input type="hidden" name="action" value="add_address"/>
+            <div class="dash-inline-fields">
+              <div class="auth-field">
+                <label>Label</label>
+                <input type="text" name="label" placeholder="e.g. Home, Office" required maxlength="60"/>
+              </div>
+              <div class="auth-field" style="flex:2;">
+                <label>Full Address</label>
+                <textarea name="address_text" rows="2" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu" required maxlength="300"></textarea>
+              </div>
+            </div>
+            <button type="submit" class="dash-save-btn">Save Address</button>
           </form>
-        </div>
-        {% endfor %}
+        </details>
       </div>
-      {% else %}
-      <p class="dash-note">No saved addresses yet. Add one below.</p>
-      {% endif %}
 
-      <!-- Add address form -->
-      <details class="dash-details" id="add-address-details">
-        <summary class="dash-details-summary">+ Add New Address</summary>
-        <form method="post" class="dash-inline-form">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="add_address"/>
-          <div class="dash-inline-fields">
-            <div class="auth-field">
-              <label>Label</label>
-              <input type="text" name="label" placeholder="e.g. Home, Office" required maxlength="60"/>
-            </div>
-            <div class="auth-field" style="flex:2;">
-              <label>Full Address</label>
-              <textarea name="address_text" rows="2" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu" required maxlength="300"></textarea>
-            </div>
+      <!-- ── WISHLIST ──────────────────────────────────────────────────────────── -->
+      <div class="dash-panel" id="panel-wishlist" data-panel="wishlist" style="display:none;">
+        <h2 class="dash-panel-title">Saved Items</h2>
+        {% if wishlist_items %}
+        <div class="dash-wishlist-grid">
+          {% for item in wishlist_items %}
+          <div class="dash-wcard">
+            <button class="dash-wcard-remove" onclick="removeWishlistItem({{ item.product.id }}, this)" title="Remove from wishlist">💔</button>
+            <a href="/#products" class="dash-wcard-link">
+              <div class="dash-wcard-img">
+                {% if item.product.image %}<img src="{{ item.product.image.url }}" alt="{{ item.product.name }}" loading="lazy"/>
+                {% else %}<span class="dash-wcard-emoji">{{ item.product.emoji }}</span>{% endif %}
+              </div>
+              <div class="dash-wcard-body">
+                <div class="dash-wcard-name">{{ item.product.name }}</div>
+                <div class="dash-wcard-price">Rs. {{ item.product.price }} <span class="dash-wcard-unit">/ {{ item.product.unit }}</span></div>
+              </div>
+            </a>
+            {% if item.product.is_available %}
+              <button class="btn-add-cart dash-wcard-atc"
+                      data-id="{{ item.product.id }}"
+                      data-name="{{ item.product.name|escapejs }}"
+                      data-emoji="{{ item.product.emoji }}"
+                      data-image-url="{% if item.product.image %}{{ item.product.image.url }}{% endif %}"
+                      data-price="{{ item.product.price }}"
+                      data-price-main="{{ item.product.price_main|escapejs }}"
+                      data-price-unit="{{ item.product.price_unit|escapejs }}">
+                Add to Cart
+              </button>
+            {% else %}
+              <button class="btn-add-cart dash-wcard-atc" disabled>Out of Stock</button>
+            {% endif %}
           </div>
-          <button type="submit" class="dash-save-btn">Save Address</button>
-        </form>
-      </details>
-    </section>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="dash-empty">
+          <span>💚</span>
+          <p>No saved items yet. Heart a product while browsing to save it here.</p>
+          <a href="/#products" class="dash-empty-cta">Browse Products</a>
+        </div>
+        {% endif %}
+      </div>
 
-    <!-- ── PROFILE ───────────────────────────────────────────────────────────── -->
-    <section class="dash-section" id="profile">
-      <h2 class="dash-section-title">Edit Profile</h2>
-      <form method="post" class="dash-form">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="update_profile"/>
-        <div class="auth-grid-2">
+      <!-- ── ACCOUNT DETAILS ─────────────────────────────────────────────────── -->
+      <div class="dash-panel" id="panel-profile" data-panel="profile" style="display:none;">
+        <h2 class="dash-panel-title">Account Details</h2>
+
+        <div class="dash-info-row">
+          <span class="dash-info-label">Phone Number</span>
+          <div>
+            <span class="dash-info-value">{{ profile.phone }}</span>
+            <span class="dash-info-note">Linked to your orders · contact support to change</span>
+          </div>
+        </div>
+
+        <form method="post" class="dash-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_profile"/>
           <div class="auth-field">
             <label>Full Name</label>
-            <input type="text" name="name" value="{{ user.first_name }}" required maxlength="100"/>
+            <input type="text" name="name" value="{{ user.first_name }}" required maxlength="100" autocomplete="name"/>
           </div>
           <div class="auth-field">
-            <label>Phone Number <span class="auth-opt">(linked to orders)</span></label>
-            <input type="text" value="{{ profile.phone }}" disabled class="auth-disabled"/>
+            <label>Email Address <span class="auth-opt">(optional)</span></label>
+            <input type="email" name="email" value="{{ user.email }}" maxlength="254" autocomplete="email"/>
           </div>
-        </div>
-        <div class="auth-field">
-          <label>Email Address <span class="auth-opt">(optional)</span></label>
-          <input type="email" name="email" value="{{ user.email }}" maxlength="254"/>
-        </div>
-        <div class="auth-field">
-          <label>Default Delivery Address</label>
-          <textarea name="address" rows="2" maxlength="300">{{ profile.address }}</textarea>
-        </div>
-        <button type="submit" class="dash-save-btn">Save Changes</button>
-      </form>
-    </section>
+          <div class="auth-field">
+            <label>Default Delivery Address</label>
+            <textarea name="address" rows="3" maxlength="300" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu">{{ profile.address }}</textarea>
+          </div>
+          <button type="submit" class="dash-save-btn">Save Changes</button>
+        </form>
+      </div>
 
-    <!-- ── SECURITY ──────────────────────────────────────────────────────────── -->
-    <section class="dash-section" id="security">
-      <h2 class="dash-section-title">Security</h2>
-
-      <details class="dash-details">
-        <summary class="dash-details-summary">Change Password</summary>
+      <!-- ── CHANGE PASSWORD ─────────────────────────────────────────────────── -->
+      <div class="dash-panel" id="panel-password" data-panel="password" style="display:none;">
+        <h2 class="dash-panel-title">Change Password</h2>
         <form method="post" class="dash-form">
           {% csrf_token %}
           <input type="hidden" name="action" value="change_password"/>
@@ -175,36 +260,111 @@
               </div>
             </div>
           </div>
-          <button type="submit" class="dash-save-btn">Change Password</button>
+          <button type="submit" class="dash-save-btn">Update Password</button>
         </form>
-      </details>
+      </div>
 
-      <details class="dash-details" style="margin-top:1rem;">
-        <summary class="dash-details-summary">Forgot / Reset Password</summary>
-        <div class="dash-forgot-box">
-          <p>If you've forgotten your password, click below to submit a reset request. Our team will contact you on WhatsApp to verify your identity and provide a new password.</p>
-          <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="forgot_password"/>
-            <button type="submit" class="dash-save-btn dash-save-btn--outline">Request Password Reset via WhatsApp</button>
-          </form>
-        </div>
-      </details>
-    </section>
+      <!-- ── RESET PASSWORD ──────────────────────────────────────────────────── -->
+      <div class="dash-panel" id="panel-reset" data-panel="reset" style="display:none;">
+        <h2 class="dash-panel-title">Reset Password</h2>
+        <p class="dash-note">Forgot your password? Our team will contact you on WhatsApp to verify your identity and set a new one.</p>
+        <form method="post" style="margin-top:1.4rem;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="forgot_password"/>
+          <button type="submit" class="dash-save-btn dash-save-btn--outline">Request Reset via WhatsApp</button>
+        </form>
+      </div>
 
+    </main>
   </div>
+
 </section>
 
 <script>
+function showPanel(name, clickedNav) {
+  document.querySelectorAll('.dash-panel').forEach(function(p) { p.style.display = 'none'; });
+  document.querySelectorAll('.dash-nav-item').forEach(function(n) { n.classList.remove('active'); });
+  var panel = document.getElementById('panel-' + name);
+  if (panel) panel.style.display = 'block';
+  if (clickedNav) clickedNav.classList.add('active');
+  else {
+    var nav = document.querySelector('[data-nav="' + name + '"]');
+    if (nav) nav.classList.add('active');
+  }
+}
+
 function togglePw2(btn) {
   var inp = btn.previousElementSibling;
   inp.type = inp.type === 'password' ? 'text' : 'password';
   btn.textContent = inp.type === 'password' ? '👁' : '🙈';
 }
-// Auto-scroll to flash message
+
+function removeWishlistItem(productId, btn) {
+  var token = document.querySelector('[name=csrfmiddlewaretoken]');
+  var csrfToken = token ? token.value : getCookieVal('csrftoken');
+  fetch('/api/wishlist/toggle/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken},
+    body: 'product_id=' + productId,
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (!data.saved) {
+      var card = btn.closest('.dash-wcard');
+      if (card) card.remove();
+    }
+  });
+}
+
+function getCookieVal(name) {
+  var v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return v ? v[2] : null;
+}
+
+async function dashCancelOrder(orderCode, btn) {
+  if (!confirm('Cancel order ' + orderCode + '? This cannot be undone.')) return;
+  btn.disabled = true;
+  btn.textContent = 'Cancelling…';
+  var token = getCookieVal('csrftoken');
+  try {
+    var res  = await fetch('/api/order/' + orderCode + '/cancel/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': token },
+    });
+    var data = await res.json();
+    if (data.success) {
+      location.reload();
+    } else {
+      alert(data.error || 'Could not cancel. Please try again.');
+      btn.disabled = false;
+      btn.textContent = '✕ Cancel';
+    }
+  } catch (e) {
+    alert('Network error. Please try again.');
+    btn.disabled = false;
+    btn.textContent = '✕ Cancel';
+  }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
+  // Restore active panel after a form POST (saved before submit)
+  var saved = sessionStorage.getItem('dash_panel');
+  if (saved) {
+    sessionStorage.removeItem('dash_panel');
+    showPanel(saved);
+  }
+
+  // Scroll flash into view
   var flash = document.querySelector('.dash-flash');
   if (flash) flash.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  // Save which panel was active before any form submit
+  document.querySelectorAll('.dash-panel form').forEach(function(form) {
+    form.addEventListener('submit', function() {
+      var panel = form.closest('.dash-panel');
+      if (panel) sessionStorage.setItem('dash_panel', panel.dataset.panel);
+    });
+  });
 });
 </script>
 {% endblock %}

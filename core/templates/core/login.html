@@ -2,23 +2,29 @@
 {% load static %}
 
 {% block meta %}
-<title>Login — Falfruit</title>
-<meta name="description" content="Sign in to your Falfruit account to track orders and manage your profile."/>
+<title>Login — {{ settings.company_name }}</title>
+<meta name="description" content="Sign in to your {{ settings.company_name }} account to track orders and manage your profile."/>
 {% endblock %}
 
 {% block content %}
-<section class="auth-page">
-  <div class="auth-card">
+<section class="auth-scene"{% if settings.login_bg %} style="--auth-bg: url('{{ settings.login_bg.url }}')"{% endif %}>
 
-    <!-- Logo -->
+  <!-- Background layers -->
+  <div class="auth-scene-bg"></div>
+  <div class="auth-scene-overlay"></div>
+
+  <!-- Floating card -->
+  <div class="auth-glass">
+
+    <!-- Brand -->
     <a href="/" class="auth-brand">
       {% if settings.logo %}
         <img src="{{ settings.logo.url }}" alt="{{ settings.logo_alt_text }}" class="auth-logo"/>
       {% endif %}
-      <span>{{ settings.company_name }}</span>
+      <span class="auth-brand-name">{{ settings.company_name }}</span>
     </a>
 
-    <!-- Forms wrapper — toggled by JS -->
+    <!-- Login panel -->
     <div id="login-panel" {% if show_forgot %}style="display:none"{% endif %}>
       <h1 class="auth-title">Welcome back</h1>
       <p class="auth-sub">Sign in to track orders and manage your account.</p>
@@ -33,16 +39,20 @@
 
         <div class="auth-field">
           <label for="id_identifier">Phone or Email</label>
-          <input type="text" id="id_identifier" name="identifier" placeholder="e.g. 9841234567 or name@email.com"
+          <input type="text" id="id_identifier" name="identifier"
+                 placeholder="e.g. 9841234567 or name@email.com"
+                 value="{{ form_identifier }}"
                  required autofocus autocomplete="username"/>
         </div>
 
         <div class="auth-field">
           <label for="id_password">Password</label>
           <div class="auth-pw-wrap">
-            <input type="password" id="id_password" name="password" placeholder="Your password"
+            <input type="password" id="id_password" name="password"
+                   placeholder="Your password"
                    required autocomplete="current-password"/>
-            <button type="button" class="auth-pw-toggle" onclick="togglePw('id_password',this)" aria-label="Show password">👁</button>
+            <button type="button" class="auth-pw-toggle"
+                    onclick="togglePw('id_password',this)" aria-label="Show password">👁</button>
           </div>
         </div>
 
@@ -58,11 +68,11 @@
     <!-- Forgot Password panel -->
     <div id="forgot-panel" {% if not show_forgot %}style="display:none"{% endif %}>
       <h1 class="auth-title">Reset Password</h1>
-      <p class="auth-sub">Enter your name and phone number. Our team will contact you via WhatsApp with a new password.</p>
+      <p class="auth-sub">Enter your name and phone. We'll send a new password via WhatsApp.</p>
 
       {% if forgot_success %}
       <div class="auth-success">
-        ✅ Request submitted. We'll contact you on WhatsApp shortly to verify your identity.
+        ✅ Request submitted. We'll contact you on WhatsApp shortly.
       </div>
       {% elif error and show_forgot %}
       <div class="auth-error">{{ error }}</div>
@@ -75,11 +85,13 @@
 
         <div class="auth-field">
           <label for="id_forgot_name">Your Name</label>
-          <input type="text" id="id_forgot_name" name="forgot_name" placeholder="e.g. Ram Sharma" required autocomplete="name"/>
+          <input type="text" id="id_forgot_name" name="forgot_name"
+                 placeholder="e.g. Ram Sharma" required autocomplete="name"/>
         </div>
         <div class="auth-field">
           <label for="id_forgot_phone">Phone Number</label>
-          <input type="tel" id="id_forgot_phone" name="forgot_phone" placeholder="e.g. 9841234567" required inputmode="numeric" autocomplete="tel"/>
+          <input type="tel" id="id_forgot_phone" name="forgot_phone"
+                 placeholder="e.g. 9841234567" required inputmode="numeric" autocomplete="tel"/>
         </div>
         <button type="submit" class="auth-submit-btn">Send Reset Request</button>
       </form>

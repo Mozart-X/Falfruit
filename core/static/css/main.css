@@ -17,6 +17,12 @@
   --muted:       #5a6b5e;
   --white:       #ffffff;
   --card-bg:     #f2f8f5;
+
+  /* Nav height at each breakpoint — logo-img CSS height + top+bottom padding.
+     Used for dashboard padding-top and sidebar sticky-top so they always
+     clear the fixed navbar without JS timing issues. JS in main.js refines
+     this on resize, but CSS sets the correct value immediately on first paint. */
+  --nav-height: 110px; /* logo 94px + 2×0.5rem(8px) padding */
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -29,7 +35,7 @@ html { scroll-behavior: smooth; }
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: rgba(13,92,54,0.3); border-radius: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-@media (min-width: 768px) { html { zoom: 0.9; } }
+/* zoom:0.9 removed — caused desktop layout to render at 90% scale, breaking accessibility and spacing */
 /* iOS Safari scroll lock — position:fixed prevents fixed elements from jumping when body
    overflow:hidden is set. JS saves/restores scrollY via body.style.top. */
 body.scroll-locked {
@@ -50,7 +56,7 @@ body {
 }
 
 /* ── NAV ──────────────────────────────────────────────────────────────────── */
-nav {
+#navbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
   display: flex; align-items: center; justify-content: space-between;
   padding: 0.5rem 2.5vw;
@@ -64,11 +70,58 @@ nav {
      the transparent nav as a solid blurred bar. Browser transitions still work without it. */
   transition: background 0.7s cubic-bezier(0.25,0.46,0.45,0.94), border-color 0.7s cubic-bezier(0.25,0.46,0.45,0.94), box-shadow 0.7s cubic-bezier(0.25,0.46,0.45,0.94);
 }
-nav.scrolled {
+#navbar.scrolled {
   background: rgba(255,255,255,0.96) !important;
   border-bottom-color: rgba(13,92,54,0.1);
   box-shadow: 0 2px 24px rgba(13,92,54,0.07);
 }
+
+/* ── Dashboard — solid white nav ────────────────────────────────────────── */
+body:has(.dash-page) #navbar {
+  background: rgba(255,255,255,0.96) !important;
+  border-bottom-color: rgba(13,92,54,0.1);
+  box-shadow: 0 2px 24px rgba(13,92,54,0.07);
+}
+body:has(.dash-page) #navbar ul a { color: var(--green); }
+body:has(.dash-page) .nav-cta {
+  background: var(--green) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+body:has(.dash-page) .hamburger {
+  background: rgba(13,92,54,0.08);
+  border-color: rgba(13,92,54,0.2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body:has(.dash-page) .hamburger span { background: var(--green); }
+body:has(.dash-page) .logo-text { color: var(--green); }
+
+/* ── Auth pages (login, register) — shorter semi-transparent nav ─────────── */
+body:has(.auth-scene) #navbar,
+body:has(.auth-page) #navbar {
+  background: rgba(10,46,24,0.45) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: rgba(255,255,255,0.08);
+  box-shadow: none;
+  padding-top: calc(0.25rem + env(safe-area-inset-top, 0px));
+  padding-bottom: 0.25rem;
+}
+body:has(.auth-scene) .logo-img,
+body:has(.auth-page) .logo-img { height: 46px; }
+body:has(.auth-scene) .logo-text,
+body:has(.auth-page) .logo-text { font-size: 1.5rem; }
+body:has(.auth-scene) #navbar ul a,
+body:has(.auth-page) #navbar ul a { color: rgba(255,255,255,0.9); }
+body:has(.auth-scene) .nav-cta,
+body:has(.auth-page) .nav-cta {
+  background: rgba(255,255,255,0.15) !important;
+  border-color: rgba(255,255,255,0.55) !important;
+  box-shadow: none !important;
+}
+body:has(.auth-scene) .hamburger span,
+body:has(.auth-page) .hamburger span { background: #fff; }
 
 /* Logo area */
 .logo-area {
@@ -80,17 +133,17 @@ nav.scrolled {
 .logo-text {
   font-family: 'Playfair Display', serif;
   font-size: 1.84rem; font-weight: 900;
-  color: var(--green);
+  color: rgba(255,255,255,0.95); /* white on transparent/dark hero nav */
   letter-spacing: -0.3px;
   line-height: 1;
   transition: color 0.7s cubic-bezier(0.25,0.46,0.45,0.94);
 }
-.logo-text span { color: var(--green); }
-nav.scrolled .logo-text { color: var(--green); }
-nav.scrolled .logo-text span { color: var(--green); }
+.logo-text span { color: rgba(255,255,255,0.95); }
+#navbar.scrolled .logo-text { color: var(--green); }
+#navbar.scrolled .logo-text span { color: var(--green); }
 
-nav ul { list-style: none; display: flex; gap: 2.2rem; align-items: center; padding-right: 0.3rem; }
-nav ul a {
+#navbar ul { list-style: none; display: flex; gap: 1.4rem; align-items: center; padding-right: 0.3rem; }
+#navbar ul a {
   text-decoration: none;
   font-family: 'DM Sans', sans-serif;
   font-size: 1rem; font-weight: 500;
@@ -98,29 +151,40 @@ nav ul a {
   position: relative; padding-bottom: 3px;
   transition: color 0.7s cubic-bezier(0.25,0.46,0.45,0.94);
 }
-nav.scrolled ul a { color: var(--green); }
-nav ul a::after {
+#navbar.scrolled ul a { color: var(--green); }
+#navbar ul a::after {
   content: ''; position: absolute; bottom: 0; left: 0;
-  width: 0; height: 2px; background: #c0392b;
+  width: 0; height: 2px; background: var(--amber-light);
   border-radius: 2px;
   transition: width 0.3s ease;
 }
-nav ul a:hover::after { width: 100%; }
+#navbar ul a:hover::after { width: 100%; }
+#navbar.scrolled ul a::after { background: var(--green); }
 
-.nav-cta {
-  background: rgba(255,255,255,0.15); color: var(--white) !important;
-  padding: 0.55rem 1.4rem; border-radius: 100px;
-  border: 1.5px solid rgba(255,255,255,0.5);
-  transition: background 0.7s cubic-bezier(0.25,0.46,0.45,0.94), border-color 0.7s cubic-bezier(0.25,0.46,0.45,0.94), color 0.7s cubic-bezier(0.25,0.46,0.45,0.94) !important;
+.nav-cta { /* base — overridden by high-specificity rule below */ }
+/* High-specificity: beats #navbar ul a so padding/font actually apply */
+#navbar ul .nav-cta {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,0.18); color: rgba(255,255,255,0.92) !important;
+  padding: 0.78rem 2.2rem;
+  border-radius: 50px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.92rem; font-weight: 600; letter-spacing: 0.02em;
+  line-height: 1;
+  border: 2px solid rgba(255,255,255,0.65);
+  white-space: nowrap;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+  text-decoration: none;
 }
-.nav-cta:hover { background: rgba(255,255,255,0.28) !important; }
-nav.scrolled .nav-cta {
+#navbar ul .nav-cta:hover { background: rgba(255,255,255,0.28) !important; border-color: rgba(255,255,255,0.9); box-shadow: 0 4px 16px rgba(0,0,0,0.18) !important; }
+#navbar.scrolled ul .nav-cta {
   background: var(--green) !important;
   border-color: transparent;
   color: var(--white) !important;
 }
-nav.scrolled .nav-cta:hover { background: var(--green-mid) !important; }
-.nav-cta::after { display: none !important; }
+#navbar.scrolled ul .nav-cta:hover { background: var(--green-mid) !important; }
+#navbar ul .nav-cta::after { display: none !important; }
 
 
 .hamburger {
@@ -128,38 +192,49 @@ nav.scrolled .nav-cta:hover { background: var(--green-mid) !important; }
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   cursor: pointer;
   z-index: 10000;
   -webkit-tap-highlight-color: transparent;
-  width: 60px;
+  width: 46px;
   height: 46px;
-  background: rgba(255,255,255,0.20);
+  background: rgba(255,255,255,0.12);
   border-radius: 14px;
-  border: 1.5px solid rgba(255,255,255,0.52);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: none;
-  overflow: hidden; /* prevent Chromium blur-rect artifact: backdrop-filter + border-radius needs overflow:hidden */
-  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.4s ease, border-color 0.4s ease;
+  border: 1.5px solid rgba(255,255,255,0.5);
+  box-shadow: 0 4px 18px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.18);
+  overflow: hidden;
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
 }
-.hamburger:active { transform: scale(0.92); }
+.hamburger:hover {
+  background: rgba(255,255,255,0.22);
+  border-color: rgba(255,255,255,0.75);
+  transform: translateY(-1px);
+}
+.hamburger:active { transform: scale(0.94); }
 .hamburger span {
   display: block;
-  width: 28px;
-  height: 2.5px;
+  width: 22px;
+  height: 2px;
   background: #ffffff;
-  border-radius: 4px;
-  transition: transform 0.3s, opacity 0.3s, background 0.4s;
+  border-radius: 3px;
+  transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s, width 0.3s;
 }
-nav.scrolled .hamburger { background: rgba(13,92,54,0.08); border-color: rgba(13,92,54,0.2); backdrop-filter: none; -webkit-backdrop-filter: none; }
-nav.scrolled .hamburger span { background: var(--green); }
-.hamburger.open span:nth-child(1) { transform: translateY(10.5px) rotate(45deg); }
-.hamburger.open span:nth-child(2) { opacity: 0; }
-.hamburger.open span:nth-child(3) { transform: translateY(-10.5px) rotate(-45deg); }
+.hamburger span:nth-child(2) { width: 14px; align-self: flex-end; margin-right: 12px; }
+.hamburger:hover span:nth-child(2) { width: 22px; }
+#navbar.scrolled .hamburger {
+  background: rgba(255,255,255,0.95);
+  border-color: rgba(11,77,46,0.14);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#navbar.scrolled .hamburger span { background: var(--green); }
+#navbar.scrolled .hamburger:hover { background: #fff; border-color: rgba(11,77,46,0.25); box-shadow: 0 4px 16px rgba(11,77,46,0.12); }
+.hamburger.open span:nth-child(2) { width: 24px; opacity: 0; }
+.hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
-/* Modern Dropdown Menu — Half Width on Right */
-nav ul.mobile-open {
+/* Modern Dropdown Menu — Premium Dark Glass */
+#navbar ul.mobile-open {
   display: flex !important;
   flex-direction: column;
   position: absolute;
@@ -167,58 +242,64 @@ nav ul.mobile-open {
   left: auto;
   right: 1rem;
   width: 260px; max-width: calc(100vw - 2rem); /* prevent overflow on 320px phones */
-  /* Near-opaque background — works in ALL browsers including Brave Android.
-     Brave supports the backdrop-filter CSS property (@supports returns true) but blocks
-     the actual rendering at runtime (privacy shields). So @supports cannot detect Brave.
-     Solution: use opaque-enough base + add blur on top. Chrome: looks frosted. Brave: solid white. */
-  background: rgba(255,255,255,0.96) !important;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: rgba(10, 13, 11, 0.94) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   border-radius: 20px;
-  padding: 1rem;
-  gap: 0.2rem;
+  padding: 1rem 0.75rem;
+  gap: 0.15rem;
   z-index: 999;
-  box-shadow: 0 15px 45px rgba(0,0,0,0.14);
-  border: 1px solid rgba(255,255,255,0.5);
-  overflow: hidden; /* prevent Chromium blur-rect artifact: backdrop-filter + border-radius needs overflow:hidden */
+  box-shadow: 0 20px 60px rgba(0,0,0,0.45), 0 4px 16px rgba(0,0,0,0.25);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-top: 1px solid rgba(255,255,255,0.14);
+  overflow: hidden; /* prevent Chromium blur-rect artifact */
   transform-origin: top right;
   animation: dropdownGrow 0.33s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Note: @supports (backdrop-filter) returns true in Brave too — Brave blocks the effect
-   at runtime so @supports cannot distinguish it. Opaque base is the only safe approach. */
 @keyframes dropdownGrow {
   from { opacity: 0; transform: scale(0.95) translateY(-10px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-nav ul.mobile-open li { 
+#navbar ul.mobile-open li { 
   width: 100%;
   margin: 0;
 }
 
-nav ul.mobile-open a {
+#navbar ul.mobile-open a {
   display: block;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-family: 'DM Sans', sans-serif;
   font-weight: 600;
-  color: #0d5c36 !important;
+  color: rgba(255,255,255,0.88) !important;
   text-decoration: none;
-  padding: 1rem 1.2rem;
+  padding: 0.85rem 1.1rem;
   border-radius: 12px;
-  transition: background 0.2s;
+  transition: background 0.18s, color 0.18s;
   text-align: left;
 }
 
-nav ul.mobile-open a:active {
-  background: #f2f8f5;
+#navbar ul.mobile-open a:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff !important;
 }
 
-nav ul.mobile-open .nav-cta {
+#navbar ul.mobile-open a:active {
+  background: rgba(255,255,255,0.12);
+}
+
+#navbar ul.mobile-open .nav-cta {
   background: var(--green);
+  border: none;
   color: white !important;
-  margin-top: 0.5rem;
+  margin-top: 0.4rem;
   text-align: center;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(11,77,46,0.4);
+}
+#navbar ul.mobile-open .nav-cta:hover {
+  background: var(--green-mid) !important;
 }
 
 /* ── HERO ─────────────────────────────────────────────────────────────────── */
@@ -279,22 +360,32 @@ nav ul.mobile-open .nav-cta {
   background: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, transparent 40%);
   z-index: 1;
 }
-@media (max-width: 640px) {
-  .logo-img { height: 69px; }
-  .logo-text { font-size: 1.55rem; }
+/* Logo stays consistent size — no shrink on scroll */
+@media (max-width: 1100px) {
+  .logo-img { height: 68px; }
+  .logo-text { font-size: 1.7rem; }
   /* Hamburger: remove backdrop-filter on mobile — it's directly above the hero video
      and forces per-frame GPU re-compositing through the video layer (causes lag) */
-  .hamburger { backdrop-filter: none; -webkit-backdrop-filter: none; }
-  nav { padding: 0.3rem 3.5vw 0.3rem 3.5vw; }
+  .hamburger { backdrop-filter: none; -webkit-backdrop-filter: none; width: 52px; height: 52px; }
+  #navbar { padding: 1rem 3.5vw 0.5rem 3.5vw; }
+  :root { --nav-height: 90px; }
+}
+@media (max-width: 640px) {
+  .logo-img { height: 64px; }
+  .logo-text { font-size: 1.55rem; }
+  .hamburger { width: 50px; height: 50px; }
+  #navbar { padding: 1rem 4vw 0.5rem 4vw; }
+  :root { --nav-height: 86px; }
 }
 
 @media (max-width: 640px) {
   #hero { min-height: 85vh; min-height: 85svh; padding-top: 60px; }
   #hero::after {
     background: linear-gradient(to bottom,
-      rgba(0,0,0,0.08) 0%,
-      rgba(0,0,0,0.15) 60%,
-      rgba(0,0,0,0.22) 100%);
+      rgba(0,0,0,0.38) 0%,   /* stronger at top — covers the nav bar area */
+      rgba(0,0,0,0.12) 35%,
+      rgba(0,0,0,0.18) 70%,
+      rgba(0,0,0,0.28) 100%);
   }
 }
 .hero-left {
@@ -354,8 +445,9 @@ nav ul.mobile-open .nav-cta {
   letter-spacing: -0.5px;
 }
 .hero-title em {
-  color: var(--green);
-  -webkit-text-stroke: 0.8px rgba(235,250,240,0.88);
+  display: block;
+  color: #157a40;
+  -webkit-text-stroke: 0.7px rgba(255,255,255,0.85);
   paint-order: stroke fill;
   font-style: italic;
   text-shadow: none;
@@ -393,8 +485,8 @@ nav ul.mobile-open .nav-cta {
     text-shadow: 0 2px 18px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.3);
   }
   .hero-title em {
-    color: var(--green);
-    -webkit-text-stroke: 0.8px rgba(235,250,240,0.88);
+    color: #157a40;
+    -webkit-text-stroke: 0.7px rgba(255,255,255,0.85);
     paint-order: stroke fill;
     text-shadow: none;
   }
@@ -445,15 +537,16 @@ nav ul.mobile-open .nav-cta {
 .marquee-strip {
   background: var(--green); color: var(--white);
   padding: 0.9rem 0; overflow: hidden;
+  border-bottom: 2px solid rgba(200,149,32,0.35);
 }
 .marquee-inner {
   display: flex; gap: 3rem;
   will-change: transform;
-  animation: marquee 20s linear infinite;
+  animation: marquee 12s linear infinite;
   white-space: nowrap;
 }
 @media (max-width: 640px) {
-  .marquee-inner { animation-duration: 15s; }
+  .marquee-inner { animation-duration: 9s; }
 }
 .marquee-item {
   display: flex; align-items: center; gap: 0.8rem;
@@ -478,7 +571,8 @@ section { padding: 6rem 8vw; }
 .section-title {
   font-family: 'Playfair Display', serif;
   font-size: clamp(2rem, 3.5vw, 3rem); font-weight: 900;
-  color: var(--green); line-height: 1.15; margin-bottom: 1rem;
+  color: var(--green); line-height: 1.12; margin-bottom: 1rem;
+  letter-spacing: -0.3px;
 }
 .section-sub { color: var(--muted); max-width: 520px; line-height: 1.75; margin-bottom: 2rem; }
 
@@ -586,7 +680,7 @@ section { padding: 6rem 8vw; }
   #productsGrid.view-double .product-img { height: 140px; }
   #productsGrid.view-double .product-body { padding: 0.75rem; }
   #productsGrid.view-double .product-name { font-size: 0.95rem; }
-  #productsGrid.view-double .product-desc { font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #productsGrid.view-double .product-desc { font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #productsGrid.view-double .product-emoji-span { font-size: 3.5rem; }
 }
 
@@ -616,24 +710,26 @@ section { padding: 6rem 8vw; }
 #productsGrid.view-list .product-desc {
   font-size: 0.78rem;
   line-height: 1.45;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   margin-bottom: 0.5rem;
 }
 #productsGrid.view-list .product-emoji-span { font-size: 3.8rem; }
 
 .product-card {
-  background: var(--card-bg); border-radius: 20px;
+  background: #fff; border-radius: 22px;
   overflow: hidden;
   /* box-shadow removed from transition — shadow transitions repaint the entire card
      every frame on the CPU; transform-only is GPU-accelerated (no repaint) */
   transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-  border: 1px solid rgba(13,92,54,0.07); cursor: pointer;
+  border: 1px solid rgba(13,92,54,0.08);
+  box-shadow: 0 2px 12px rgba(13,92,54,0.06);
+  cursor: pointer;
   display: flex; flex-direction: column;
   flex: 1 1 240px; /* flex fallback sizing when CSS grid not supported */
   -webkit-tap-highlight-color: transparent; user-select: none;
   contain: layout; /* isolate card reflows from the rest of the page */
 }
-.product-card:hover { transform: translateY(-8px); box-shadow: 0 24px 64px rgba(13,92,54,0.13); }
+.product-card:hover { transform: translateY(-6px); box-shadow: 0 20px 56px rgba(13,92,54,0.14); border-color: rgba(13,92,54,0.14); }
 .product-img {
   height: 200px; display: flex; align-items: center; justify-content: center;
   position: relative; overflow: hidden;
@@ -677,17 +773,19 @@ section { padding: 6rem 8vw; }
 .product-price { font-family: 'Playfair Display', serif; font-size: 1.2rem; font-weight: 900; color: var(--green); width: 100%; border-bottom: 1px solid rgba(0,0,0,0.03); padding-bottom: 0.5rem; }
 .product-price span { font-size: 0.78rem; font-family: 'DM Sans'; font-weight: 400; color: var(--muted); }
 .btn-add-cart {
-  background: var(--green); color: white;
-  border: none; border-radius: 10px;
-  padding: 0.75rem 1rem; font-size: 0.9rem; font-weight: 700;
-  cursor: pointer; transition: background 0.3s, transform 0.3s;
+  background: linear-gradient(135deg, var(--green-light) 0%, var(--green) 100%);
+  color: white;
+  border: none; border-radius: 12px;
+  padding: 0.8rem 1rem; font-size: 0.9rem; font-weight: 700;
+  cursor: pointer; transition: transform 0.3s cubic-bezier(0.165,0.84,0.44,1), box-shadow 0.3s;
   font-family: 'DM Sans', sans-serif;
   display: flex; align-items: center; justify-content: center;
   width: 100%; min-height: 44px;
+  box-shadow: 0 4px 14px rgba(13,92,54,0.22);
   -webkit-tap-highlight-color: transparent; user-select: none;
 }
-.btn-add-cart:hover { background: var(--green-mid); transform: translateY(-2px); }
-.btn-add-cart:active { transform: scale(0.97); }
+.btn-add-cart:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(13,92,54,0.32); }
+.btn-add-cart:active { transform: scale(0.97); box-shadow: 0 2px 8px rgba(13,92,54,0.2); }
 
 /* content-visibility: auto removed — while it helps initial paint it causes burst
    rendering work exactly when sections scroll into view, producing visible jank
@@ -885,8 +983,8 @@ section { padding: 6rem 8vw; }
   bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   right: 2rem;
   z-index: 999;
-  will-change: transform;
-  transform: translateZ(0);
+  /* will-change + translateZ removed — position:fixed already gets its own
+     compositor layer; forcing a second layer wastes GPU memory every scroll frame */
 }
 #wa-fab {
   width: 65px;
@@ -966,8 +1064,7 @@ section { padding: 6rem 8vw; }
   cursor: pointer;
   box-shadow: 0 8px 28px rgba(13,92,54,0.38), inset 0 1px 0 rgba(255,255,255,0.15);
   transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s;
-  will-change: transform;
-  transform: translateZ(0);
+  /* will-change + translateZ removed — see #wa-widget note above */
 }
 #cart-bubble:hover { transform: scale(1.1); box-shadow: 0 14px 36px rgba(13,92,54,0.48), inset 0 1px 0 rgba(255,255,255,0.2); }
 #cart-bubble svg { width: 30px; height: 30px; fill: white; }
@@ -1209,13 +1306,13 @@ section { padding: 6rem 8vw; }
 /* ── WhatsApp checkout button ── */
 .cart-checkout-btn {
   position: relative; overflow: hidden;
-  width: 100%; height: 56px; border-radius: 14px;
-  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+  width: 100%; height: 56px; border-radius: 16px;
+  background: linear-gradient(135deg, #25D366 0%, #0ea356 50%, #128C7E 100%);
   color: white; border: none;
   font-weight: 700; font-size: clamp(0.82rem, 3vw, 1rem); cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 0.55rem;
   transition: transform 0.3s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.3s;
-  box-shadow: 0 6px 24px rgba(37,211,102,0.35), inset 0 1px 0 rgba(255,255,255,0.15);
+  box-shadow: 0 6px 24px rgba(37,211,102,0.38), inset 0 1px 0 rgba(255,255,255,0.2);
   letter-spacing: 0.02em;
   flex-shrink: 0;
   white-space: nowrap;
@@ -1331,13 +1428,14 @@ section { padding: 6rem 8vw; }
 }
 .testimonial-card { flex: 1 1 280px; } /* flex fallback sizing */
 .testimonial-card {
-  background: var(--white); border-radius: 14px; padding: 1.4rem 1.5rem 1.2rem;
+  background: var(--white); border-radius: 18px; padding: 1.6rem 1.5rem 1.3rem;
   border: 1px solid rgba(0,0,0,0.07);
-  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  border-top: 3px solid var(--amber);
+  box-shadow: 0 2px 16px rgba(0,0,0,0.05);
   display: flex; flex-direction: column; gap: 1rem;
   transition: transform 0.3s, box-shadow 0.3s;
 }
-.testimonial-card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,0.08); }
+.testimonial-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(11,77,46,0.1); }
 .testimonial-text {
   font-size: 0.88rem; line-height: 1.72; color: #3a3a38; margin: 0;
   font-weight: 400; font-family: 'DM Sans', sans-serif; font-style: italic; flex: 1;
@@ -1370,11 +1468,13 @@ section { padding: 6rem 8vw; }
 }
 .branch-card {
   flex: 1 1 320px; max-width: 380px; min-width: min(320px, 100%);
-  background: var(--card-bg); border-radius: 28px; padding: 1.8rem;
-  border: 1.5px solid var(--green); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s, background 0.3s;
+  background: #fff; border-radius: 24px; padding: 1.8rem;
+  border: 1px solid rgba(13,92,54,0.12);
+  box-shadow: 0 2px 14px rgba(13,92,54,0.07);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s, border-color 0.3s;
   display: flex; flex-direction: column;
 }
-.branch-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(13,92,54,0.09); background: #ffffff; }
+.branch-card:hover { transform: translateY(-5px); box-shadow: 0 16px 40px rgba(13,92,54,0.13); border-color: rgba(13,92,54,0.22); }
 
 .branch-name { font-family: 'Playfair Display', serif; font-size: 1.25rem; font-weight: 800; color: var(--green); margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem; }
 
@@ -1402,12 +1502,14 @@ section { padding: 6rem 8vw; }
 }
 .toast {
   background: white; border-radius: 16px; padding: 1rem 1.4rem;
-  box-shadow: 0 15px 40px rgba(0,0,0,0.12);
-  border: 1px solid rgba(0,0,0,0.05);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.06);
+  border: 1px solid rgba(0,0,0,0.06);
+  border-left: 4px solid var(--green);
   transform: translateY(-20px); opacity: 0;
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s;
   pointer-events: auto;
 }
+.toast-error { border-left-color: #c62828; }
 .toast.show { transform: translateY(0); opacity: 1; }
 .toast-content { display: flex; align-items: center; gap: 1rem; }
 .toast-icon { 
@@ -1415,13 +1517,13 @@ section { padding: 6rem 8vw; }
   border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-size: 0.9rem; flex-shrink: 0;
 }
-.toast-error .toast-icon { background: var(--amber); }
+.toast-error .toast-icon { background: #c62828; }
 .toast-msg { font-size: 0.92rem; font-weight: 600; color: var(--green); line-height: 1.4; }
-.toast-error .toast-msg { color: var(--amber); }
+.toast-error .toast-msg { color: #c62828; }
 /* End of branch styles */
 
 /* ── FOOTER ───────────────────────────────────────────────────────────────── */
-footer { background: #131610; background: var(--text); color: rgba(255,255,255,0.8); padding: 2.5rem 8vw 1.5rem; }
+footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 1.5rem; border-top: 1px solid rgba(255,255,255,0.04); }
 .footer-grid {
   display: flex; flex-wrap: wrap; /* UC Browser fallback */
   display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 2rem; margin-bottom: 1.5rem;
@@ -1454,8 +1556,8 @@ footer { background: #131610; background: var(--text); color: rgba(255,255,255,0
 .footer-col-title { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 700; color: white; margin-bottom: 0.75rem; }
 .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; }
 .footer-col ul li { font-size: 0.86rem; color: rgba(255,255,255,0.5); }
-.footer-col ul a { font-size: 0.86rem; color: rgba(255,255,255,0.5); text-decoration: none; transition: color 0.2s; }
-.footer-col ul a:hover { color: var(--amber-light); }
+.footer-col ul a { font-size: 0.86rem; color: rgba(255,255,255,0.48); text-decoration: none; transition: color 0.25s, padding-left 0.2s; }
+.footer-col ul a:hover { color: var(--amber-light); padding-left: 3px; }
 
 
 .footer-bottom {
@@ -1549,7 +1651,7 @@ footer { background: #131610; background: var(--text); color: rgba(255,255,255,0
 }
 
 .checkout-error {
-  font-size: 0.85rem; color: var(--amber);
+  font-size: 0.85rem; color: #c62828;
   margin-bottom: 0.8rem;
 }
 
@@ -1595,9 +1697,11 @@ footer { background: #131610; background: var(--text); color: rgba(255,255,255,0
   .hero-stats { justify-content: flex-start; }
   .footer-grid { grid-template-columns: 1fr 1fr; gap: 2rem; }
 }
-@media (max-width: 640px) {
-  nav ul { display: none; flex-direction: column; }
+@media (max-width: 1100px) {
+  #navbar ul { display: none; flex-direction: column; } /* match #navbar ul specificity so this actually wins */
   .hamburger { display: flex; }
+}
+@media (max-width: 640px) {
   .hero-left { padding: 5.5rem 6vw 3rem; }
   .hero-stats { gap: 1.5rem; }
   .footer-grid { grid-template-columns: 1fr; gap: 2rem; }
@@ -1628,7 +1732,7 @@ footer { background: #131610; background: var(--text); color: rgba(255,255,255,0
   animation-iteration-count: 1 !important;
 }
 .tier-low .marquee-inner {
-  animation-duration: 18s !important;
+  animation-duration: 14s !important;
 }
 /* Only #find-us::before exists — #hero and #experience have no ::before in CSS */
 .tier-low #find-us::before {
@@ -1745,4 +1849,12 @@ footer { background: #131610; background: var(--text); color: rgba(255,255,255,0
 :-webkit-full-screen .marquee-strip,
 :-webkit-full-screen #navbar {
   display: none !important;
+}
+
+/* Respect OS reduced-motion preference — skip smooth scroll & hero animations */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero-left::before { animation: none !important; }
+  .marquee-inner { animation-play-state: paused; }
+  .fade-in { animation: none !important; opacity: 1 !important; }
 }

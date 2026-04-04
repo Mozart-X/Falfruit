@@ -36,7 +36,9 @@
         <div class="auth-field">
           <label for="id_phone">Phone Number <span class="auth-req">*</span></label>
           <input type="tel" id="id_phone" name="phone" placeholder="e.g. 9841234567"
+                 value="{{ form_data.phone|default:'' }}"
                  required inputmode="numeric" autocomplete="tel" maxlength="15"/>
+          <span class="auth-hint">10 digits, no country code (we'll handle +977)</span>
         </div>
       </div>
 

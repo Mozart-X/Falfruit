@@ -19,7 +19,7 @@
         <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0;"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 5H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg>
         {{ settings.hero_cta_primary }}
       </a>
-      <a href="/#experience" class="btn-outline">{{ settings.hero_cta_secondary }}</a>
+      <a href="/about/" class="btn-outline">{{ settings.hero_cta_secondary }}</a>
     </div>
     {% if settings.stat_1_label or settings.stat_2_label or settings.stat_3_label %}
     <div class="hero-stats">
@@ -155,54 +155,5 @@
     {% endfor %}
   </div>
 </section>
-
-<!-- REVIEWS -->
-<section id="testimonials">
-  <div class="section-label">Customer Love</div>
-  <h2 class="section-title">What People Say</h2>
-  <div class="testimonials-grid">
-    {% for t in testimonials %}
-      <div class="testimonial-card fade-in">
-        <p class="testimonial-text">"{{ t.text }}"</p>
-        <div class="testimonial-author">
-          <div class="author-avatar">{{ t.avatar_initials }}</div>
-          <div class="author-info">
-            <div class="author-name">{{ t.author_name }}</div>
-            <div class="stars">{{ t.get_stars_display }}</div>
-          </div>
-        </div>
-      </div>
-    {% endfor %}
-  </div>
-  <div style="text-align:center; margin-top:2.5rem;">
-    <button type="button" class="btn-primary" onclick="openFeedbackModal()" style="border:none;cursor:pointer;">
-      ✍️ Leave a Review
-    </button>
-  </div>
-</section>
-
-<!-- FEEDBACK MODAL -->
-<div id="feedback-modal" style="display:none; position:fixed; inset:0; z-index:2001; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:1rem;">
-  <div class="feedback-box">
-    <div class="feedback-header">
-      <h3>Share Your Experience</h3>
-      <button type="button" class="cart-close" onclick="closeFeedbackModal()">✕</button>
-    </div>
-
-    <div class="fb-stars-row" id="fb-stars">
-      {% for i in "12345" %}<button type="button" class="fb-star" data-val="{{ i }}" onclick="setFeedbackStar({{ i }})">★</button>{% endfor %}
-    </div>
-
-    <div class="feedback-form">
-      <input type="text"     id="fb-name"    class="fb-input" placeholder="Your name *" maxlength="80"/>
-      <input type="tel"      id="fb-phone"   class="fb-input" placeholder="Phone number *" maxlength="10" inputmode="numeric"/>
-      <textarea              id="fb-message" class="fb-input fb-textarea" placeholder="Your message *" rows="4" maxlength="600"></textarea>
-      <button type="button" id="fb-submit-btn" class="btn-primary fb-submit" onclick="submitFeedback()" style="width:100%;border:none;cursor:pointer;justify-content:center;">
-        Submit Review
-      </button>
-      <p id="fb-msg" style="text-align:center;font-size:0.85rem;margin-top:0.6rem;min-height:1.2em;"></p>
-    </div>
-  </div>
-</div>
 
 {% endblock %}

@@ -8,11 +8,13 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
+from django.db import models as django_models
 from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress,
     VacancyPage, VacancyListing,
+    PromoCode, WishlistItem, ContactMessage, Branch,
     HOME_CACHE_KEY,
 )
 
@@ -21,6 +23,22 @@ logger = logging.getLogger(__name__)
 
 def _clean_phone(val):
     return re.sub(r'\D', '', val or '')
+
+
+def _normalize_phone(val):
+    """
+    Strip non-digits then remove common country-code prefixes so we
+    always store the 10-digit local number.
+    Handles: +977XXXXXXXXXX, 977XXXXXXXXXX, 0XXXXXXXXX, 00977XXXXXXXXXX
+    """
+    digits = re.sub(r'\D', '', val or '')
+    if digits.startswith('00977') and len(digits) == 15:
+        digits = digits[5:]
+    elif digits.startswith('977') and len(digits) == 13:
+        digits = digits[3:]
+    elif digits.startswith('0') and len(digits) == 11:
+        digits = digits[1:]
+    return digits
 
 
 def _is_jibberish(text):
@@ -47,7 +65,6 @@ def home(request):
             "categories":     list(Category.objects.all()),
             "products":       list(Product.objects.select_related("category").filter(is_active=True)),
             "steps":          list(HowStep.objects.all()),
-            "testimonials":   list(Testimonial.objects.filter(is_active=True)),
             "pricing_extras_json": json.dumps(list(PricingExtra.objects.filter(is_active=True).values("id", "name", "price"))),
         }
         cache.set(_KEY, ctx, 300)  # 5-minute cache — admin edits show within 5 min
@@ -133,9 +150,11 @@ def order_api(request):
         name    = data.get("name", "").strip()
         phone   = data.get("phone", "").strip()
         address = data.get("address", "").strip()
-        items   = data.get("items", [])
-        extras  = data.get("extras", [])
-        total   = data.get("total", 0)
+        items           = data.get("items", [])
+        extras          = data.get("extras", [])
+        total           = data.get("total", 0)
+        promo_id        = data.get("promo_id")
+        discount_amount = data.get("discount_amount", 0)
 
         if not name or not phone or not address or not items:
             return JsonResponse({"error": "All fields are required."}, status=400)
@@ -159,7 +178,18 @@ def order_api(request):
             items_summary=f"Location: {address}\n\n{items_lines}{extras_lines}",
             total_price=total,
             status="pending",
+            discount_amount=discount_amount,
         )
+        if promo_id:
+            try:
+                promo = PromoCode.objects.get(pk=promo_id, is_active=True)
+                order.promo_code = promo
+                order.save(update_fields=["promo_code"])
+                PromoCode.objects.filter(pk=promo_id).update(
+                    uses_count=django_models.F("uses_count") + 1
+                )
+            except PromoCode.DoesNotExist:
+                pass
         return JsonResponse({"success": True, "order_code": order.order_code})
 
     except (json.JSONDecodeError, TypeError):
@@ -214,8 +244,21 @@ def login_view(request):
         action = request.POST.get("action", "login")
 
         if action == "login":
+            ip         = _get_client_ip(request)
             identifier = request.POST.get("identifier", "").strip()
             password   = request.POST.get("password", "")
+
+            # IP-level rate limit: 15 attempts per 15 minutes
+            if not _rate_check(f"rl_login_ip_{ip}", 15, 900):
+                error = "Too many login attempts. Please try again in 15 minutes."
+                return render(request, "core/login.html", {"error": error})
+
+            # Per-identifier rate limit: 5 attempts per 15 minutes
+            id_key = re.sub(r"[^a-z0-9]", "", identifier.lower())[:50]
+            if id_key and not _rate_check(f"rl_login_id_{id_key}", 5, 900):
+                error = "Too many attempts for this account. Please try again in 15 minutes."
+                return render(request, "core/login.html", {"error": error, "form_identifier": identifier})
+
             # Try phone number first (username = cleaned digits), then email lookup
             user = None
             clean_id = re.sub(r"\D", "", identifier)
@@ -229,8 +272,13 @@ def login_view(request):
                     pass
             if user:
                 login(request, user)
-                return redirect(request.GET.get("next") or "dashboard")
+                from django.utils.http import url_has_allowed_host_and_scheme
+                next_url = request.GET.get("next", "")
+                if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                    return redirect(next_url)
+                return redirect("dashboard")
             error = "Incorrect phone/email or password. Please try again."
+            form_identifier = identifier
 
         elif action == "forgot":
             show_forgot = True
@@ -243,9 +291,10 @@ def login_view(request):
                 forgot_success = True
 
     return render(request, "core/login.html", {
-        "error":          error,
-        "forgot_success": forgot_success,
-        "show_forgot":    show_forgot,
+        "error":           error,
+        "forgot_success":  forgot_success,
+        "show_forgot":     show_forgot,
+        "form_identifier": locals().get("form_identifier", ""),
     })
 
 
@@ -263,18 +312,19 @@ def register_view(request):
 
     if request.method == "POST":
         name      = request.POST.get("name", "").strip()
-        phone     = re.sub(r"\D", "", request.POST.get("phone", "").strip())
+        phone_raw = request.POST.get("phone", "").strip()
+        phone     = _normalize_phone(phone_raw)
         email     = request.POST.get("email", "").strip()
         address   = request.POST.get("address", "").strip()
         password  = request.POST.get("password", "")
         password2 = request.POST.get("password2", "")
 
-        form_data = {"name": name, "email": email, "address": address}
+        form_data = {"name": name, "email": email, "address": address, "phone": phone_raw}
 
         if not name:
             error = "Full name is required."
-        elif not phone or len(phone) < 7:
-            error = "Please enter a valid phone number (at least 7 digits)."
+        elif len(phone) != 10:
+            error = "Please enter a valid 10-digit phone number (without country code)."
         elif User.objects.filter(username=phone).exists():
             error = "An account with this phone number already exists. Please log in."
         elif len(password) < 8:
@@ -364,36 +414,28 @@ def dashboard_view(request):
 
         return redirect("dashboard")
 
+    from django.utils import timezone as _tz
+    _now = _tz.now()
     orders = Order.objects.filter(
         customer_phone=profile.phone
     ).order_by("-created_at")[:20]
+    for o in orders:
+        age = (_now - o.created_at).total_seconds()
+        o.can_cancel = o.status == "pending" and age <= 3600
+        o.too_late   = o.status == "pending" and age > 3600
 
     saved_addresses = SavedAddress.objects.filter(user=request.user)
+    wishlist_items  = WishlistItem.objects.filter(
+        user=request.user
+    ).select_related("product__category")
 
     return render(request, "core/dashboard.html", {
         "profile":         profile,
         "orders":          orders,
         "saved_addresses": saved_addresses,
+        "wishlist_items":  wishlist_items,
         "success_msg":     success_msg,
         "error_msg":       error_msg,
-    })
-
-
-def shop(request):
-    categories = Category.objects.all()
-    return render(request, "core/shop.html", {"categories": categories})
-
-
-def shop_category(request, slug):
-    category = get_object_or_404(Category, slug=slug)
-    products = Product.objects.filter(category=category, is_active=True).order_by("order", "name")
-    pricing_extras_json = json.dumps(
-        list(PricingExtra.objects.filter(is_active=True).values("id", "name", "price"))
-    )
-    return render(request, "core/shop_category.html", {
-        "category":           category,
-        "products":           products,
-        "pricing_extras_json": pricing_extras_json,
     })
 
 
@@ -408,10 +450,12 @@ def about(request):
         sample_products = list(
             Product.objects.filter(is_active=True).select_related("category")[:4]
         )
+    testimonials = list(Testimonial.objects.filter(is_active=True))
     return render(request, "core/about.html", {
         "about": about_page,
         "about_images": about_images,
         "sample_products": sample_products,
+        "testimonials": testimonials,
     })
 
 
@@ -437,8 +481,12 @@ def password_reset_api(request):
         phone = (data.get("phone") or "").strip()
         if not name or not phone:
             return JsonResponse({"error": "Name and phone number are required."}, status=400)
-        if len(_clean_phone(phone)) < 7:
+        clean_ph = _clean_phone(phone)
+        if len(clean_ph) < 7:
             return JsonResponse({"error": "Please enter a valid phone number."}, status=400)
+        # Per-phone rate limit: prevent targeting a specific number from multiple IPs
+        if not _rate_check(f"rl_pwreset_ph_{clean_ph}", 2, 3600):
+            return JsonResponse({"error": "Too many reset requests for this number. Try again in 1 hour."}, status=429)
         PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
         return JsonResponse({"success": True})
     except (json.JSONDecodeError, TypeError):
@@ -480,3 +528,161 @@ def health_check(request):
         db_ok = False
     status = 200 if db_ok else 503
     return JsonResponse({"status": "ok" if db_ok else "degraded", "db": db_ok}, status=status)
+
+
+# ── ORDER TRACKING ─────────────────────────────────────────────────────────────
+
+def order_tracking(request, order_code):
+    from django.utils import timezone
+    # Rate-limit order tracking to prevent brute-force code enumeration
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_track_{ip}", 30, 300):  # 30 lookups per 5 min per IP
+        from django.http import HttpResponse
+        return HttpResponse("Too many requests. Please slow down.", status=429)
+    order = get_object_or_404(Order, order_code=order_code, is_active=True)
+    STATUS_STAGES = ["pending", "confirmed", "delivered"]
+    is_cancelled = order.status == "cancelled"
+    try:
+        current_index = STATUS_STAGES.index(order.status)
+    except ValueError:
+        current_index = -1
+    stages = [
+        {"key": s, "label": s.capitalize(), "done": (i <= current_index)}
+        for i, s in enumerate(STATUS_STAGES)
+    ]
+    age_seconds = (timezone.now() - order.created_at).total_seconds()
+    can_cancel = order.status == "pending" and age_seconds <= 3600
+    too_late   = order.status == "pending" and age_seconds > 3600
+    return render(request, "core/order_tracking.html", {
+        "order":        order,
+        "stages":       stages,
+        "is_cancelled": is_cancelled,
+        "can_cancel":   can_cancel,
+        "too_late":     too_late,
+    })
+
+
+@require_POST
+def cancel_order_api(request, order_code):
+    from django.utils import timezone
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_cancel_{ip}", 5, 3600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    order = get_object_or_404(Order, order_code=order_code, is_active=True)
+    if order.status != "pending":
+        return JsonResponse({"error": "Only pending orders can be cancelled."}, status=400)
+    age_seconds = (timezone.now() - order.created_at).total_seconds()
+    if age_seconds > 3600:
+        return JsonResponse({"error": "Cancellation window has expired. Please contact us on WhatsApp."}, status=400)
+    order.status = "cancelled"
+    order.status_updated_at = timezone.now()
+    order.save(update_fields=["status", "status_updated_at"])
+    return JsonResponse({"success": True})
+
+
+# ── WISHLIST ───────────────────────────────────────────────────────────────────
+
+@require_POST
+@login_required
+def wishlist_toggle(request):
+    product_id = request.POST.get("product_id")
+    if not product_id:
+        return JsonResponse({"error": "product_id required"}, status=400)
+    product = get_object_or_404(Product, pk=product_id, is_active=True)
+    obj, created = WishlistItem.objects.get_or_create(user=request.user, product=product)
+    if not created:
+        obj.delete()
+    return JsonResponse({"saved": created, "product_id": product.pk})
+
+
+# ── PROMO CODE VALIDATION ──────────────────────────────────────────────────────
+
+@require_POST
+def promo_validate_api(request):
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_promo_{ip}", 20, 3600):
+        return JsonResponse({"error": "Too many requests."}, status=429)
+    try:
+        data       = json.loads(request.body)
+        code_input = (data.get("code") or "").strip().upper()
+        cart_total = int(data.get("cart_total", 0))
+
+        if not code_input:
+            return JsonResponse({"valid": False, "message": "Please enter a promo code."})
+
+        from django.utils import timezone as _tz
+        today = _tz.localdate()
+
+        try:
+            promo = PromoCode.objects.get(code=code_input, is_active=True)
+        except PromoCode.DoesNotExist:
+            return JsonResponse({"valid": False, "message": "Invalid or expired promo code."})
+
+        if promo.valid_from and today < promo.valid_from:
+            return JsonResponse({"valid": False, "message": "This code is not active yet."})
+        if promo.valid_until and today > promo.valid_until:
+            return JsonResponse({"valid": False, "message": "This promo code has expired."})
+        if promo.max_uses > 0 and promo.uses_count >= promo.max_uses:
+            return JsonResponse({"valid": False, "message": "This promo code has reached its usage limit."})
+        if cart_total < promo.min_order_amount:
+            return JsonResponse({
+                "valid": False,
+                "message": f"Minimum order of Rs. {promo.min_order_amount} required for this code.",
+            })
+
+        if promo.discount_type == "percent":
+            discount = int(round(cart_total * float(promo.discount_value) / 100))
+        else:
+            discount = min(int(promo.discount_value), cart_total)
+
+        return JsonResponse({
+            "valid":           True,
+            "discount_amount": discount,
+            "message":         f"Code applied! You save Rs. {discount}.",
+            "promo_id":        promo.pk,
+        })
+
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+
+
+# ── CONTACT & BRANCHES ─────────────────────────────────────────────────────────
+
+def contact(request):
+    branches = Branch.objects.filter(is_active=True).prefetch_related("details")
+
+    if request.method == "POST":
+        ip = _get_client_ip(request)
+        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+        if not _rate_check(f"rl_contact_{ip}", 5, 3600):
+            if is_ajax:
+                return JsonResponse({"error": "Too many submissions. Please try again later."}, status=429)
+            return redirect("contact")
+
+        try:
+            data = json.loads(request.body)
+        except (json.JSONDecodeError, TypeError):
+            if is_ajax:
+                return JsonResponse({"error": "Invalid request."}, status=400)
+            return redirect("contact")
+
+        name    = (data.get("name") or "").strip()
+        email   = (data.get("email") or "").strip()
+        phone   = (data.get("phone") or "").strip()
+        subject = (data.get("subject") or "").strip()
+        message = (data.get("message") or "").strip()
+
+        if not name or not subject or not message:
+            return JsonResponse({"error": "Name, subject, and message are required."}, status=400)
+        if not email and not phone:
+            return JsonResponse({"error": "Please provide at least an email or phone number."}, status=400)
+
+        ContactMessage.objects.create(
+            name=name[:100], email=email[:254],
+            phone=phone[:20], subject=subject[:200],
+            message=message,
+        )
+        return JsonResponse({"success": True})
+
+    return render(request, "core/contact.html", {"branches": branches})
