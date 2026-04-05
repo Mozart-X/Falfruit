@@ -12,7 +12,7 @@ from django.db import models as django_models
 from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
-    UserProfile, SavedAddress,
+    UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage, Branch,
     HOME_CACHE_KEY,
@@ -138,7 +138,10 @@ def _rate_check(key, limit, window):
 def order_api(request):
     """
     Saves a customer order to the DB before opening WhatsApp.
-    POST body: { name, phone, address, items: [...], total }
+    - Logged-in users: name/phone/address are pulled from profile automatically.
+    - Guests: must send name, phone, address in the POST body.
+    POST body: { items: [...], total, extras?, promo_id?, discount_amount?,
+                 name?, phone?, address?  (guest-only fields) }
     Rate-limited: 10 orders per hour per IP.
     """
     ip = _get_client_ip(request)
@@ -146,18 +149,41 @@ def order_api(request):
         return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
 
     try:
-        data    = json.loads(request.body)
-        name    = data.get("name", "").strip()
-        phone   = data.get("phone", "").strip()
-        address = data.get("address", "").strip()
+        data            = json.loads(request.body)
         items           = data.get("items", [])
         extras          = data.get("extras", [])
         total           = data.get("total", 0)
         promo_id        = data.get("promo_id")
         discount_amount = data.get("discount_amount", 0)
 
-        if not name or not phone or not address or not items:
-            return JsonResponse({"error": "All fields are required."}, status=400)
+        # ── Resolve customer identity ─────────────────────────────────────────
+        linked_user = None
+        if request.user.is_authenticated:
+            linked_user = request.user
+            try:
+                profile = request.user.profile
+            except UserProfile.DoesNotExist:
+                return JsonResponse({"error": "Profile not found. Please contact support."}, status=400)
+
+            name  = request.user.get_full_name() or request.user.username
+            phone = profile.phone
+            if profile.delivery_zone:
+                address = profile.delivery_zone.name
+                if profile.address:
+                    address += f" — {profile.address}"
+                if profile.map_link:
+                    address += f" | Maps: {profile.map_link}"
+            else:
+                return JsonResponse({"error": "Please set your delivery zone in your profile before ordering."}, status=400)
+        else:
+            name    = data.get("name", "").strip()
+            phone   = data.get("phone", "").strip()
+            address = data.get("address", "").strip()
+            if not name or not phone or not address:
+                return JsonResponse({"error": "All fields are required."}, status=400)
+
+        if not items:
+            return JsonResponse({"error": "Your cart is empty."}, status=400)
         if len(_clean_phone(phone)) != 10:
             return JsonResponse({"error": "Phone number must be exactly 10 digits."}, status=400)
 
@@ -179,6 +205,7 @@ def order_api(request):
             total_price=total,
             status="pending",
             discount_amount=discount_amount,
+            user=linked_user,
         )
         if promo_id:
             try:
@@ -196,8 +223,37 @@ def order_api(request):
         return JsonResponse({"error": "Invalid request."}, status=400)
     except Exception:
         logger.exception("order_api: unexpected error saving order for IP %s", _get_client_ip(request))
-        # Still return success so the customer isn't blocked from WhatsApp
         return JsonResponse({"success": True})
+
+
+@require_POST
+@login_required
+def set_zone_api(request):
+    """
+    AJAX: update the logged-in user's delivery zone and optional map link.
+    POST body: { zone_id: int, map_link: str (optional) }
+    """
+    try:
+        data     = json.loads(request.body)
+        zone_id  = data.get("zone_id")
+        map_link = (data.get("map_link") or "").strip()
+
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+        if zone_id:
+            try:
+                zone = DeliveryZone.objects.get(pk=zone_id, is_active=True)
+                profile.delivery_zone = zone
+            except DeliveryZone.DoesNotExist:
+                return JsonResponse({"error": "Invalid zone selected."}, status=400)
+        else:
+            profile.delivery_zone = None
+
+        profile.map_link = map_link[:500]
+        profile.save(update_fields=["delivery_zone", "map_link"])
+        return JsonResponse({"success": True})
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
 
 
 @require_POST
@@ -364,6 +420,8 @@ def dashboard_view(request):
             name    = request.POST.get("name", "").strip()
             email   = request.POST.get("email", "").strip()
             address = request.POST.get("address", "").strip()
+            zone_id = request.POST.get("delivery_zone", "")
+            map_link = request.POST.get("map_link", "").strip()
             if not name:
                 request.session["dash_error"] = "Name cannot be empty."
             else:
@@ -371,7 +429,16 @@ def dashboard_view(request):
                 request.user.email      = email
                 request.user.save(update_fields=["first_name", "email"])
                 profile.address = address
-                profile.save(update_fields=["address"])
+                profile.map_link = map_link[:500]
+                if zone_id and zone_id.isdigit():
+                    try:
+                        zone = DeliveryZone.objects.get(pk=int(zone_id), is_active=True)
+                        profile.delivery_zone = zone
+                    except DeliveryZone.DoesNotExist:
+                        pass
+                else:
+                    profile.delivery_zone = None
+                profile.save(update_fields=["address", "map_link", "delivery_zone"])
                 request.session["dash_success"] = "Profile updated successfully."
 
         elif action == "change_password":
@@ -417,7 +484,7 @@ def dashboard_view(request):
     from django.utils import timezone as _tz
     _now = _tz.now()
     orders = Order.objects.filter(
-        customer_phone=profile.phone
+        user=request.user
     ).order_by("-created_at")[:20]
     for o in orders:
         age = (_now - o.created_at).total_seconds()
@@ -428,12 +495,14 @@ def dashboard_view(request):
     wishlist_items  = WishlistItem.objects.filter(
         user=request.user
     ).select_related("product__category")
+    delivery_zones  = DeliveryZone.objects.filter(is_active=True)
 
     return render(request, "core/dashboard.html", {
         "profile":         profile,
         "orders":          orders,
         "saved_addresses": saved_addresses,
         "wishlist_items":  wishlist_items,
+        "delivery_zones":  delivery_zones,
         "success_msg":     success_msg,
         "error_msg":       error_msg,
     })
@@ -499,6 +568,47 @@ def vacancy(request):
     return render(request, "core/vacancy.html", {
         "page":     page,
         "listings": listings,
+    })
+
+
+def product_detail(request, slug):
+    product = get_object_or_404(Product, slug=slug, is_active=True)
+    related = list(
+        Product.objects.filter(category=product.category, is_active=True, is_available=True)
+        .exclude(pk=product.pk)
+        .select_related("category")[:6]
+    )
+    nutrition_items = []
+    if product.nutrition_info:
+        for part in product.nutrition_info.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if ":" in part:
+                label, value = part.split(":", 1)
+                nutrition_items.append({"label": label.strip(), "value": value.strip()})
+            else:
+                nutrition_items.append({"label": part, "value": ""})
+    best_for_tags = [t.strip() for t in product.best_for.split(",") if t.strip()]
+    return render(request, "core/product_detail.html", {
+        "product":         product,
+        "related":         related,
+        "nutrition_items": nutrition_items,
+        "best_for_tags":   best_for_tags,
+    })
+
+
+def category_detail(request, slug):
+    category = get_object_or_404(Category, slug=slug)
+    products = list(
+        Product.objects.filter(category=category, is_active=True)
+        .select_related("category")
+    )
+    best_for_tags = [t.strip() for t in category.best_for.split(",") if t.strip()]
+    return render(request, "core/category_detail.html", {
+        "category":     category,
+        "products":     products,
+        "best_for_tags": best_for_tags,
     })
 
 

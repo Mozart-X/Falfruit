@@ -17,7 +17,7 @@ from .models import (
     Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
-    UserProfile, SavedAddress,
+    UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage,
 )
@@ -33,7 +33,7 @@ _GROUPS = [
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest",
                    "VacancyPage", "VacancyListing", "ContactMessage"]),
-    ("USERS",     ["User", "Group", "UserProfile", "SavedAddress", "WishlistItem"]),
+    ("USERS",     ["User", "Group", "UserProfile", "SavedAddress", "WishlistItem", "DeliveryZone"]),
 ]
 
 
@@ -772,28 +772,28 @@ class AboutPageAdmin(admin.ModelAdmin):
     readonly_fields = ("hero_image_preview",)
     fieldsets = (
         ("Hero Background", {
-            "description": "Upload a photo or video to show behind the page title. If both are set, the video plays. If neither, a green gradient is used.",
+            "description": "Upload a photo or video to show behind the page title. If both are set, the video takes priority.",
             "fields": (("hero_image", "hero_image_preview"), "hero_video"),
         }),
-        ("Sourcing Story", {
-            "description": "Where do your fruits come from? Tell the origin story.",
-            "fields": ("sourcing_story",),
+        ("Section 1 — Where We Source Our Fruits", {
+            "description": "Text + 3 photo cards. Upload one photo per card.",
+            "fields": ("sourcing_story", "photo_farmers", "photo_farms", "photo_quality_check"),
         }),
-        ("Logistics", {
-            "description": "Delivery speed, freshness handling, cold chain info.",
-            "fields": ("logistics_text",),
+        ("Section 2 — Delivery Speed & Freshness", {
+            "description": "Photo appears on the LEFT, text on the RIGHT.",
+            "fields": ("logistics_text", "photo_logistics"),
         }),
-        ("Quality & Pricing", {
-            "description": "Why fresher than the local market, how pricing compares.",
-            "fields": ("quality_pricing_text",),
+        ("Section 3 — Fresher Than the Market", {
+            "description": "Text appears on the LEFT, photo on the RIGHT.",
+            "fields": ("quality_pricing_text", "photo_quality"),
         }),
-        ("Visual Block — Photos + Paragraph", {
-            "description": "Text shown alongside the staff/branch/fruit photos. Add images below.",
+        ("Section 4 — Your Trust, Our Promise", {
+            "description": "Photo appears on the LEFT, text + trust points on the RIGHT.",
+            "fields": ("online_presence_text", "photo_trust"),
+        }),
+        ("Team & Branch Photos Section", {
+            "description": "Text shown alongside the staff/branch photos gallery at the bottom. Add gallery images using the panel below.",
             "fields": ("visual_paragraph",),
-        }),
-        ("Trust & Online Presence", {
-            "description": "Why customers should trust you — social presence, guarantees, contact info.",
-            "fields": ("online_presence_text",),
         }),
     )
     inlines = [AboutImageInline]
@@ -922,13 +922,14 @@ class PasswordResetRequestAdmin(admin.ModelAdmin):
 
 @admin.register(UserProfile, site=falfruit_admin)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display  = ("user", "phone", "short_address")
+    list_display  = ("user", "phone", "delivery_zone", "short_map_link")
     search_fields = ("user__first_name", "user__email", "phone")
     readonly_fields = ("user",)
+    list_select_related = ("delivery_zone",)
 
-    def short_address(self, obj):
-        return Truncator(obj.address).chars(60) or "—"
-    short_address.short_description = "Default Address"
+    def short_map_link(self, obj):
+        return obj.map_link[:60] if obj.map_link else "—"
+    short_map_link.short_description = "Map Link"
 
     def has_add_permission(self, request):
         return False
@@ -1052,6 +1053,29 @@ class ContactMessageAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 20. DELIVERY ZONES
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(DeliveryZone, site=falfruit_admin)
+class DeliveryZoneAdmin(admin.ModelAdmin):
+    list_display  = ("name", "description_short", "is_active", "order")
+    list_editable = ("is_active", "order")
+    search_fields = ("name",)
+    ordering      = ("order", "name")
+    fieldsets = (
+        (None, {
+            "description": "Delivery zones users can select as their active location. "
+                           "Only active zones appear in the dashboard dropdown.",
+            "fields": ("name", "description", "is_active", "order"),
+        }),
+    )
+
+    def description_short(self, obj):
+        return Truncator(obj.description).chars(60) if obj.description else "—"
+    description_short.short_description = "Notes"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

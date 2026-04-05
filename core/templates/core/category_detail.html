@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block meta %}
+<title>{{ category.name }} — {{ settings.company_name }}</title>
+<meta name="description" content="{{ category.description|default:category.name }}"/>
+{% if category.hero_image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ category.hero_image.url }}">{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<!-- ── CATEGORY HERO ───────────────────────────────────────────────────────── -->
+<section class="cat-hero {% if category.hero_image %}cat-hero--photo{% endif %}">
+  {% if category.hero_image %}
+  <img src="{{ category.hero_image.url }}" alt="{{ category.name }}" class="cat-hero-bg" loading="eager" fetchpriority="high"/>
+  {% endif %}
+  <div class="cat-hero-overlay"></div>
+  <div class="cat-hero-content">
+    <nav class="pd-breadcrumb pd-breadcrumb--light" aria-label="Breadcrumb">
+      <a href="/">Home</a>
+      <span class="pd-breadcrumb-sep">›</span>
+      <a href="/#products">Products</a>
+      <span class="pd-breadcrumb-sep">›</span>
+      <span class="pd-breadcrumb-current">{{ category.name }}</span>
+    </nav>
+    <div class="cat-hero-badges">
+      {% if category.category_type == "imported" %}
+      <span class="cat-hero-badge">🌍 Imported</span>
+      {% else %}
+      <span class="cat-hero-badge">🌱 Local</span>
+      {% endif %}
+      {% if category.is_organic %}<span class="cat-hero-badge cat-hero-badge--green">🌿 Organic</span>{% endif %}
+    </div>
+    <h1 class="cat-hero-title">{{ category.name }}</h1>
+    {% if category.description %}
+    <p class="cat-hero-desc">{{ category.description }}</p>
+    {% endif %}
+    {% if best_for_tags %}
+    <div class="cat-hero-tags">
+      {% for tag in best_for_tags %}<span class="pd-tag pd-tag--light">{{ tag }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ── STORY STRIP ────────────────────────────────────────────────────────── -->
+{% if category.story or category.nutrition_note %}
+<section class="cat-story-strip">
+  <div class="cat-story-inner">
+    {% if category.story %}
+    <div class="cat-story-block">
+      <span class="cat-story-icon">📖</span>
+      <div>
+        <div class="cat-story-label">Our Sourcing Story</div>
+        <p class="cat-story-text">{{ category.story }}</p>
+      </div>
+    </div>
+    {% endif %}
+    {% if category.nutrition_note %}
+    <div class="cat-story-block">
+      <span class="cat-story-icon">💪</span>
+      <div>
+        <div class="cat-story-label">Health Note</div>
+        <p class="cat-story-text">{{ category.nutrition_note }}</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<!-- ── PRODUCTS GRID ──────────────────────────────────────────────────────── -->
+<section class="cat-products-section">
+  <div class="cat-products-inner">
+    <div class="cat-products-header">
+      <h2 class="cat-products-title">All {{ category.name }}</h2>
+      <span class="cat-products-count">{{ products|length }} product{{ products|length|pluralize }}</span>
+    </div>
+
+    {% if products %}
+    <div class="products-grid">
+      {% for p in products %}
+      <div class="product-card {% if not p.is_available %}out-of-stock{% endif %}">
+        <a href="/products/{{ p.slug }}/" class="product-card-img-link">
+          <div class="product-img">
+            {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.name }}" class="product-photo" loading="lazy" decoding="async"/>
+            {% else %}<span class="product-emoji-span">{{ p.emoji }}</span>{% endif %}
+            {% if p.badge %}<div class="product-badge {{ p.badge }}">{% if p.badge == "fresh" %}🌱 Fresh{% elif p.badge == "sale" %}🔥 Sale{% else %}✨ New{% endif %}</div>{% endif %}
+          </div>
+        </a>
+        <div class="product-body">
+          <div class="product-name">
+            <a href="/products/{{ p.slug }}/" class="product-name-link">{{ p.name }}</a>
+          </div>
+          <div class="product-desc">{{ p.description }}</div>
+          <div class="product-footer">
+            {% if p.is_available %}
+              <div class="product-price">{{ p.price_main }} <span>/ {{ p.price_unit }}</span></div>
+              <button type="button" class="btn-add-cart"
+                data-id="{{ p.id }}" data-name="{{ p.name|escapejs }}" data-emoji="{{ p.emoji }}"
+                data-image-url="{% if p.image %}{{ p.image.url }}{% endif %}" data-price="{{ p.price }}"
+                data-price-main="{{ p.price_main|escapejs }}" data-price-unit="{{ p.price_unit|escapejs }}">
+                Add to Cart
+              </button>
+            {% else %}
+              <div class="out-of-stock-label">Out of Stock</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="cat-empty">
+      <span>🍃</span>
+      <p>No products in this category yet. Check back soon!</p>
+      <a href="/#products" class="dash-empty-cta">Browse All Products</a>
+    </div>
+    {% endif %}
+
+  </div>
+</section>
+
+{% endblock %}

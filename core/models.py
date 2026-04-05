@@ -745,14 +745,47 @@ class PricingExtra(models.Model):
         return f"{self.name} — Rs. {self.price}"
 
 
+# ── DELIVERY ZONES ────────────────────────────────────────────────────────────
+
+class DeliveryZone(models.Model):
+    """
+    Admin-managed delivery areas. Only active zones are shown to users.
+    Each user picks ONE active zone from their dashboard — used at checkout.
+    """
+    name        = models.CharField(max_length=100, help_text="e.g. Thamel, Boudha, Lazimpat")
+    description = models.TextField(
+        blank=True,
+        help_text="Optional notes about this area (coverage, timing, landmarks, etc.)",
+    )
+    is_active   = models.BooleanField(default=True, help_text="Only active zones appear for users to select")
+    order       = models.PositiveSmallIntegerField(default=0, help_text="Lower number = shown first")
+
+    class Meta:
+        verbose_name        = "Delivery Zone"
+        verbose_name_plural = "Delivery Zones"
+        ordering            = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 # ── USER PROFILES ─────────────────────────────────────────────────────────────
 
 class UserProfile(models.Model):
     """Extended profile data for registered site users."""
-    user    = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
-    phone   = models.CharField(max_length=20, default="")
-    address = models.CharField(max_length=300, blank=True, default="",
-                                help_text="Default delivery address.")
+    user          = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
+    phone         = models.CharField(max_length=20, default="")
+    address       = models.CharField(max_length=300, blank=True, default="",
+                        help_text="Legacy default address field.")
+    delivery_zone = models.ForeignKey(
+        "DeliveryZone", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="user_profiles",
+        help_text="The delivery zone this user has selected for their orders.",
+    )
+    map_link      = models.URLField(
+        max_length=500, blank=True, default="",
+        help_text="User's personal Google Maps pin URL for exact location (optional).",
+    )
 
     class Meta:
         verbose_name        = "User Profile"
@@ -813,6 +846,31 @@ class AboutPage(models.Model):
         default="",
         help_text="Online ordering info, social presence, how customers can reach us online.",
     )
+    # ── SECTION PHOTOS ────────────────────────────────────────────────────────
+    photo_farmers        = models.ImageField(
+        upload_to="about/sections/", blank=True, null=True,
+        help_text="Section 1 card — 'Directly From Farmers' photo.",
+    )
+    photo_farms          = models.ImageField(
+        upload_to="about/sections/", blank=True, null=True,
+        help_text="Section 1 card — 'Nepal's Best Farms' photo.",
+    )
+    photo_quality_check  = models.ImageField(
+        upload_to="about/sections/", blank=True, null=True,
+        help_text="Section 1 card — 'Quality Checked' photo.",
+    )
+    photo_logistics      = models.ImageField(
+        upload_to="about/sections/", blank=True, null=True,
+        help_text="Section 2 — 'Delivery Speed & Freshness' photo (left side).",
+    )
+    photo_quality        = models.ImageField(
+        upload_to="about/sections/", blank=True, null=True,
+        help_text="Section 3 — 'Fresher Than the Market' photo (right side).",
+    )
+    photo_trust          = models.ImageField(
+        upload_to="about/sections/", blank=True, null=True,
+        help_text="Section 4 — 'Your Trust, Our Promise' photo (left side).",
+    )
 
     class Meta:
         verbose_name        = "About Page"
@@ -823,10 +881,13 @@ class AboutPage(models.Model):
 
     def save(self, *args, **kwargs):
         self.pk = 1
-        result = _optimize_image(self.hero_image, max_size=(1920, 1080), quality=88, force_jpeg=True)
-        if result:
-            content, new_name = result
-            self.hero_image.save(new_name, content, save=False)
+        for field in ("hero_image", "photo_farmers", "photo_farms", "photo_quality_check",
+                      "photo_logistics", "photo_quality", "photo_trust"):
+            img = getattr(self, field)
+            result = _optimize_image(img, max_size=(1200, 900), quality=85, force_jpeg=True)
+            if result:
+                content, new_name = result
+                img.save(new_name, content, save=False)
         super().save(*args, **kwargs)
         cache.delete(HOME_CACHE_KEY)
 

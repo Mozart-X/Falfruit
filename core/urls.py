@@ -16,7 +16,10 @@ urlpatterns = [
     path("api/order/<str:order_code>/cancel/", views.cancel_order_api, name="cancel-order-api"),
     path("api/feedback/",         views.feedback_api,       name="feedback-api"),
     path("api/promo/validate/",   views.promo_validate_api, name="promo-validate-api"),
+    path("api/set-zone/",         views.set_zone_api,       name="set-zone-api"),
     path("api/wishlist/toggle/",  views.wishlist_toggle,    name="wishlist-toggle"),
     path("vacancy/",              views.vacancy,            name="vacancy"),
+    path("products/<slug:slug>/", views.product_detail,     name="product-detail"),
+    path("category/<slug:slug>/", views.category_detail,    name="category-detail"),
     path("api/password-reset/",   views.password_reset_api, name="password-reset-api"),
 ]

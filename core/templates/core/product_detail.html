@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block meta %}
+<title>{{ product.name }} — {{ settings.company_name }}</title>
+<meta name="description" content="{{ product.description }}"/>
+{% if product.image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ product.image.url }}">{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<!-- ── BREADCRUMB ─────────────────────────────────────────────────────────── -->
+<nav class="pd-breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a>
+  <span class="pd-breadcrumb-sep">›</span>
+  <a href="/#products">Products</a>
+  {% if product.category %}
+  <span class="pd-breadcrumb-sep">›</span>
+  <a href="/category/{{ product.category.slug }}/">{{ product.category.name }}</a>
+  {% endif %}
+  <span class="pd-breadcrumb-sep">›</span>
+  <span class="pd-breadcrumb-current">{{ product.name }}</span>
+</nav>
+
+<!-- ── MAIN PRODUCT PANEL ─────────────────────────────────────────────────── -->
+<section class="pd-main">
+  <div class="pd-container">
+
+    <!-- Image -->
+    <div class="pd-image-col">
+      <div class="pd-image-wrap">
+        {% if product.image %}
+          <img src="{{ product.image.url }}" alt="{{ product.name }}" class="pd-main-img" loading="eager" fetchpriority="high"/>
+        {% else %}
+          <div class="pd-emoji-bg">{{ product.emoji }}</div>
+        {% endif %}
+
+        {% if product.badge %}
+        <span class="pd-badge pd-badge--{{ product.badge }}">
+          {% if product.badge == "fresh" %}🌱 Fresh{% elif product.badge == "sale" %}🔥 Sale{% else %}✨ New{% endif %}
+        </span>
+        {% endif %}
+
+        {% if not product.is_available %}
+        <div class="pd-oos-overlay">Out of Stock</div>
+        {% endif %}
+      </div>
+
+      {% if product.freshness_note %}
+      <div class="pd-freshness-card">
+        <span class="pd-freshness-icon">🌿</span>
+        <span>{{ product.freshness_note }}</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Info -->
+    <div class="pd-info-col">
+
+      <div class="pd-meta-row">
+        {% if product.category %}
+        <a href="/category/{{ product.category.slug }}/" class="pd-cat-link">{{ product.category.name }}</a>
+        {% endif %}
+        {% if product.product_type %}
+        <span class="pd-type-pill">{{ product.get_product_type_display }}</span>
+        {% endif %}
+        {% if product.is_popular %}
+        <span class="pd-popular-pill">⭐ Popular</span>
+        {% endif %}
+      </div>
+
+      <h1 class="pd-title">{{ product.name }}</h1>
+      <p class="pd-short-desc">{{ product.description }}</p>
+
+      {% if best_for_tags %}
+      <div class="pd-tags">
+        {% for tag in best_for_tags %}
+        <span class="pd-tag">{{ tag }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="pd-price-block">
+        {% if product.is_available %}
+        <span class="pd-price">{{ product.price_main }}</span>
+        <span class="pd-price-unit">/ {{ product.price_unit }}</span>
+        {% else %}
+        <span class="pd-oos-label">Currently Unavailable</span>
+        {% endif %}
+      </div>
+
+      {% if product.is_available %}
+      <button type="button" class="pd-atc btn-add-cart"
+              data-id="{{ product.id }}"
+              data-name="{{ product.name|escapejs }}"
+              data-emoji="{{ product.emoji }}"
+              data-image-url="{% if product.image %}{{ product.image.url }}{% endif %}"
+              data-price="{{ product.price }}"
+              data-price-main="{{ product.price_main|escapejs }}"
+              data-price-unit="{{ product.price_unit|escapejs }}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM5.84 6H20l-1.68 8.39c-.14.7-.76 1.21-1.47 1.21H8.53c-.71 0-1.33-.51-1.47-1.21L4.99 3.44A1 1 0 004 2.63H2v-1.5h2.54c.38 0 .72.27.8.63L5.84 6z"/></svg>
+        Add to Cart
+      </button>
+      {% endif %}
+
+      <a href="/#products" class="pd-back-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        Back to Products
+      </a>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── DETAIL SECTIONS ────────────────────────────────────────────────────── -->
+<div class="pd-sections-wrap">
+
+  {% if product.long_description %}
+  <section class="pd-section">
+    <div class="pd-section-inner">
+      <h2 class="pd-section-title">About this Product</h2>
+      <div class="pd-long-desc">{{ product.long_description|linebreaksbr }}</div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if nutrition_items %}
+  <section class="pd-section pd-section--tinted">
+    <div class="pd-section-inner">
+      <h2 class="pd-section-title">
+        <span class="pd-section-icon">🥗</span> Nutrition Info
+      </h2>
+      <p class="pd-section-sub">Per 100g serving — approximate values</p>
+      <div class="pd-nutrition-grid">
+        {% for item in nutrition_items %}
+        <div class="pd-nutrition-card">
+          {% if item.value %}
+          <div class="pd-nutrition-value">{{ item.value }}</div>
+          <div class="pd-nutrition-label">{{ item.label }}</div>
+          {% else %}
+          <div class="pd-nutrition-value pd-nutrition-value--sm">{{ item.label }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if product.category.story %}
+  <section class="pd-section pd-section--story">
+    <div class="pd-section-inner pd-story-inner">
+      {% if product.category.hero_image %}
+      <div class="pd-story-img-wrap">
+        <img src="{{ product.category.hero_image.url }}" alt="{{ product.category.name }}" class="pd-story-img" loading="lazy"/>
+      </div>
+      {% endif %}
+      <div class="pd-story-text">
+        <span class="pd-section-eyebrow">From the Source</span>
+        <h2 class="pd-section-title">{{ product.category.name }} — Our Story</h2>
+        <p class="pd-story-body">{{ product.category.story }}</p>
+        {% if product.category.nutrition_note %}
+        <div class="pd-category-note">
+          <span>🌱</span> {{ product.category.nutrition_note }}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if related %}
+  <section class="pd-section">
+    <div class="pd-section-inner">
+      <div class="pd-related-header">
+        <h2 class="pd-section-title" style="margin:0;">
+          More {% if product.category %}from {{ product.category.name }}{% else %}Products{% endif %}
+        </h2>
+        <div class="pd-related-arrows">
+          <button type="button" class="pd-arrow-btn" id="related-prev" onclick="scrollRelated(-1)" aria-label="Previous">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+          </button>
+          <button type="button" class="pd-arrow-btn" id="related-next" onclick="scrollRelated(1)" aria-label="Next">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="pd-related-scroll" id="related-scroll">
+        {% for rp in related %}
+        <a href="/products/{{ rp.slug }}/" class="pd-related-card">
+          <div class="pd-related-img">
+            {% if rp.image %}<img src="{{ rp.image.url }}" alt="{{ rp.name }}" loading="lazy"/>
+            {% else %}<span>{{ rp.emoji }}</span>{% endif %}
+          </div>
+          <div class="pd-related-body">
+            <div class="pd-related-name">{{ rp.name }}</div>
+            <div class="pd-related-price">{{ rp.price_main }}</div>
+          </div>
+          <button type="button" class="btn-add-cart pd-related-atc"
+                  data-id="{{ rp.id }}"
+                  data-name="{{ rp.name|escapejs }}"
+                  data-emoji="{{ rp.emoji }}"
+                  data-image-url="{% if rp.image %}{{ rp.image.url }}{% endif %}"
+                  data-price="{{ rp.price }}"
+                  data-price-main="{{ rp.price_main|escapejs }}"
+                  data-price-unit="{{ rp.price_unit|escapejs }}"
+                  onclick="event.preventDefault();event.stopPropagation();">
+            + Cart
+          </button>
+        </a>
+        {% endfor %}
+      </div>
+
+      <script>
+      function scrollRelated(dir) {
+        var el = document.getElementById('related-scroll');
+        el.scrollBy({ left: dir * 220, behavior: 'smooth' });
+      }
+      </script>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+
+{% endblock %}

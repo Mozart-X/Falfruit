@@ -73,7 +73,7 @@ function showToast(message, type = "premium") {
 // ── NAV SCROLL ────────────────────────────────────────────────────────────
 (function() {
   var navbar    = document.getElementById("navbar");
-  var hero      = document.getElementById("hero");
+  var hero      = document.getElementById("hero") || document.querySelector(".page-hero--about");
   // Cache threshold — hero height never changes during scroll, only on resize.
   // Reading hero.offsetHeight inside the scroll handler forces a synchronous
   // layout flush on every scroll event (60+ times/sec) = main-thread jank.
@@ -698,6 +698,21 @@ function closeCart(e) {
 
 function checkoutWhatsApp() {
   if (cart.length === 0) return;
+
+  const root = document.getElementById("app-root");
+  const isLoggedIn = root.dataset.loggedIn === "true";
+  const hasZone = root.dataset.hasZone === "true";
+
+  if (isLoggedIn) {
+      if (!hasZone) {
+          showToast("Please select your Delivery Zone in Dashboard first.", "error");
+          setTimeout(() => { window.location.href = "/dashboard/"; }, 2000);
+          return;
+      }
+      submitOrderDirectly();
+      return;
+  }
+
   // Show delivery details modal — customer fills name/phone/location first
   document.getElementById("checkout-overlay").classList.add("open");
   lockBodyScroll();
@@ -706,6 +721,73 @@ function checkoutWhatsApp() {
     const f = document.getElementById("co-name");
     if (f) f.focus();
   }, 120);
+}
+
+async function submitOrderDirectly() {
+  const btn = document.querySelector(".cart-checkout-btn");
+  const origText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = "Processing...";
+
+  const productSubtotal = cart.reduce((sum, item) => {
+    return sum + (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
+  }, 0);
+  const extrasSubtotal  = extrasData.reduce((sum, e) => sum + e.price, 0);
+  const subtotal        = productSubtotal + extrasSubtotal;
+  const discount        = (window._promoData && window._promoData.discount_amount) ? window._promoData.discount_amount : 0;
+  const cartTotal       = Math.max(0, subtotal - discount);
+
+  try {
+    const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
+    let csrfToken = csrfEl ? csrfEl.value : "";
+    if (!csrfToken) {
+       const m = document.cookie.match('(^|;) ?csrftoken=([^;]*)(;|$)');
+       csrfToken = m ? m[2] : '';
+    }
+
+    const orderPayload = {
+      items: cart,
+      extras: extrasData,
+      total: cartTotal,
+    };
+    if (window._promoData) {
+      orderPayload.promo_id        = window._promoData.promo_id;
+      orderPayload.discount_amount = window._promoData.discount_amount;
+    }
+
+    const res = await fetch("/api/order/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify(orderPayload),
+    });
+
+    const resData = await res.json();
+    if (resData.error) {
+       showToast(resData.error, "error");
+       btn.disabled = false;
+       btn.innerHTML = origText;
+       return;
+    }
+
+    showToast("Order placed successfully!", "premium");
+    clearCart();
+    cart = [];
+    updateCartUI();
+    toggleCart(false);
+    
+    if (resData.order_code) {
+        window.location.href = `/orders/${resData.order_code}/`;
+    } else {
+        window.location.href = "/dashboard/";
+    }
+  } catch (_) {
+    showToast("Network error. Could not place order.", "error");
+    btn.disabled = false;
+    btn.innerHTML = origText;
+  }
 }
 
 function handleCheckoutOverlayClick(e) {

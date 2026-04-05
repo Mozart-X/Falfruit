@@ -9,7 +9,7 @@
 {% block content %}
 
 <!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
-<section class="page-hero{% if about.hero_image or about.hero_video %} page-hero--media{% endif %}">
+<section class="page-hero page-hero--about{% if about.hero_image or about.hero_video %} page-hero--media{% endif %}">
   {% if about.hero_video %}
     <video class="page-hero-video" autoplay muted loop playsinline preload="auto">
       <source src="{{ about.hero_video.url }}"/>
@@ -18,50 +18,72 @@
     <img class="page-hero-bg-img" src="{{ about.hero_image.url }}" alt="About Falfruit" fetchpriority="high"/>
   {% endif %}
   <div class="page-hero-overlay"></div>
-  <div class="page-hero-content">
-    <span class="page-hero-badge">Our Story</span>
-    <h1 class="page-hero-title">Farm Fresh,<br><em>Every Day</em></h1>
-    <p class="page-hero-sub">Premium fruits sourced directly from Nepal's finest farms, delivered with care to your doorstep.</p>
+
+  <!-- Story text — bottom-left, editorial layout -->
+  <div class="about-hero-body">
+    <h1 class="about-hero-title">The Story of Nepal’s<br><em>Finest Harvest</em></h1>
+    <p class="about-hero-desc">We began with a simple belief: that the freshest fruits shouldn't be a luxury, but a standard delivered with care.</p>
+    <a class="about-hero-scroll" href="#sourcing" aria-label="Scroll down">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      <span>Explore Our Roots</span>
+    </a>
+  </div>
+
+  <!-- Credential strip at the very bottom -->
+  <div class="about-hero-strip">
+    <div class="about-hero-strip-item"><strong>5+ Years</strong><span>Growing with You</span></div>
+    <div class="about-hero-strip-div"></div>
+    <div class="about-hero-strip-item"><strong>12k+</strong><span>Delivered Orders</span></div>
+    <div class="about-hero-strip-div"></div>
+    <div class="about-hero-strip-item"><strong>40+</strong><span>Partner Farms</span></div>
   </div>
 </section>
 
-<!-- ── MISSION STRIP ──────────────────────────────────────────────────────── -->
-<div class="about-mission">
-  <div class="about-mission-inner">
-    <p class="about-mission-quote">"From Nepal's farms to your family's table — <em>fresh, honest, and delivered with care.</em>"</p>
-  </div>
-</div>
-
 <!-- ── 1. WHERE WE SOURCE ─────────────────────────────────────────────────── -->
 {% if about.sourcing_story %}
-<section class="about-section" id="sourcing">
-  <div class="about-container">
-    <div class="about-text-block">
+<section class="about-section about-section--sourcing" id="sourcing">
+  <div class="about-sourcing-inner">
+    <div class="about-text-block about-text-block--centered">
       <span class="section-eyebrow">Farm to Door</span>
       <h2 class="about-heading">Where We Source Our Fruits</h2>
       <div class="about-body">{{ about.sourcing_story|linebreaks }}</div>
     </div>
-    <div class="about-pillars">
-      <div class="about-pillar">
-        <div class="about-pillar-icon">🌿</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Directly From Farmers</div>
-          <div class="about-pillar-desc">No middlemen — we buy straight from the source every morning</div>
-        </div>
+    <div class="about-photo-cards">
+      <div class="about-photo-card">
+        {% if about.photo_farmers %}
+          <img class="about-photo-card-img" src="{{ about.photo_farmers.url }}" alt="Directly From Farmers" loading="lazy"/>
+        {% else %}
+          <div class="about-photo-ph">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Upload "Directly From Farmers" photo in admin → About Page → Section 1</span>
+          </div>
+        {% endif %}
+        <div class="about-photo-card-label">Directly From Farmers</div>
+        <div class="about-photo-card-desc">No middlemen — we buy straight from the source every morning</div>
       </div>
-      <div class="about-pillar">
-        <div class="about-pillar-icon">🏔️</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Nepal's Best Farms</div>
-          <div class="about-pillar-desc">Sourced from high-altitude farms across the Himalayan foothills</div>
-        </div>
+      <div class="about-photo-card">
+        {% if about.photo_farms %}
+          <img class="about-photo-card-img" src="{{ about.photo_farms.url }}" alt="Nepal's Best Farms" loading="lazy"/>
+        {% else %}
+          <div class="about-photo-ph">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Upload "Nepal's Best Farms" photo in admin → About Page → Section 1</span>
+          </div>
+        {% endif %}
+        <div class="about-photo-card-label">Nepal's Best Farms</div>
+        <div class="about-photo-card-desc">Sourced from high-altitude farms across the Himalayan foothills</div>
       </div>
-      <div class="about-pillar">
-        <div class="about-pillar-icon">✅</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Quality Checked</div>
-          <div class="about-pillar-desc">Every batch inspected before it ever reaches your door</div>
-        </div>
+      <div class="about-photo-card">
+        {% if about.photo_quality_check %}
+          <img class="about-photo-card-img" src="{{ about.photo_quality_check.url }}" alt="Quality Checked" loading="lazy"/>
+        {% else %}
+          <div class="about-photo-ph">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Upload "Quality Checked" photo in admin → About Page → Section 1</span>
+          </div>
+        {% endif %}
+        <div class="about-photo-card-label">Quality Checked</div>
+        <div class="about-photo-card-desc">Every batch inspected before it ever reaches your door</div>
       </div>
     </div>
   </div>
@@ -92,34 +114,26 @@
 <!-- ── 2. LOGISTICS / DELIVERY ────────────────────────────────────────────── -->
 {% if about.logistics_text %}
 <section class="about-section about-section--alt" id="logistics">
-  <div class="about-container about-container--reverse">
-    <div class="about-pillars">
-      <div class="about-pillar about-pillar--green">
-        <div class="about-pillar-icon">🚚</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Same Day Delivery</div>
-          <div class="about-pillar-desc">Order by 10am and receive your fruits the same day</div>
+  <div class="about-container">
+    <div class="about-photo-hero-wrap">
+      {% if about.photo_logistics %}
+        <img class="about-photo-hero-img" src="{{ about.photo_logistics.url }}" alt="Delivery Speed & Freshness" loading="lazy"/>
+      {% else %}
+        <div class="about-photo-ph about-photo-ph--tall">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Upload photo in admin → About Page → Section 2</span>
         </div>
-      </div>
-      <div class="about-pillar about-pillar--green">
-        <div class="about-pillar-icon">❄️</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Freshness Handled</div>
-          <div class="about-pillar-desc">Temperature-conscious care from farm pickup to your doorstep</div>
-        </div>
-      </div>
-      <div class="about-pillar about-pillar--green">
-        <div class="about-pillar-icon">📦</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Safe Packaging</div>
-          <div class="about-pillar-desc">Eco-friendly packaging designed to keep produce fresh longer</div>
-        </div>
-      </div>
+      {% endif %}
     </div>
     <div class="about-text-block">
       <span class="section-eyebrow">Getting to You</span>
-      <h2 class="about-heading">Delivery Speed & Freshness</h2>
+      <h2 class="about-heading">Delivery Speed &amp; Freshness</h2>
       <div class="about-body">{{ about.logistics_text|linebreaks }}</div>
+      <div class="about-delivery-pills">
+        <span class="about-delivery-pill">🚚 Same-Day Delivery</span>
+        <span class="about-delivery-pill">❄️ Freshness Handled</span>
+        <span class="about-delivery-pill">📦 Safe Packaging</span>
+      </div>
     </div>
   </div>
 </section>
@@ -133,29 +147,32 @@
       <span class="section-eyebrow">Better Value</span>
       <h2 class="about-heading">Fresher Than the Market,<br>Fairer on Your Wallet</h2>
       <div class="about-body">{{ about.quality_pricing_text|linebreaks }}</div>
+      <div class="about-quality-stats">
+        <div class="about-quality-stat">
+          <div class="about-quality-stat-val">0</div>
+          <div class="about-quality-stat-label">Middlemen</div>
+        </div>
+        <div class="about-quality-stat-div"></div>
+        <div class="about-quality-stat">
+          <div class="about-quality-stat-val">24h</div>
+          <div class="about-quality-stat-label">Farm to Door</div>
+        </div>
+        <div class="about-quality-stat-div"></div>
+        <div class="about-quality-stat">
+          <div class="about-quality-stat-val">100%</div>
+          <div class="about-quality-stat-label">Transparent Pricing</div>
+        </div>
+      </div>
     </div>
-    <div class="about-pillars">
-      <div class="about-pillar">
-        <div class="about-pillar-icon">💯</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">No Middlemen</div>
-          <div class="about-pillar-desc">We cut out the chain — you get more quality for less money</div>
+    <div class="about-photo-hero-wrap">
+      {% if about.photo_quality %}
+        <img class="about-photo-hero-img" src="{{ about.photo_quality.url }}" alt="Fresher Than the Market" loading="lazy"/>
+      {% else %}
+        <div class="about-photo-ph about-photo-ph--tall">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Upload photo in admin → About Page → Section 3</span>
         </div>
-      </div>
-      <div class="about-pillar">
-        <div class="about-pillar-icon">🏪</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Fresher Than Local</div>
-          <div class="about-pillar-desc">Market fruit sits for days — ours arrives the day it's picked</div>
-        </div>
-      </div>
-      <div class="about-pillar">
-        <div class="about-pillar-icon">🏷️</div>
-        <div class="about-pillar-body">
-          <div class="about-pillar-title">Transparent Pricing</div>
-          <div class="about-pillar-desc">No hidden fees, no markups — honest prices every single day</div>
-        </div>
-      </div>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -165,31 +182,37 @@
 {% if about.online_presence_text %}
 <section class="about-trust-section" id="trust">
   <div class="about-trust-inner">
+    <div class="about-photo-hero-wrap">
+      {% if about.photo_trust %}
+        <img class="about-photo-hero-img about-photo-hero-img--dark" src="{{ about.photo_trust.url }}" alt="Your Trust, Our Promise" loading="lazy"/>
+      {% else %}
+        <div class="about-photo-ph about-photo-ph--tall about-photo-ph--dark">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Upload photo in admin → About Page → Section 4</span>
+        </div>
+      {% endif %}
+    </div>
     <div class="about-trust-text">
       <span class="section-eyebrow" style="color:var(--amber-light);">Why Choose Us</span>
       <h2 class="about-heading" style="color:#fff;">Your Trust,<br>Our Promise</h2>
       <div class="about-body" style="color:rgba(255,255,255,0.82);">{{ about.online_presence_text|linebreaks }}</div>
-    </div>
-    <div class="about-trust-badges">
-      <div class="about-trust-badge">
-        <div class="about-trust-badge-icon">🌿</div>
-        <div class="about-trust-badge-label">100% Natural</div>
-        <div class="about-trust-badge-sub">No artificial ripening or preservatives</div>
-      </div>
-      <div class="about-trust-badge">
-        <div class="about-trust-badge-icon">🚀</div>
-        <div class="about-trust-badge-label">Same-Day Fresh</div>
-        <div class="about-trust-badge-sub">Picked and delivered within hours</div>
-      </div>
-      <div class="about-trust-badge">
-        <div class="about-trust-badge-icon">💬</div>
-        <div class="about-trust-badge-label">WhatsApp Support</div>
-        <div class="about-trust-badge-sub">Real humans, quick replies, no bots</div>
-      </div>
-      <div class="about-trust-badge">
-        <div class="about-trust-badge-icon">🔄</div>
-        <div class="about-trust-badge-label">Easy Returns</div>
-        <div class="about-trust-badge-sub">Not satisfied? We'll make it right</div>
+      <div class="about-trust-list">
+        <div class="about-trust-item">
+          <div class="about-trust-item-dot"></div>
+          <div><strong>100% Natural</strong> — No artificial ripening or preservatives</div>
+        </div>
+        <div class="about-trust-item">
+          <div class="about-trust-item-dot"></div>
+          <div><strong>Same-Day Fresh</strong> — Picked and delivered within hours</div>
+        </div>
+        <div class="about-trust-item">
+          <div class="about-trust-item-dot"></div>
+          <div><strong>WhatsApp Support</strong> — Real humans, quick replies, no bots</div>
+        </div>
+        <div class="about-trust-item">
+          <div class="about-trust-item-dot"></div>
+          <div><strong>Easy Returns</strong> — Not satisfied? We'll make it right</div>
+        </div>
       </div>
     </div>
   </div>

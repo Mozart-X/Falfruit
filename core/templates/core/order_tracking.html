@@ -29,24 +29,21 @@
 
     {% else %}
     <!-- Status Timeline -->
-    <div style="background:var(--surface);border-radius:16px;padding:2rem;margin-bottom:2rem;">
-      <h3 style="margin:0 0 1.5rem;font-size:1rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);">Order Status</h3>
-      <div style="display:flex;justify-content:space-between;position:relative;">
-        <!-- Connecting line -->
-        <div style="position:absolute;top:20px;left:10%;right:10%;height:3px;background:var(--border);z-index:0;"></div>
-        <div style="position:absolute;top:20px;left:10%;height:3px;
-                    width:{% if stages.2.done %}80%{% elif stages.1.done %}40%{% elif stages.0.done %}0%{% else %}0%{% endif %};
-                    background:var(--primary);z-index:1;transition:width 0.5s;"></div>
-
+    <div style="background:var(--surface);border-radius:16px;padding:2rem;margin-bottom:2rem;box-shadow: 0 4px 20px rgba(0,0,0,0.05);">
+      <h3 style="margin:0 0 1.5rem;font-size:1.1rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);border-bottom: 2px solid var(--border);padding-bottom: 0.5rem;">Order Status</h3>
+      <div style="position:relative; margin-left:1rem; margin-top:1rem;">
+        <!-- Vertical connecting line -->
+        <div style="position:absolute;top:0;bottom:0;left:18px;width:4px;background:#e0e0e0;z-index:0;border-radius:2px;"></div>
+        
         {% for stage in stages %}
-        <div style="flex:1;text-align:center;position:relative;z-index:2;">
-          <div style="width:40px;height:40px;border-radius:50%;margin:0 auto 0.5rem;display:flex;align-items:center;justify-content:center;
-                      background:{% if stage.done %}var(--primary){% else %}var(--border){% endif %};
-                      color:{% if stage.done %}white{% else %}var(--muted){% endif %};
-                      font-size:1rem;font-weight:700;">
+        <div style="display:flex;align-items:center;margin-bottom:{% if not forloop.last %}2rem{% else %}0{% endif %};position:relative;z-index:2;">
+          <div style="width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-right:1.2rem;
+                      background:{% if stage.done %}#2e7d32{% else %}#e0e0e0{% endif %};
+                      color:{% if stage.done %}white{% else %}#757575{% endif %};
+                      font-size:1.2rem;font-weight:bold;box-shadow: 0 0 0 6px var(--surface);">
             {% if stage.done %}✓{% else %}{{ forloop.counter }}{% endif %}
           </div>
-          <div style="font-size:0.8rem;color:{% if stage.done %}var(--primary){% else %}var(--muted){% endif %};font-weight:{% if stage.done %}600{% else %}400{% endif %};">
+          <div style="font-size:1.15rem;color:{% if stage.done %}#2e7d32{% else %}#757575{% endif %};font-weight:{% if stage.done %}700{% else %}500{% endif %};">
             {{ stage.label }}
           </div>
         </div>
@@ -55,16 +52,20 @@
     </div>
     {% endif %}
 
-    <!-- Order Details -->
-    <div style="background:var(--surface);border-radius:16px;padding:2rem;margin-bottom:2rem;">
-      <h3 style="margin:0 0 1rem;font-size:1rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);">Order Summary</h3>
-      <div style="white-space:pre-line;color:var(--text-muted);font-size:0.9rem;line-height:1.8;font-family:monospace;background:var(--bg);padding:1rem;border-radius:8px;margin-bottom:1rem;">{{ order.items_summary }}</div>
-      <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:1rem;margin-top:0.5rem;">
-        <span style="font-weight:600;">Total</span>
-        <span style="font-weight:700;color:var(--primary);font-size:1.1rem;">Rs. {{ order.total_price|floatformat:0 }}</span>
+    <!-- Order Details (Receipt-style) -->
+    <div style="background:#fff;border-radius:6px;padding:2rem;margin-bottom:2rem;position:relative;box-shadow: 0 8px 25px rgba(0,0,0,0.08); border-top: 12px solid #2e7d32; border-bottom: 4px dashed #ccc;">
+      <h3 style="margin:0 0 1rem;font-size:1.2rem;text-align:center;text-transform:uppercase;letter-spacing:0.1em;color:#333;font-weight:800;">Order Receipt</h3>
+      <div id="receipt-location" style="text-align:center;font-size:0.95rem;color:#555;margin-bottom:1.5rem;border-bottom: 2px dashed #eee;padding-bottom:1rem;line-height:1.5;"></div>
+      
+      <div id="receipt-summary" style="display:none;">{{ order.items_summary }}</div>
+      <div id="receipt-table"></div>
+
+      <div style="display:flex;justify-content:space-between;border-top:2px solid #333;padding-top:1rem;margin-top:1rem;">
+        <span style="font-weight:800;font-size:1.1rem;text-transform:uppercase;color:#333;">Total Amount</span>
+        <span style="font-weight:800;color:#2e7d32;font-size:1.3rem;">Rs. {{ order.total_price|floatformat:0 }}</span>
       </div>
       {% if order.discount_amount and order.discount_amount > 0 %}
-      <div style="display:flex;justify-content:space-between;color:var(--primary);font-size:0.85rem;margin-top:0.25rem;">
+      <div style="display:flex;justify-content:space-between;color:#d32f2f;font-size:0.9rem;margin-top:0.35rem;font-weight:600;">
         <span>Discount applied</span>
         <span>− Rs. {{ order.discount_amount|floatformat:0 }}</span>
       </div>
@@ -164,5 +165,50 @@ async function confirmCancel() {
 }
 </script>
 {% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  var summaryBox = document.getElementById("receipt-summary");
+  if (!summaryBox) return;
+  
+  var rawText = summaryBox.textContent.trim();
+  var lines = rawText.split('\n');
+  
+  var html = '<table style="width:100%; border-collapse: collapse; font-family: monospace; font-size: 0.95rem; color:#444;">';
+  
+  for (var i=0; i<lines.length; i++) {
+    var l = lines[i].trim();
+    if (!l) continue;
+    
+    if (l.indexOf("Location:") === 0) {
+       var locBox = document.getElementById("receipt-location");
+       if (locBox) {
+           locBox.innerHTML = l.replace("Location:", "<b style='color:#333;text-transform:uppercase;letter-spacing:0.05em;'>Delivery Location:</b><br/>");
+       }
+       continue;
+    }
+    
+    if (l === "Add-ons:") {
+       html += '<tr><td colspan="2" style="padding-top:1.2rem; padding-bottom:0.5rem; font-weight:700; color:#333; border-bottom: 1px dashed #ddd; text-transform:uppercase; font-size:0.85rem;">Add-ons</td></tr>';
+       continue;
+    }
+    
+    if (l.indexOf("• ") === 0) {
+       // e.g. "• Banana (1 dozen) — Rs. 204"
+       var parts = l.substring(2).split(' — ');
+       var namePart = parts[0];
+       var pricePart = parts[1] || '';
+       html += '<tr><td style="padding: 0.6rem 0; font-weight:600; border-bottom:1px solid #f5f5f5;">' + namePart + '</td><td style="text-align:right; padding: 0.6rem 0; font-weight:600; border-bottom:1px solid #f5f5f5;">' + pricePart + '</td></tr>';
+    } else {
+       html += '<tr><td colspan="2" style="padding: 0.6rem 0; border-bottom:1px solid #f5f5f5;">' + l + '</td></tr>';
+    }
+  }
+  
+  html += '</table>';
+  
+  var tableBox = document.getElementById("receipt-table");
+  if (tableBox) tableBox.innerHTML = html;
+});
+</script>
 
 {% endblock %}

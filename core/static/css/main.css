@@ -35,7 +35,6 @@ html { scroll-behavior: smooth; }
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: rgba(13,92,54,0.3); border-radius: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-/* zoom:0.9 removed — caused desktop layout to render at 90% scale, breaking accessibility and spacing */
 /* iOS Safari scroll lock — position:fixed prevents fixed elements from jumping when body
    overflow:hidden is set. JS saves/restores scrollY via body.style.top. */
 body.scroll-locked {
@@ -53,6 +52,7 @@ body {
   overscroll-behavior-x: none; /* prevents horizontal rubber-band causing layout jank on Chrome Android */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  zoom: 0.9; /* Set global scale to 90% as requested */
 }
 
 /* ── NAV ──────────────────────────────────────────────────────────────────── */
@@ -71,9 +71,21 @@ body {
   transition: background 0.7s cubic-bezier(0.25,0.46,0.45,0.94), border-color 0.7s cubic-bezier(0.25,0.46,0.45,0.94), box-shadow 0.7s cubic-bezier(0.25,0.46,0.45,0.94);
 }
 #navbar.scrolled {
-  background: rgba(255,255,255,0.96) !important;
-  border-bottom-color: rgba(13,92,54,0.1);
-  box-shadow: 0 2px 24px rgba(13,92,54,0.07);
+  background: rgba(255,255,255,0.97) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: rgba(13,92,54,0.09);
+  box-shadow: 0 2px 28px rgba(13,92,54,0.08), 0 1px 0 rgba(255,255,255,0.9) inset;
+}
+/* Amber accent line at top of scrolled nav */
+#navbar.scrolled::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--amber) 25%, var(--green-light) 60%, var(--amber) 80%, transparent 100%);
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 /* ── Dashboard — solid white nav ────────────────────────────────────────── */
@@ -136,7 +148,10 @@ body:has(.auth-page) .hamburger span { background: #fff; }
   color: rgba(255,255,255,0.95); /* white on transparent/dark hero nav */
   letter-spacing: -0.3px;
   line-height: 1;
-  transition: color 0.7s cubic-bezier(0.25,0.46,0.45,0.94);
+  transition: color 0.7s cubic-bezier(0.25,0.46,0.45,0.94), text-shadow 0.7s;
+}
+#navbar.scrolled .logo-text {
+  text-shadow: none;
 }
 .logo-text span { color: rgba(255,255,255,0.95); }
 #navbar.scrolled .logo-text { color: var(--green); }
@@ -153,25 +168,27 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 }
 #navbar.scrolled ul a { color: var(--green); }
 #navbar ul a::after {
-  content: ''; position: absolute; bottom: 0; left: 0;
-  width: 0; height: 2px; background: var(--amber-light);
-  border-radius: 2px;
-  transition: width 0.3s ease;
+  content: ''; position: absolute; bottom: -1px; left: 50%;
+  transform: translateX(-50%);
+  width: 0; height: 2px;
+  background: var(--amber-light);
+  border-radius: 99px;
+  transition: width 0.28s cubic-bezier(0.25,0.46,0.45,0.94);
 }
-#navbar ul a:hover::after { width: 100%; }
+#navbar ul a:hover::after { width: 70%; }
 #navbar.scrolled ul a::after { background: var(--green); }
 
 .nav-cta { /* base — overridden by high-specificity rule below */ }
 /* High-specificity: beats #navbar ul a so padding/font actually apply */
 #navbar ul .nav-cta {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
   background: rgba(255,255,255,0.18); color: rgba(255,255,255,0.92) !important;
-  padding: 0.78rem 2.2rem;
-  border-radius: 50px;
+  padding: 0.78rem 2.2rem !important;
+  border-radius: 50px !important;
   font-family: 'DM Sans', sans-serif;
-  font-size: 0.92rem; font-weight: 600; letter-spacing: 0.02em;
-  line-height: 1;
-  border: 2px solid rgba(255,255,255,0.65);
+  font-size: 0.95rem !important; font-weight: 600 !important; letter-spacing: 0.02em;
+  line-height: 1 !important;
+  border: 2px solid rgba(255,255,255,0.65) !important;
   white-space: nowrap;
   box-shadow: 0 2px 12px rgba(0,0,0,0.12);
   transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
@@ -179,11 +196,17 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 }
 #navbar ul .nav-cta:hover { background: rgba(255,255,255,0.28) !important; border-color: rgba(255,255,255,0.9); box-shadow: 0 4px 16px rgba(0,0,0,0.18) !important; }
 #navbar.scrolled ul .nav-cta {
-  background: var(--green) !important;
-  border-color: transparent;
-  color: var(--white) !important;
+  background: linear-gradient(135deg, var(--green-light) 0%, var(--green) 100%) !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  box-shadow: 0 4px 16px rgba(11,77,46,0.28), 0 1px 0 rgba(255,255,255,0.15) inset !important;
+  letter-spacing: 0.025em;
 }
-#navbar.scrolled ul .nav-cta:hover { background: var(--green-mid) !important; }
+#navbar.scrolled ul .nav-cta:hover {
+  background: linear-gradient(135deg, var(--green) 0%, var(--green-mid) 100%) !important;
+  box-shadow: 0 6px 22px rgba(11,77,46,0.38) !important;
+  transform: translateY(-1px);
+}
 #navbar ul .nav-cta::after { display: none !important; }
 
 
@@ -290,13 +313,15 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 }
 
 #navbar ul.mobile-open .nav-cta {
-  background: var(--green);
-  border: none;
+  background: var(--green) !important;
+  border: none !important;
   color: white !important;
   margin-top: 0.4rem;
   text-align: center;
-  font-weight: 700;
+  font-weight: 700 !important;
   box-shadow: 0 4px 14px rgba(11,77,46,0.4);
+  padding: 0.85rem 1.5rem !important;
+  justify-content: center !important;
 }
 #navbar ul.mobile-open .nav-cta:hover {
   background: var(--green-mid) !important;
@@ -304,8 +329,8 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 
 /* ── HERO ─────────────────────────────────────────────────────────────────── */
 #hero {
-  min-height: 90vh;
-  min-height: 90svh; /* stable viewport — stays fixed on iOS when address bar toggles */
+  min-height: 100vh;
+  min-height: 100svh; /* Compensates for 90% zoom to fill the viewport */
   display: grid; grid-template-columns: 1fr;
   padding-top: 80px;
   position: relative; overflow: hidden;
@@ -1387,9 +1412,10 @@ section { padding: 6rem 8vw; }
   background: var(--green); color: var(--white);
   padding: 0.85rem 2.2rem; border-radius: 8px;
   font-size: 0.92rem; font-weight: 700; text-decoration: none; letter-spacing: 0.03em;
-  display: inline-flex; align-items: center; gap: 0.5rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
   box-shadow: 0 4px 18px rgba(13,92,54,0.28);
+  min-width: 210px; /* Equalized length */
 }
 .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(13,92,54,0.38); background: var(--green-mid); }
 .btn-order-now {
@@ -1401,10 +1427,10 @@ section { padding: 6rem 8vw; }
   color: rgba(255,255,255,0.92);
   padding: 0.78rem 1.6rem; border-radius: 50px;
   font-size: 0.92rem; font-weight: 600; text-decoration: none; letter-spacing: 0.02em;
-  display: inline-flex; align-items: center; gap: 0.55rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
   border: 2px solid rgba(255,255,255,0.65); background: transparent;
-  /* gap removed from transition — gap is a layout property that causes reflow on every frame */
   transition: color 0.2s, border-color 0.2s, background 0.2s;
+  min-width: 210px; /* Matching Shop Now length */
 }
 .btn-outline:hover { color: #ffffff; border-color: rgba(255,255,255,0.95); background: rgba(255,255,255,0.08); }
 
@@ -1849,6 +1875,101 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 :-webkit-full-screen .marquee-strip,
 :-webkit-full-screen #navbar {
   display: none !important;
+}
+
+/* ── EXPERIENCE SECTION — Pure White Branding ─────────────────────────────── */
+#experience {
+  background: #ffffff; /* Pure white as requested to remove yellow */
+  padding-bottom: 2rem; /* Reduce gap to discovery row */
+}
+
+/* ── DISCOVERY ROW — Premium 2-Column (Blended & Outlined) ───────────────── */
+.home-discovery-section {
+  padding: 0 8vw 6rem;
+  background: #ffffff; /* Unified with experience section */
+}
+.home-discovery-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.discovery-grid-premium {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+.discovery-item-premium {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  padding: 1.8rem 2.5rem;
+  background: rgba(24,122,72,0.03); /* Fresh light green tint as requested */
+  border-radius: 20px;
+  text-decoration: none;
+  border: 1.5px solid rgba(24,122,72,0.12); /* Thin brand-green outline */
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.discovery-item-premium:hover {
+  transform: translateY(-5px);
+  background: rgba(24,122,72,0.06); /* Slightly stronger green on hover */
+  border-color: var(--green-light);
+  box-shadow: 0 12px 36px rgba(13,92,54,0.08);
+}
+
+.discovery-icon-ph {
+  font-size: 1.8rem;
+  background: rgba(13,92,54,0.06);
+  width: 60px; height: 60px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 16px;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+.discovery-item-premium:hover .discovery-icon-ph {
+  transform: scale(1.1) rotate(-4deg);
+  background: white;
+  box-shadow: 0 8px 20px rgba(13,92,54,0.06);
+}
+
+.discovery-body-ph { flex: 1; }
+.discovery-body-ph h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--green);
+  margin-bottom: 0.3rem;
+  letter-spacing: -0.2px;
+}
+.discovery-body-ph p {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.discovery-arrow-ph {
+  color: var(--green-light);
+  opacity: 0.4;
+  transition: all 0.3s ease;
+  transform: scale(1.2); /* Made the arrow bigger */
+}
+.discovery-item-premium:hover .discovery-arrow-ph {
+  opacity: 1;
+  color: var(--amber);
+  transform: scale(1.5) translateX(5px); /* Even bigger on hover */
+}
+
+@media (max-width: 900px) {
+  .discovery-grid-premium { grid-template-columns: 1fr; gap: 1rem; }
+  .discovery-item-premium { padding: 1.5rem; gap: 1.4rem; }
+}
+@media (max-width: 640px) {
+  .home-discovery-section { padding-bottom: 4rem; }
+  .discovery-icon-ph { width: 50px; height: 50px; font-size: 1.5rem; }
+  .discovery-body-ph h3 { font-size: 1.15rem; }
+  .discovery-arrow-ph { transform: scale(1.1); }
 }
 
 /* Respect OS reduced-motion preference — skip smooth scroll & hero animations */

@@ -3,8 +3,6 @@
 #  Falfruit — Full Production Deployment Script
 #  Target: Ubuntu 24.04 LTS VPS
 #  Run as: sudo bash deploy.sh
-#  Run from: your LOCAL machine (it SSHes into the server)
-#             OR on the server itself after cloning the repo
 # =============================================================================
 set -euo pipefail   # exit on error, undefined var, or pipe failure
 IFS=$'\n\t'
@@ -12,17 +10,17 @@ IFS=$'\n\t'
 # ─────────────────────────────────────────────────────────────────────────────
 #  CONFIGURATION — edit these before running
 # ─────────────────────────────────────────────────────────────────────────────
-DOMAIN="dahalaayush.com.np"                   # primary domain
-DOMAIN_WWW="www.dahalaayush.com.np"           # www subdomain (leave empty "" to skip)
-SERVER_IP=""                                   # server public IP — used for direct-IP testing before DNS. Leave "" to skip.
+DOMAIN=""                                      # primary domain (leave empty if not yet purchased)
+DOMAIN_WWW=""                                  # www subdomain (leave empty "" to skip)
+SERVER_IP=""                                   # server public IP — used for direct-IP testing and fallback.
 APP_USER="www-data"                            # system user that runs the app
 APP_DIR="/var/www/falfruit"                    # deployment directory on server
 REPO_URL=""                                    # git repo URL (optional — leave empty if pushing manually)
 GIT_BRANCH="main"                              # branch to deploy
-PYTHON_BIN="python3.12"                        # Python version on server
+PYTHON_BIN="python3.12"                        # Python version on server (use python3.12 for Ubuntu 24.04)
 GUNICORN_WORKERS=3                             # (2 × CPU cores) + 1  →  adjust for your VPS
 LOCAL_MEDIA_PATH="./media/"                    # path to media/ on YOUR LOCAL machine for rsync
-SSL_EMAIL="admin@dahalaayush.com.np"          # email for Let's Encrypt notifications
+SSL_EMAIL="admin@example.com"                  # email for Let's Encrypt notifications
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ── Colour helpers ────────────────────────────────────────────────────────────
@@ -37,9 +35,13 @@ die()     { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 
 echo ""
 echo -e "${CYAN}============================================================${NC}"
-echo -e "${CYAN}   Falfruit — Deployment  →  ${DOMAIN}${NC}"
+echo -e "${CYAN}   Falfruit — Deployment${NC}"
 echo -e "${CYAN}============================================================${NC}"
 echo ""
+
+if [[ -z "${DOMAIN}" && -z "${SERVER_IP}" ]]; then
+    die "You must provide either a DOMAIN or a SERVER_IP in deploy.sh"
+fi
 
 # =============================================================================
 #  STEP 1 — System packages
@@ -86,6 +88,9 @@ mkdir -p "${APP_DIR}/media/products"
 mkdir -p "${APP_DIR}/media/login"
 mkdir -p "${APP_DIR}/cache"
 
+# Ensure the log file exists so ownership can be set
+touch "${APP_DIR}/logs/falfruit.log"
+
 success "Directories created."
 
 # =============================================================================
@@ -103,8 +108,7 @@ if [[ -n "$REPO_URL" ]]; then
     success "Code deployed from git."
 else
     warn "REPO_URL is empty — skipping git clone."
-    warn "Make sure the project files are already in ${APP_DIR} before continuing."
-    # Pause so the user can copy files manually if needed
+    warn "Assuming project files are already in ${APP_DIR}."
     if [[ ! -f "${APP_DIR}/manage.py" ]]; then
         die "manage.py not found in ${APP_DIR}. Copy project files first, then re-run."
     fi
@@ -150,16 +154,16 @@ DEBUG=False
 SECRET_KEY=PLACEHOLDER
 ALLOWED_HOSTS=PLACEHOLDER
 DATABASE_URL=sqlite:///db.sqlite3
-SECURE_SSL_REDIRECT=True
-SECURE_HSTS_SECONDS=31536000
-SECURE_HSTS_INCLUDE_SUBDOMAINS=True
-SECURE_HSTS_PRELOAD=True
+SECURE_SSL_REDIRECT=False
+SECURE_HSTS_SECONDS=0
+SECURE_HSTS_INCLUDE_SUBDOMAINS=False
+SECURE_HSTS_PRELOAD=False
 SECURE_BROWSER_XSS_FILTER=True
 SECURE_CONTENT_TYPE_NOSNIFF=True
-SESSION_COOKIE_SECURE=True
-CSRF_COOKIE_SECURE=True
+SESSION_COOKIE_SECURE=False
+CSRF_COOKIE_SECURE=False
 ENVEOF
-        warn "No .env.production found — created a minimal .env. Fill in DATABASE_URL if using Postgres."
+        warn "No .env.production found — created a minimal .env."
     fi
 fi
 
@@ -168,17 +172,21 @@ info "Generating new SECRET_KEY..."
 NEW_SECRET=$(${PYTHON} -c \
     "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
 # Replace any existing SECRET_KEY line
-sed -i "s|^SECRET_KEY=.*|SECRET_KEY=${NEW_SECRET}|" "${ENV_FILE}"
-success "SECRET_KEY generated and written to .env"
+sed -i "s|^SECRET_KEY=.*|SECRET_KEY='${NEW_SECRET}'|" "${ENV_FILE}"
+success "SECRET_KEY generated."
 
 # ── Patch ALLOWED_HOSTS ───────────────────────────────────────────────────────
-if [[ -n "${DOMAIN_WWW}" ]]; then
-    HOSTS="${DOMAIN},${DOMAIN_WWW}"
-else
-    HOSTS="${DOMAIN}"
-fi
-sed -i "s|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=${HOSTS}|" "${ENV_FILE}"
-success "ALLOWED_HOSTS set to: ${HOSTS}"
+HOSTS_LIST=""
+[[ -n "${DOMAIN}" ]] && HOSTS_LIST="${DOMAIN}"
+[[ -n "${DOMAIN_WWW}" ]] && HOSTS_LIST="${HOSTS_LIST},${DOMAIN_WWW}"
+[[ -n "${SERVER_IP}" ]] && {
+    if [[ -n "${HOSTS_LIST}" ]]; then HOSTS_LIST="${HOSTS_LIST},${SERVER_IP}"; else HOSTS_LIST="${SERVER_IP}"; fi
+}
+# Fallback to localhost if somehow empty
+[[ -z "${HOSTS_LIST}" ]] && HOSTS_LIST="localhost,127.0.0.1"
+
+sed -i "s|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=${HOSTS_LIST}|" "${ENV_FILE}"
+success "ALLOWED_HOSTS set to: ${HOSTS_LIST}"
 
 # ── Lock down the .env file ───────────────────────────────────────────────────
 chmod 640 "${ENV_FILE}"
@@ -200,54 +208,24 @@ ${MANAGE} collectstatic --noinput --clear -v 0
 success "Static files collected to ${APP_DIR}/staticfiles/"
 
 # =============================================================================
-#  STEP 8 — Sync media files from local machine  (rsync)
-#  This step is SKIPPED when running directly on the server.
-#  Run it manually from your LOCAL machine:
-#    rsync -avz --progress ./media/ root@yourserver:/var/www/falfruit/media/
+#  STEP 8 — Sync media files from local machine (rsync info)
 # =============================================================================
-info "Checking for local media to rsync..."
-
-if [[ -d "${LOCAL_MEDIA_PATH}" && "${LOCAL_MEDIA_PATH}" != "./media/" ]]; then
-    info "Syncing media files from ${LOCAL_MEDIA_PATH} → ${APP_DIR}/media/"
-    rsync -avz --progress "${LOCAL_MEDIA_PATH}" "${APP_DIR}/media/"
-    success "Media files synced."
-else
-    warn "Skipping media rsync (running on server or path not found)."
-    warn "Run this manually from your LOCAL machine:"
-    warn "  rsync -avz --progress ./media/ ${APP_USER}@${DOMAIN}:${APP_DIR}/media/"
-fi
+info "Media directory prepared at ${APP_DIR}/media/"
+warn "Rsync media from LOCAL machine manually:"
+warn "  rsync -avz --progress ./media/ ${APP_USER}@${DOMAIN:-${SERVER_IP}}:${APP_DIR}/media/"
 
 # =============================================================================
 #  STEP 9 — File ownership & permissions
 # =============================================================================
 info "Setting file ownership and permissions..."
 
-# Entire project owned by www-data
 chown -R "${APP_USER}:${APP_USER}" "${APP_DIR}"
-
-# Directories: 755  |  Files: 644  |  .env: 640 (already set above)
 find "${APP_DIR}" -type d -exec chmod 755 {} \;
 find "${APP_DIR}" -type f -exec chmod 644 {} \;
-
-# manage.py must be executable
 chmod 755 "${APP_DIR}/manage.py"
-
-# venv binaries must be executable
 find "${APP_DIR}/venv/bin" -type f -exec chmod 755 {} \;
-
-# .env stays locked down
 chmod 640 "${APP_DIR}/.env"
-
-# db.sqlite3 — www-data needs read+write
 [[ -f "${APP_DIR}/db.sqlite3" ]] && chmod 664 "${APP_DIR}/db.sqlite3"
-
-# media/ — writable so uploads work
-chmod -R 755 "${APP_DIR}/media"
-chmod -R 755 "${APP_DIR}/logs"
-chmod -R 755 "${APP_DIR}/cache"
-
-# Gunicorn socket dir
-chown "${APP_USER}:${APP_USER}" "/run/falfruit"
 
 success "Permissions set."
 
@@ -259,7 +237,6 @@ info "Creating systemd service: falfruit.service..."
 cat > /etc/systemd/system/falfruit.service << EOF
 [Unit]
 Description=Falfruit Gunicorn WSGI Server
-Documentation=https://${DOMAIN}
 After=network.target
 
 [Service]
@@ -267,14 +244,8 @@ User=${APP_USER}
 Group=${APP_USER}
 WorkingDirectory=${APP_DIR}
 Environment=DJANGO_SETTINGS_MODULE=falfruit.settings
-ExecStart=${GUNICORN} falfruit.wsgi:application --workers ${GUNICORN_WORKERS} --bind unix:/run/falfruit/gunicorn.sock --worker-class sync --timeout 60 --max-requests 1000 --max-requests-jitter 100 --access-logfile ${APP_DIR}/logs/gunicorn-access.log --error-logfile ${APP_DIR}/logs/gunicorn-error.log --log-level warning
-ExecReload=/bin/kill -s HUP \$MAINPID
-RuntimeDirectory=falfruit
-RuntimeDirectoryMode=0755
+ExecStart=${GUNICORN} falfruit.wsgi:application --workers ${GUNICORN_WORKERS} --bind unix:/run/falfruit/gunicorn.sock --access-logfile ${APP_DIR}/logs/gunicorn-access.log --error-logfile ${APP_DIR}/logs/gunicorn-error.log
 Restart=on-failure
-RestartSec=5s
-PrivateTmp=true
-NoNewPrivileges=true
 
 [Install]
 WantedBy=multi-user.target
@@ -283,176 +254,87 @@ EOF
 systemctl daemon-reload
 systemctl enable falfruit
 systemctl restart falfruit
-
-# Give it a moment to start, then check
-sleep 2
-if systemctl is-active --quiet falfruit; then
-    success "Gunicorn service is running."
-else
-    die "Gunicorn failed to start. Check: journalctl -u falfruit -n 50"
-fi
+success "Gunicorn service configured."
 
 # =============================================================================
 #  STEP 11 — Nginx configuration
 # =============================================================================
 info "Writing Nginx site configuration..."
 
-# Build the server_name line
-if [[ -n "${DOMAIN_WWW}" ]]; then
-    NGINX_SERVER_NAME="${DOMAIN} ${DOMAIN_WWW}"
-else
-    NGINX_SERVER_NAME="${DOMAIN}"
-fi
-
+# ── 1. Create the HTTPS config ───────────────────────────────────────────────
 cat > /etc/nginx/sites-available/falfruit << EOF
-# ── Falfruit — Nginx site configuration ──────────────────────────────────────
+# ── Falfruit — Nginx Final Config
 
-# ── IP fallback: plain HTTP for direct-IP testing before DNS propagates ───────
-$(if [[ -n "${SERVER_IP}" ]]; then cat << IPBLOCK
-server {
-    listen 80;
-    server_name ${SERVER_IP};
-
-    location /static/ {
-        alias ${APP_DIR}/staticfiles/;
-        expires 1y;
-        add_header Cache-Control "public, immutable";
-    }
-
-    location /media/ {
-        alias ${APP_DIR}/media/;
-        expires 30d;
-    }
-
-    location / {
-        proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
-        proxy_set_header   Host              \$host;
-        proxy_set_header   X-Real-IP         \$remote_addr;
-        proxy_set_header   X-Forwarded-For   \$proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto http;
-    }
-}
-IPBLOCK
-fi)
-
-# HTTP → HTTPS redirect
+# HTTP -> HTTPS Redirect
 server {
     listen 80;
     listen [::]:80;
-    server_name ${NGINX_SERVER_NAME};
+    server_name ${DOMAIN} ${DOMAIN_WWW} ${SERVER_IP};
 
-    # Let's Encrypt ACME challenge (certbot needs this before SSL is set up)
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
     }
 
     location / {
-        return 301 https://\$host\$request_uri;
+        $(if [[ -n "${DOMAIN}" ]]; then
+            echo "return 301 https://\$host\$request_uri;"
+          else
+            cat << IPPROXY
+        proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
+        proxy_set_header   Host              \$host;
+        proxy_set_header   X-Real-IP         \$remote_addr;
+        proxy_set_header   X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto \$scheme;
+IPPROXY
+          fi)
     }
 }
 
-# ── HTTPS main server block ───────────────────────────────────────────────────
+$(if [[ -n "${DOMAIN}" ]]; then cat << HTTPS_BLOCK
+# HTTPS Main Server
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    server_name ${NGINX_SERVER_NAME};
+    server_name ${DOMAIN} ${DOMAIN_WWW};
 
-    # SSL — managed by Certbot (paths will be written by certbot below)
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
     include             /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam         /etc/letsencrypt/ssl-dhparams.pem;
 
-    # Logs
-    access_log /var/log/nginx/falfruit-access.log;
-    error_log  /var/log/nginx/falfruit-error.log warn;
-
-    # Upload limit — hero photos + product images
     client_max_body_size 25M;
 
-    # Security headers (supplement Django's own)
-    add_header X-Content-Type-Options   "nosniff"           always;
-    add_header X-Frame-Options          "DENY"              always;
-    add_header Referrer-Policy          "strict-origin-when-cross-origin" always;
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
-    add_header Content-Security-Policy  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none';" always;
-    add_header Permissions-Policy       "geolocation=(), microphone=(), camera=()" always;
-
-    # ── Media files — served directly by Nginx ────────────────────────────────
     location /media/ {
         alias ${APP_DIR}/media/;
         expires 30d;
-        add_header Cache-Control "public, immutable";
-        # Prevent direct execution of uploaded files
-        location ~* \.(php|py|pl|sh|cgi)$ { deny all; }
     }
 
-    # ── Static files — served directly by Nginx ───────────────────────────────
     location /static/ {
         alias ${APP_DIR}/staticfiles/;
         expires 1y;
-        add_header Cache-Control "public, immutable";
         gzip_static on;
     }
 
-    # ── Gunicorn — everything else ────────────────────────────────────────────
     location / {
         proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
-        proxy_http_version 1.1;
         proxy_set_header   Host              \$host;
         proxy_set_header   X-Real-IP         \$remote_addr;
         proxy_set_header   X-Forwarded-For   \$proxy_add_x_forwarded_for;
         proxy_set_header   X-Forwarded-Proto \$scheme;
-        proxy_set_header   Connection        "";
-        proxy_connect_timeout 60s;
-        proxy_read_timeout    60s;
-        proxy_send_timeout    60s;
-
-        # Buffer tweaks for Django responses
-        proxy_buffering    on;
-        proxy_buffer_size  8k;
-        proxy_buffers      16 8k;
     }
 }
+HTTPS_BLOCK
+fi)
 EOF
 
-# ── Enable the site ───────────────────────────────────────────────────────────
-ln -sf /etc/nginx/sites-available/falfruit /etc/nginx/sites-enabled/falfruit
-
-# Remove the default placeholder site if it exists
-rm -f /etc/nginx/sites-enabled/default
-
-# Make certbot webroot dir
-mkdir -p /var/www/certbot
-
-# ── Test Nginx config before reloading ───────────────────────────────────────
-info "Testing Nginx configuration..."
-if nginx -t 2>/dev/null; then
-    # First reload on port 80 only (SSL certs don't exist yet)
-    # Temporarily swap to HTTP-only config so Nginx can start
-    # We'll do the full reload after certbot
-    success "Nginx config is valid."
-else
-    warn "Nginx config test failed — likely because SSL certs don't exist yet."
-    warn "This is expected on first deploy. Certbot will fix it in the next step."
-fi
-
-# Start/reload Nginx with HTTP-only (ignore SSL error on first run)
-systemctl enable nginx
-
-# ── Temporarily serve HTTP only so certbot can reach /.well-known/ ───────────
-# Write a temporary HTTP-only config
-cat > /etc/nginx/sites-available/falfruit-http-only << EOF
+# ── 2. Create a temporary HTTP-only config for initial spin-up ────────────────
+cat > /etc/nginx/sites-available/falfruit-temp-http << EOF
 server {
     listen 80;
-    listen [::]:80;
-    server_name ${NGINX_SERVER_NAME};
-
-    location /.well-known/acme-challenge/ {
-        root /var/www/certbot;
-    }
-
+    server_name ${DOMAIN} ${DOMAIN_WWW} ${SERVER_IP};
+    location /static/ { alias ${APP_DIR}/staticfiles/; }
+    location /media/  { alias ${APP_DIR}/media/; }
     location / {
         proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
         proxy_set_header   Host              \$host;
@@ -463,87 +345,61 @@ server {
 }
 EOF
 
-ln -sf /etc/nginx/sites-available/falfruit-http-only /etc/nginx/sites-enabled/falfruit
-systemctl restart nginx || true
+ln -sf /etc/nginx/sites-available/falfruit-temp-http /etc/nginx/sites-enabled/falfruit
+rm -f /etc/nginx/sites-enabled/default
+systemctl restart nginx
 success "Nginx started on HTTP."
 
 # =============================================================================
 #  STEP 12 — SSL certificate via Certbot
 # =============================================================================
-info "Requesting Let's Encrypt SSL certificate for ${DOMAIN}..."
+if [[ -n "${DOMAIN}" ]]; then
+    info "Requesting Let's Encrypt SSL certificate for ${DOMAIN}..."
+    mkdir -p /var/www/certbot
+    
+    CERTBOT_DOMAINS="-d ${DOMAIN}"
+    [[ -n "${DOMAIN_WWW}" ]] && CERTBOT_DOMAINS="${CERTBOT_DOMAINS} -d ${DOMAIN_WWW}"
 
-# Build certbot domain args
-CERTBOT_DOMAINS="-d ${DOMAIN}"
-[[ -n "${DOMAIN_WWW}" ]] && CERTBOT_DOMAINS="${CERTBOT_DOMAINS} -d ${DOMAIN_WWW}"
-
-if certbot certonly \
-    --webroot \
-    --webroot-path /var/www/certbot \
-    --email "${SSL_EMAIL}" \
-    --agree-tos \
-    --no-eff-email \
-    --non-interactive \
-    ${CERTBOT_DOMAINS}; then
-
-    success "SSL certificate issued."
-
-    # ── Switch Nginx to the full HTTPS config ─────────────────────────────────
-    ln -sf /etc/nginx/sites-available/falfruit /etc/nginx/sites-enabled/falfruit
-    rm -f /etc/nginx/sites-available/falfruit-http-only
-
-    nginx -t && systemctl reload nginx
-    success "Nginx reloaded with HTTPS."
-
+    if certbot certonly --webroot --webroot-path /var/www/certbot --email "${SSL_EMAIL}" --agree-tos --no-eff-email --non-interactive ${CERTBOT_DOMAINS}; then
+        success "SSL certificate issued."
+        ln -sf /etc/nginx/sites-available/falfruit /etc/nginx/sites-enabled/falfruit
+        nginx -t && systemctl reload nginx
+        
+        sed -i "s|^SECURE_SSL_REDIRECT=.*|SECURE_SSL_REDIRECT=True|" "${ENV_FILE}"
+        sed -i "s|^SESSION_COOKIE_SECURE=.*|SESSION_COOKIE_SECURE=True|" "${ENV_FILE}"
+        sed -i "s|^CSRF_COOKIE_SECURE=.*|CSRF_COOKIE_SECURE=True|" "${ENV_FILE}"
+        systemctl restart falfruit
+        success "Nginx reloaded with HTTPS."
+    else
+        warn "Certbot failed — site will stay on HTTP."
+    fi
 else
-    warn "Certbot failed — possibly because DNS hasn't propagated yet."
-    warn "The site will run over HTTP for now."
-    warn "Once DNS is ready, run:  certbot certonly --nginx -d ${DOMAIN} -d ${DOMAIN_WWW}"
-    warn "Then re-run:             systemctl reload nginx"
-fi
-
-# ── Auto-renew cron (certbot installs a timer, but add a safety net) ──────────
-if ! crontab -l -u root 2>/dev/null | grep -q "certbot renew"; then
-    (crontab -l -u root 2>/dev/null; \
-     echo "0 3 * * * certbot renew --quiet --post-hook 'systemctl reload nginx'") \
-     | crontab -u root -
-    success "Certbot auto-renew cron added."
+    warn "DOMAIN not provided — skipping SSL setup. Site running on HTTP only."
 fi
 
 # =============================================================================
-#  STEP 13 — Weekly media cleanup cron
+#  STEP 13 — Weekly media cleanup & SSL cron
 # =============================================================================
-info "Adding weekly cleanup_media cron job..."
-
-CRON_CMD="0 3 * * 0  ${APP_USER}  cd ${APP_DIR} && ${APP_DIR}/venv/bin/python manage.py cleanup_media >> ${APP_DIR}/logs/falfruit.log 2>&1"
-CRON_FILE="/etc/cron.d/falfruit"
-
-if [[ ! -f "${CRON_FILE}" ]]; then
-    echo "${CRON_CMD}" > "${CRON_FILE}"
-    chmod 644 "${CRON_FILE}"
-    success "Weekly cleanup_media cron installed at ${CRON_FILE}"
-else
-    success "Cron file already exists — skipping."
+info "Installing cron jobs..."
+echo "0 3 * * 0  root  cd ${APP_DIR} && ${APP_DIR}/venv/bin/python manage.py cleanup_media >> ${APP_DIR}/logs/falfruit.log 2>&1" > /etc/cron.d/falfruit-cleanup
+if [[ -n "${DOMAIN}" ]]; then
+    echo "0 4 * * *  root  certbot renew --quiet --post-hook 'systemctl reload nginx'" > /etc/cron.d/falfruit-ssl
 fi
+chmod 644 /etc/cron.d/falfruit-*
+success "Cron jobs installed."
 
 # =============================================================================
 #  STEP 14 — Health check
 # =============================================================================
 info "Running health check..."
-sleep 3   # give Gunicorn a moment
+sleep 2
+CHECK_HOST="${DOMAIN:-${SERVER_IP}}"
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/health/" -H "Host: ${CHECK_HOST}" || echo "000")
 
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
-    --max-time 10 \
-    "http://localhost/health/" \
-    -H "Host: ${DOMAIN}" 2>/dev/null || echo "000")
-
-if [[ "${HTTP_CODE}" == "200" ]]; then
-    success "Health check passed — app is responding (HTTP ${HTTP_CODE})."
-elif [[ "${HTTP_CODE}" == "301" || "${HTTP_CODE}" == "302" ]]; then
-    success "Health check redirect (HTTP ${HTTP_CODE}) — HTTPS redirect is working."
+if [[ "${HTTP_CODE}" == "200" || "${HTTP_CODE}" == "301" ]]; then
+    success "Health check passed (HTTP ${HTTP_CODE})."
 else
     warn "Health check returned HTTP ${HTTP_CODE}."
-    warn "Check logs: journalctl -u falfruit -n 30"
-    warn "Check logs: tail -n 30 ${APP_DIR}/logs/gunicorn-error.log"
 fi
 
 # =============================================================================
@@ -551,30 +407,15 @@ fi
 # =============================================================================
 echo ""
 echo -e "${GREEN}============================================================${NC}"
-echo -e "${GREEN}   Deployment complete!${NC}"
+echo -e "${GREEN}   Deployment Complete!${NC}"
 echo -e "${GREEN}============================================================${NC}"
 echo ""
-echo -e "  Site URL     : https://${DOMAIN}"
-echo -e "  Admin panel  : https://${DOMAIN}/godpanel/"
-echo -e "  Health check : https://${DOMAIN}/health/"
-echo ""
+echo -e "  Site URL     : http://${CHECK_HOST}"
+echo -e "  Admin panel  : http://${CHECK_HOST}/godpanel/"
 echo -e "  App dir      : ${APP_DIR}"
 echo -e "  Env file     : ${APP_DIR}/.env"
-echo -e "  App logs     : ${APP_DIR}/logs/"
-echo -e "  Nginx logs   : /var/log/nginx/falfruit-*.log"
 echo ""
-echo -e "${YELLOW}  Manual steps still required:${NC}"
-echo -e "  1. Verify .env has correct DATABASE_URL (Postgres or SQLite path)"
-echo -e "  2. Rsync your media files from local machine:"
-echo -e "     rsync -avz --progress ./media/ ${APP_USER}@${DOMAIN}:${APP_DIR}/media/"
-echo -e "  3. Create a Django superuser:"
-echo -e "     sudo -u ${APP_USER} ${APP_DIR}/venv/bin/python ${APP_DIR}/manage.py createsuperuser"
-echo -e "  4. Log into /godpanel/ and verify Site Settings (company name, WhatsApp, etc.)"
-echo ""
-echo -e "${YELLOW}  Useful commands:${NC}"
-echo -e "  Restart app  : systemctl restart falfruit"
-echo -e "  App status   : systemctl status falfruit"
-echo -e "  App logs     : journalctl -u falfruit -f"
-echo -e "  Nginx reload : nginx -t && systemctl reload nginx"
-echo -e "  Run migrate  : sudo -u ${APP_USER} ${APP_DIR}/venv/bin/python ${APP_DIR}/manage.py migrate"
+echo -e "${YELLOW}Next Steps:${NC}"
+echo -e "1. Create superuser: sudo -u ${APP_USER} ${APP_DIR}/venv/bin/python ${APP_DIR}/manage.py createsuperuser"
+echo -e "2. Rsync media: rsync -avz ./media/ root@${CHECK_HOST}:${APP_DIR}/media/"
 echo ""

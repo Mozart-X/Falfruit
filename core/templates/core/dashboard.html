@@ -32,9 +32,6 @@
         <a href="#" class="dash-nav-item active" data-nav="orders" onclick="showPanel('orders',this);return false;">
           <span class="dash-nav-icon">📦</span><span>My Orders</span>
         </a>
-        <a href="#" class="dash-nav-item" data-nav="addresses" onclick="showPanel('addresses',this);return false;">
-          <span class="dash-nav-icon">📍</span><span>Addresses</span>
-        </a>
         <a href="#" class="dash-nav-item" data-nav="wishlist" onclick="showPanel('wishlist',this);return false;">
           <span class="dash-nav-icon">💚</span><span>Saved Items</span>
         </a>
@@ -111,50 +108,7 @@
         {% endif %}
       </div>
 
-      <!-- ── ADDRESSES ───────────────────────────────────────────────────────── -->
-      <div class="dash-panel" id="panel-addresses" data-panel="addresses" style="display:none;">
-        <h2 class="dash-panel-title">Saved Addresses</h2>
-        {% if saved_addresses %}
-        <div class="address-list">
-          {% for addr in saved_addresses %}
-          <div class="address-card">
-            <div class="address-card-label">
-              <span>{{ addr.label }}</span>
-              {% if addr.is_default %}<span class="address-default-badge">Default</span>{% endif %}
-            </div>
-            <p class="address-card-text">{{ addr.address }}</p>
-            <form method="post" class="address-delete-form">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="delete_address"/>
-              <input type="hidden" name="address_id" value="{{ addr.pk }}"/>
-              <button type="submit" class="address-delete-btn" onclick="return confirm('Remove this address?')">Remove</button>
-            </form>
-          </div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <p class="dash-note">No saved addresses yet. Add one below.</p>
-        {% endif %}
 
-        <details class="dash-details" id="add-address-details">
-          <summary class="dash-details-summary">+ Add New Address</summary>
-          <form method="post" class="dash-inline-form">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="add_address"/>
-            <div class="dash-inline-fields">
-              <div class="auth-field">
-                <label>Label</label>
-                <input type="text" name="label" placeholder="e.g. Home, Office" required maxlength="60"/>
-              </div>
-              <div class="auth-field" style="flex:2;">
-                <label>Full Address</label>
-                <textarea name="address_text" rows="2" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu" required maxlength="300"></textarea>
-              </div>
-            </div>
-            <button type="submit" class="dash-save-btn">Save Address</button>
-          </form>
-        </details>
-      </div>
 
       <!-- ── WISHLIST ──────────────────────────────────────────────────────────── -->
       <div class="dash-panel" id="panel-wishlist" data-panel="wishlist" style="display:none;">
@@ -224,8 +178,23 @@
             <input type="email" name="email" value="{{ user.email }}" maxlength="254" autocomplete="email"/>
           </div>
           <div class="auth-field">
-            <label>Default Delivery Address</label>
-            <textarea name="address" rows="3" maxlength="300" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu">{{ profile.address }}</textarea>
+            <label>Active Delivery Location &nbsp;<span class="auth-opt">(Required for one-click checkout)</span></label>
+            <textarea name="address" rows="2" maxlength="300" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu">{{ profile.address }}</textarea>
+          </div>
+          <div class="auth-grid-2">
+            <div class="auth-field">
+               <label>Delivery Zone</label>
+               <select name="delivery_zone" required style="width:100%; padding:0.8rem; border-radius:8px; border:1px solid #c2ccce; background:#f9fbfa;">
+                  <option value="">-- Select Zone --</option>
+                  {% for zone in delivery_zones %}
+                     <option value="{{ zone.id }}" {% if profile.delivery_zone.id == zone.id %}selected{% endif %}>{{ zone.name }}</option>
+                  {% endfor %}
+               </select>
+            </div>
+            <div class="auth-field">
+              <label>Google Maps Link <span class="auth-opt">(optional)</span></label>
+              <input type="url" name="map_link" placeholder="Paste your map link here" value="{{ profile.map_link }}" maxlength="500"/>
+            </div>
           </div>
           <button type="submit" class="dash-save-btn">Save Changes</button>
         </form>

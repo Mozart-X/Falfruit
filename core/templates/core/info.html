@@ -2,150 +2,168 @@
 {% load static %}
 
 {% block meta %}
-<title>Delivery, FAQ & Policies — Falfruit</title>
+<title>Delivery, FAQ &amp; Policies — Falfruit</title>
 <meta name="description" content="Falfruit delivery information, frequently asked questions, and terms and policies for ordering fresh fruits in Kathmandu."/>
 {% endblock %}
 
 {% block content %}
 
-<!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
+<!-- ── PAGE HERO ──────────────────────────────────────────────────────────── -->
 <section class="page-hero page-hero--info">
   <div class="page-hero-overlay"></div>
   <div class="page-hero-content">
     <span class="page-hero-badge">Help Centre</span>
     <h1 class="page-hero-title"><em>Delivery</em> &amp; Help Centre</h1>
     <p class="page-hero-sub">Everything you need to know about ordering, delivery, and our commitments to you.</p>
+    <div class="infop-hero-tabs">
+      <a href="#delivery" class="infop-hero-tab">🚚 Delivery</a>
+      <a href="#faq"      class="infop-hero-tab">❓ FAQ</a>
+      <a href="#policies" class="infop-hero-tab">📋 Policies</a>
+    </div>
   </div>
 </section>
 
+<!-- ── DELIVERY INFORMATION ───────────────────────────────────────────────── -->
+<section class="infop-section" id="delivery">
+  <div class="infop-container">
 
-<!-- ── DELIVERY INFORMATION ──────────────────────────────────────────────── -->
-<section class="info-section" id="delivery">
-  <div class="info-container">
-    <div class="info-section-header">
-      <span class="section-eyebrow">We Come to You</span>
-      <h2 class="info-heading">Delivery Information</h2>
+    <div class="infop-section-header">
+      <span class="infop-eyebrow">We Come to You</span>
+      <h2 class="infop-heading">Delivery Information</h2>
+      <p class="infop-delivery-timing">⏰ {{ delivery.delivery_time }}</p>
     </div>
 
-    <div class="delivery-cards">
-
-      <!-- Feature card: Time -->
-      <div class="delivery-card delivery-card--feature">
-        <span class="delivery-card-icon">⏰</span>
-        <h3>Delivery Time</h3>
-        <div class="delivery-card-value">{{ delivery.delivery_time }}</div>
-      </div>
-
-      <!-- Feature card: Charge -->
-      <div class="delivery-card delivery-card--feature">
-        <span class="delivery-card-icon">💰</span>
-        <h3>Delivery Charge</h3>
-        <div class="delivery-card-value">
-          {% if delivery.delivery_charge == 0 %}Free Delivery
-          {% else %}Rs. {{ delivery.delivery_charge }}{% endif %}
+    <!-- Schedule card -->
+    <div class="infop-schedule-card">
+      <div class="infop-schedule-row">
+        <span class="infop-schedule-dot infop-schedule-dot--green"></span>
+        <div>
+          <span class="infop-schedule-title">Same Day Delivery</span>
+          <span class="infop-schedule-note">Order before 2:00 PM</span>
         </div>
       </div>
-
-      <!-- Areas card: full width -->
-      <div class="delivery-card delivery-card--areas">
-        <span class="delivery-card-icon">📍</span>
-        <h3>Areas We Cover</h3>
-        <ul class="delivery-areas">
-          {% for area in delivery.areas_covered.splitlines %}
-            {% if area.strip %}<li>{{ area.strip }}</li>{% endif %}
-          {% endfor %}
-        </ul>
+      <div class="infop-schedule-divider"></div>
+      <div class="infop-schedule-row">
+        <span class="infop-schedule-dot infop-schedule-dot--amber"></span>
+        <div>
+          <span class="infop-schedule-title">Next Day Delivery</span>
+          <span class="infop-schedule-note">Orders placed after 2:00 PM</span>
+        </div>
       </div>
-
-      {% if delivery.notes %}
-      <div class="delivery-card delivery-card--wide">
-        <span class="delivery-card-icon">📝</span>
-        <h3>Notes &amp; Instructions</h3>
-        <div class="delivery-notes">{{ delivery.notes|linebreaks }}</div>
-      </div>
-      {% endif %}
-
     </div>
 
-    {% if delivery.map_embed %}
-    <div class="delivery-map">{{ delivery.map_embed|safe }}</div>
+    <!-- Areas We Cover -->
+    {% if delivery.areas_covered %}
+    <div class="infop-areas-simple">
+      <span class="infop-areas-simple-label">Areas We Cover</span>
+      <ul class="infop-areas-list">
+        {% for area in delivery.areas_covered.splitlines %}
+          {% if area.strip %}<li>{{ area.strip }}</li>{% endif %}
+        {% endfor %}
+      </ul>
+    </div>
     {% endif %}
+
+    {% if delivery.map_embed %}
+    <div class="infop-map">{{ delivery.map_embed|safe }}</div>
+    {% endif %}
+
   </div>
 </section>
 
-<!-- ── FAQ ───────────────────────────────────────────────────────────────── -->
+<!-- ── FAQ ────────────────────────────────────────────────────────────────── -->
 {% if faqs %}
-<section class="info-section info-section--alt" id="faq">
-  <div class="info-container">
-    <div class="info-section-header">
-      <span class="section-eyebrow">Got Questions?</span>
-      <h2 class="info-heading">Frequently Asked Questions</h2>
+<section class="infop-section infop-section--alt" id="faq">
+  <div class="infop-container">
+
+    <div class="infop-section-header">
+      <span class="infop-eyebrow">Got Questions?</span>
+      <h2 class="infop-heading">Frequently Asked Questions</h2>
+      <p class="infop-sub">Can't find the answer? Reach us on WhatsApp and we'll help right away.</p>
     </div>
 
-    <div class="faq-list" id="faq-list">
+    <div class="infop-faq-list">
       {% for item in faqs %}
-      <div class="faq-item" id="faq-{{ forloop.counter }}">
-        <button class="faq-question" onclick="toggleFAQ({{ forloop.counter }})" aria-expanded="false">
-          <span>{{ item.question }}</span>
-          <span class="faq-arrow">▾</span>
+      <div class="infop-faq-item" id="faq-{{ forloop.counter }}">
+        <button class="infop-faq-btn" onclick="toggleFAQ({{ forloop.counter }})" aria-expanded="false">
+          <span class="infop-faq-num">{{ forloop.counter }}</span>
+          <span class="infop-faq-q">{{ item.question }}</span>
+          <span class="infop-faq-chevron">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
         </button>
-        <div class="faq-answer" id="faq-ans-{{ forloop.counter }}" hidden>
-          <div class="faq-answer-inner">{{ item.answer|linebreaks }}</div>
+        <div class="infop-faq-answer" id="faq-ans-{{ forloop.counter }}" hidden>
+          <div class="infop-faq-answer-inner">{{ item.answer|linebreaks }}</div>
         </div>
       </div>
       {% endfor %}
     </div>
+
   </div>
 </section>
 {% endif %}
 
 <!-- ── POLICIES ───────────────────────────────────────────────────────────── -->
-<section class="info-section" id="policies">
-  <div class="info-container">
-    <div class="info-section-header">
-      <span class="section-eyebrow">Our Commitments</span>
-      <h2 class="info-heading">Terms &amp; Policies</h2>
+<section class="infop-section" id="policies">
+  <div class="infop-container">
+
+    <div class="infop-section-header">
+      <span class="infop-eyebrow">Our Commitments</span>
+      <h2 class="infop-heading">Terms &amp; Policies</h2>
+      <p class="infop-sub">We believe in full transparency with our customers.</p>
     </div>
 
-    <div class="policy-list">
+    <div class="infop-policy-list">
 
       {% if policy.terms_conditions %}
-      <div class="policy-item">
-        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="true">
-          <span>📋 Terms &amp; Conditions</span>
-          <span class="policy-arrow">▾</span>
+      <div class="infop-policy-item infop-policy-item--open">
+        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="true">
+          <span class="infop-policy-badge">📋</span>
+          <span>Terms &amp; Conditions</span>
+          <span class="infop-policy-chevron">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
         </button>
-        <div class="policy-body policy-body--open">{{ policy.terms_conditions|linebreaks }}</div>
+        <div class="infop-policy-body infop-policy-body--open">{{ policy.terms_conditions|linebreaks }}</div>
       </div>
       {% endif %}
 
       {% if policy.refund_policy %}
-      <div class="policy-item">
-        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="false">
-          <span>↩️ Refund &amp; Return Policy</span>
-          <span class="policy-arrow">▾</span>
+      <div class="infop-policy-item">
+        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+          <span class="infop-policy-badge">↩️</span>
+          <span>Refund &amp; Return Policy</span>
+          <span class="infop-policy-chevron">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
         </button>
-        <div class="policy-body" hidden>{{ policy.refund_policy|linebreaks }}</div>
+        <div class="infop-policy-body" hidden>{{ policy.refund_policy|linebreaks }}</div>
       </div>
       {% endif %}
 
       {% if policy.privacy_policy %}
-      <div class="policy-item">
-        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="false">
-          <span>🔒 Privacy Policy</span>
-          <span class="policy-arrow">▾</span>
+      <div class="infop-policy-item">
+        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+          <span class="infop-policy-badge">🔒</span>
+          <span>Privacy Policy</span>
+          <span class="infop-policy-chevron">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
         </button>
-        <div class="policy-body" hidden>{{ policy.privacy_policy|linebreaks }}</div>
+        <div class="infop-policy-body" hidden>{{ policy.privacy_policy|linebreaks }}</div>
       </div>
       {% endif %}
 
       {% if policy.payment_policy %}
-      <div class="policy-item">
-        <button class="policy-toggle" onclick="togglePolicy(this)" aria-expanded="false">
-          <span>💳 Payment Policy</span>
-          <span class="policy-arrow">▾</span>
+      <div class="infop-policy-item">
+        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+          <span class="infop-policy-badge">💳</span>
+          <span>Payment Policy</span>
+          <span class="infop-policy-chevron">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
         </button>
-        <div class="policy-body" hidden>{{ policy.payment_policy|linebreaks }}</div>
+        <div class="infop-policy-body" hidden>{{ policy.payment_policy|linebreaks }}</div>
       </div>
       {% endif %}
 
@@ -166,52 +184,38 @@
 </section>
 
 <script>
-/* ── FAQ accordion ─────────────────────────────────────────────────────── */
 function toggleFAQ(n) {
-  var btn = document.querySelector('#faq-' + n + ' .faq-question');
+  var btn = document.querySelector('#faq-' + n + ' .infop-faq-btn');
   var ans = document.getElementById('faq-ans-' + n);
   var open = btn.getAttribute('aria-expanded') === 'true';
-  // Close all
-  document.querySelectorAll('.faq-question').forEach(function(b) {
+  document.querySelectorAll('.infop-faq-btn').forEach(function(b) {
     b.setAttribute('aria-expanded', 'false');
-    b.classList.remove('faq-open');
+    b.closest('.infop-faq-item').classList.remove('infop-faq-item--open');
   });
-  document.querySelectorAll('.faq-answer').forEach(function(a) {
-    collapseEl(a);
-  });
+  document.querySelectorAll('.infop-faq-answer').forEach(function(a) { collapseEl(a); });
   if (!open) {
     btn.setAttribute('aria-expanded', 'true');
-    btn.classList.add('faq-open');
+    btn.closest('.infop-faq-item').classList.add('infop-faq-item--open');
     expandEl(ans);
   }
 }
 
-/* ── Policy accordion ──────────────────────────────────────────────────── */
 function togglePolicy(btn) {
   var body = btn.nextElementSibling;
   var open = btn.getAttribute('aria-expanded') === 'true';
   btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-  if (open) {
-    collapseEl(body);
-    body.classList.remove('policy-body--open');
-  } else {
-    expandEl(body);
-    body.classList.add('policy-body--open');
-  }
+  btn.closest('.infop-policy-item').classList.toggle('infop-policy-item--open', !open);
+  if (open) { collapseEl(body); body.classList.remove('infop-policy-body--open'); }
+  else       { expandEl(body);  body.classList.add('infop-policy-body--open'); }
 }
 
-/* ── Smooth expand/collapse helpers ────────────────────────────────────── */
 function expandEl(el) {
   el.hidden = false;
-  el.style.height = '0px';
-  el.style.overflow = 'hidden';
-  el.style.transition = 'height 0.3s ease';
+  el.style.height = '0px'; el.style.overflow = 'hidden'; el.style.transition = 'height 0.32s cubic-bezier(0.4,0,0.2,1)';
   requestAnimationFrame(function() {
     el.style.height = el.scrollHeight + 'px';
     el.addEventListener('transitionend', function onEnd() {
-      el.style.height = '';
-      el.style.overflow = '';
-      el.style.transition = '';
+      el.style.height = ''; el.style.overflow = ''; el.style.transition = '';
       el.removeEventListener('transitionend', onEnd);
     }, { once: true });
   });
@@ -219,21 +223,15 @@ function expandEl(el) {
 
 function collapseEl(el) {
   if (el.hidden) return;
-  el.style.height = el.offsetHeight + 'px';
-  el.style.overflow = 'hidden';
-  el.style.transition = 'height 0.3s ease';
+  el.style.height = el.offsetHeight + 'px'; el.style.overflow = 'hidden'; el.style.transition = 'height 0.32s cubic-bezier(0.4,0,0.2,1)';
   requestAnimationFrame(function() {
     el.style.height = '0px';
     el.addEventListener('transitionend', function onEnd() {
-      el.hidden = true;
-      el.style.height = '';
-      el.style.overflow = '';
-      el.style.transition = '';
+      el.hidden = true; el.style.height = ''; el.style.overflow = ''; el.style.transition = '';
       el.removeEventListener('transitionend', onEnd);
     }, { once: true });
   });
 }
-
 </script>
 
 {% endblock %}
