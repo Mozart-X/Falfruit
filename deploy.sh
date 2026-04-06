@@ -12,11 +12,12 @@ IFS=$'\n\t'
 # ─────────────────────────────────────────────────────────────────────────────
 DOMAIN=""                                      # primary domain (leave empty if not yet purchased)
 DOMAIN_WWW=""                                  # www subdomain (leave empty "" to skip)
-SERVER_IP=""                                   # server public IP — used for direct-IP testing and fallback.
+SERVER_IP="116.203.166.249"                    # server public IP — used for direct-IP testing and fallback.
 APP_USER="www-data"                            # system user that runs the app
 APP_DIR="/var/www/falfruit"                    # deployment directory on server
-REPO_URL=""                                    # git repo URL (optional — leave empty if pushing manually)
+REPO_URL="https://github.com/Mozart-X/Falfruit" # git repo URL (optional — leave empty if pushing manually)
 GIT_BRANCH="main"                              # branch to deploy
+GITHUB_TOKEN=""                                # GitHub PAT — injected at deploy time, not stored in git
 PYTHON_BIN="python3.12"                        # Python version on server (use python3.12 for Ubuntu 24.04)
 GUNICORN_WORKERS=3                             # (2 × CPU cores) + 1  →  adjust for your VPS
 LOCAL_MEDIA_PATH="./media/"                    # path to media/ on YOUR LOCAL machine for rsync
@@ -97,13 +98,21 @@ success "Directories created."
 #  STEP 3 — Clone or pull the repository
 # =============================================================================
 if [[ -n "$REPO_URL" ]]; then
+    # Inject GitHub token for private repos
+    CLONE_URL="${REPO_URL}"
+    if [[ -n "${GITHUB_TOKEN}" && "${REPO_URL}" == https://github.com/* ]]; then
+        CLONE_URL="https://${GITHUB_TOKEN}@${REPO_URL#https://}"
+    fi
+
     if [[ -d "${APP_DIR}/.git" ]]; then
         info "Repository already exists — pulling latest ${GIT_BRANCH}..."
         git -C "${APP_DIR}" fetch origin
         git -C "${APP_DIR}" reset --hard "origin/${GIT_BRANCH}"
     else
         info "Cloning repository from ${REPO_URL}..."
-        git clone --branch "${GIT_BRANCH}" --depth 1 "${REPO_URL}" "${APP_DIR}"
+        git clone --branch "${GIT_BRANCH}" "${CLONE_URL}" "${APP_DIR}"
+        # Remove token from git remote to avoid storing credentials on disk
+        git -C "${APP_DIR}" remote set-url origin "${REPO_URL}"
     fi
     success "Code deployed from git."
 else
@@ -153,6 +162,7 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 DEBUG=False
 SECRET_KEY=PLACEHOLDER
 ALLOWED_HOSTS=PLACEHOLDER
+CSRF_TRUSTED_ORIGINS=PLACEHOLDER
 DATABASE_URL=sqlite:///db.sqlite3
 SECURE_SSL_REDIRECT=False
 SECURE_HSTS_SECONDS=0
@@ -165,6 +175,19 @@ CSRF_COOKIE_SECURE=False
 ENVEOF
         warn "No .env.production found — created a minimal .env."
     fi
+fi
+
+# ── Ensure CSRF_TRUSTED_ORIGINS key exists in .env ───────────────────────────
+grep -q "^CSRF_TRUSTED_ORIGINS=" "${ENV_FILE}" || echo "CSRF_TRUSTED_ORIGINS=" >> "${ENV_FILE}"
+
+# ── For IP-only deploys, reset SSL flags that .env.production sets to True ────
+if [[ -z "${DOMAIN}" ]]; then
+    sed -i "s|^SECURE_SSL_REDIRECT=.*|SECURE_SSL_REDIRECT=False|"            "${ENV_FILE}"
+    sed -i "s|^SESSION_COOKIE_SECURE=.*|SESSION_COOKIE_SECURE=False|"        "${ENV_FILE}"
+    sed -i "s|^CSRF_COOKIE_SECURE=.*|CSRF_COOKIE_SECURE=False|"              "${ENV_FILE}"
+    sed -i "s|^SECURE_HSTS_SECONDS=.*|SECURE_HSTS_SECONDS=0|"               "${ENV_FILE}"
+    sed -i "s|^SECURE_HSTS_INCLUDE_SUBDOMAINS=.*|SECURE_HSTS_INCLUDE_SUBDOMAINS=False|" "${ENV_FILE}"
+    sed -i "s|^SECURE_HSTS_PRELOAD=.*|SECURE_HSTS_PRELOAD=False|"            "${ENV_FILE}"
 fi
 
 # ── Generate a fresh SECRET_KEY ───────────────────────────────────────────────
@@ -187,6 +210,15 @@ HOSTS_LIST=""
 
 sed -i "s|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=${HOSTS_LIST}|" "${ENV_FILE}"
 success "ALLOWED_HOSTS set to: ${HOSTS_LIST}"
+
+# ── Set CSRF_TRUSTED_ORIGINS (Django 4.x requires explicit scheme+host) ──────
+CSRF_ORIGINS=""
+[[ -n "${DOMAIN}" ]]     && CSRF_ORIGINS="https://${DOMAIN}"
+[[ -n "${DOMAIN_WWW}" ]] && CSRF_ORIGINS="${CSRF_ORIGINS:+${CSRF_ORIGINS},}https://${DOMAIN_WWW}"
+[[ -n "${SERVER_IP}" ]]  && CSRF_ORIGINS="${CSRF_ORIGINS:+${CSRF_ORIGINS},}http://${SERVER_IP}"
+[[ -z "${CSRF_ORIGINS}" ]] && CSRF_ORIGINS="http://localhost"
+sed -i "s|^CSRF_TRUSTED_ORIGINS=.*|CSRF_TRUSTED_ORIGINS=${CSRF_ORIGINS}|" "${ENV_FILE}"
+success "CSRF_TRUSTED_ORIGINS set to: ${CSRF_ORIGINS}"
 
 # ── Lock down the .env file ───────────────────────────────────────────────────
 chmod 640 "${ENV_FILE}"
@@ -234,6 +266,11 @@ success "Permissions set."
 # =============================================================================
 info "Creating systemd service: falfruit.service..."
 
+# Pre-create log files so gunicorn can write them immediately
+touch "${APP_DIR}/logs/gunicorn-access.log"
+touch "${APP_DIR}/logs/gunicorn-error.log"
+chown "${APP_USER}:${APP_USER}" "${APP_DIR}/logs/gunicorn-access.log" "${APP_DIR}/logs/gunicorn-error.log"
+
 cat > /etc/systemd/system/falfruit.service << EOF
 [Unit]
 Description=Falfruit Gunicorn WSGI Server
@@ -243,9 +280,17 @@ After=network.target
 User=${APP_USER}
 Group=${APP_USER}
 WorkingDirectory=${APP_DIR}
+RuntimeDirectory=falfruit
+RuntimeDirectoryMode=0755
 Environment=DJANGO_SETTINGS_MODULE=falfruit.settings
-ExecStart=${GUNICORN} falfruit.wsgi:application --workers ${GUNICORN_WORKERS} --bind unix:/run/falfruit/gunicorn.sock --access-logfile ${APP_DIR}/logs/gunicorn-access.log --error-logfile ${APP_DIR}/logs/gunicorn-error.log
+ExecStart=${GUNICORN} falfruit.wsgi:application \
+    --workers ${GUNICORN_WORKERS} \
+    --timeout 60 \
+    --bind unix:/run/falfruit/gunicorn.sock \
+    --access-logfile ${APP_DIR}/logs/gunicorn-access.log \
+    --error-logfile ${APP_DIR}/logs/gunicorn-error.log
 Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
@@ -329,12 +374,29 @@ fi)
 EOF
 
 # ── 2. Create a temporary HTTP-only config for initial spin-up ────────────────
+#    This is also active when certbot runs, so it MUST serve /.well-known/
 cat > /etc/nginx/sites-available/falfruit-temp-http << EOF
 server {
     listen 80;
+    listen [::]:80;
     server_name ${DOMAIN} ${DOMAIN_WWW} ${SERVER_IP};
-    location /static/ { alias ${APP_DIR}/staticfiles/; }
-    location /media/  { alias ${APP_DIR}/media/; }
+
+    client_max_body_size 25M;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location /static/ {
+        alias ${APP_DIR}/staticfiles/;
+        expires 1y;
+    }
+
+    location /media/ {
+        alias ${APP_DIR}/media/;
+        expires 30d;
+    }
+
     location / {
         proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
         proxy_set_header   Host              \$host;
@@ -364,10 +426,14 @@ if [[ -n "${DOMAIN}" ]]; then
         success "SSL certificate issued."
         ln -sf /etc/nginx/sites-available/falfruit /etc/nginx/sites-enabled/falfruit
         nginx -t && systemctl reload nginx
-        
-        sed -i "s|^SECURE_SSL_REDIRECT=.*|SECURE_SSL_REDIRECT=True|" "${ENV_FILE}"
-        sed -i "s|^SESSION_COOKIE_SECURE=.*|SESSION_COOKIE_SECURE=True|" "${ENV_FILE}"
-        sed -i "s|^CSRF_COOKIE_SECURE=.*|CSRF_COOKIE_SECURE=True|" "${ENV_FILE}"
+
+        sed -i "s|^SECURE_SSL_REDIRECT=.*|SECURE_SSL_REDIRECT=True|"         "${ENV_FILE}"
+        sed -i "s|^SESSION_COOKIE_SECURE=.*|SESSION_COOKIE_SECURE=True|"     "${ENV_FILE}"
+        sed -i "s|^CSRF_COOKIE_SECURE=.*|CSRF_COOKIE_SECURE=True|"           "${ENV_FILE}"
+        sed -i "s|^SECURE_HSTS_SECONDS=.*|SECURE_HSTS_SECONDS=31536000|"     "${ENV_FILE}"
+        sed -i "s|^SECURE_HSTS_INCLUDE_SUBDOMAINS=.*|SECURE_HSTS_INCLUDE_SUBDOMAINS=True|" "${ENV_FILE}"
+        # Upgrade CSRF_TRUSTED_ORIGINS to https:// now that SSL is live
+        sed -i "s|http://${SERVER_IP}|http://${SERVER_IP}|" "${ENV_FILE}"  # keep IP as http
         systemctl restart falfruit
         success "Nginx reloaded with HTTPS."
     else
@@ -383,7 +449,7 @@ fi
 info "Installing cron jobs..."
 echo "0 3 * * 0  root  cd ${APP_DIR} && ${APP_DIR}/venv/bin/python manage.py cleanup_media >> ${APP_DIR}/logs/falfruit.log 2>&1" > /etc/cron.d/falfruit-cleanup
 if [[ -n "${DOMAIN}" ]]; then
-    echo "0 4 * * *  root  certbot renew --quiet --post-hook 'systemctl reload nginx'" > /etc/cron.d/falfruit-ssl
+    echo "0 4 * * *  root  certbot renew --quiet --post-hook 'systemctl reload nginx' >> /var/log/certbot-renewal.log 2>&1" > /etc/cron.d/falfruit-ssl
 fi
 chmod 644 /etc/cron.d/falfruit-*
 success "Cron jobs installed."

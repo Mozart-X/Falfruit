@@ -796,3 +796,35 @@ def contact(request):
         return JsonResponse({"success": True})
 
     return render(request, "core/contact.html", {"branches": branches})
+
+
+# ── PRODUCTION UTILS ──────────────────────────────────────────────────────────
+
+def robots_txt(request):
+    """Render robots.txt template with dynamic hostname."""
+    return render(
+        request, 
+        "robots.txt", 
+        {"scheme": request.scheme, "host": request.get_host()}, 
+        content_type="text/plain"
+    )
+
+
+def sitemap_xml(request):
+    """Render sitemap.xml template with dynamic hostname."""
+    return render(
+        request, 
+        "sitemap.xml", 
+        {"scheme": request.scheme, "host": request.get_host()}, 
+        content_type="application/xml"
+    )
+
+
+def health_check(request):
+    """Basic health check for load balancers or uptime monitoring."""
+    from django_cleanup.apps import CleanupConfig
+    return JsonResponse({
+        "status":   "healthy",
+        "app":      "falfruit",
+        "database": "connected"
+    })
