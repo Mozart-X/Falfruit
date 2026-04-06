@@ -93,7 +93,9 @@
           </span>
         </button>
         <div class="infop-faq-answer" id="faq-ans-{{ forloop.counter }}">
-          <div class="infop-faq-answer-inner">{{ item.answer|linebreaks }}</div>
+          <div style="min-height: 0;">
+            <div class="infop-faq-answer-inner">{{ item.answer|linebreaks }}</div>
+          </div>
         </div>
       </div>
       {% endfor %}
@@ -116,15 +118,19 @@
     <div class="infop-policy-list">
 
       {% if policy.terms_conditions %}
-      <div class="infop-policy-item infop-policy-item--open">
-        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="true">
+      <div class="infop-policy-item">
+        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
           <span class="infop-policy-badge">📋</span>
           <span>Terms &amp; Conditions</span>
           <span class="infop-policy-chevron">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.terms_conditions|linebreaks }}</div></div>
+        <div class="infop-policy-body">
+          <div style="min-height: 0;">
+            <div class="infop-policy-body-inner">{{ policy.terms_conditions|linebreaks }}</div>
+          </div>
+        </div>
       </div>
       {% endif %}
 
@@ -137,7 +143,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.refund_policy|linebreaks }}</div></div>
+        <div class="infop-policy-body">
+          <div style="min-height: 0;">
+            <div class="infop-policy-body-inner">{{ policy.refund_policy|linebreaks }}</div>
+          </div>
+        </div>
       </div>
       {% endif %}
 
@@ -150,7 +160,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.privacy_policy|linebreaks }}</div></div>
+        <div class="infop-policy-body">
+          <div style="min-height: 0;">
+            <div class="infop-policy-body-inner">{{ policy.privacy_policy|linebreaks }}</div>
+          </div>
+        </div>
       </div>
       {% endif %}
 
@@ -163,7 +177,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.payment_policy|linebreaks }}</div></div>
+        <div class="infop-policy-body">
+          <div style="min-height: 0;">
+            <div class="infop-policy-body-inner">{{ policy.payment_policy|linebreaks }}</div>
+          </div>
+        </div>
       </div>
       {% endif %}
 
