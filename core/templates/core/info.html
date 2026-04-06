@@ -92,7 +92,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-faq-answer" id="faq-ans-{{ forloop.counter }}" hidden>
+        <div class="infop-faq-answer" id="faq-ans-{{ forloop.counter }}">
           <div class="infop-faq-answer-inner">{{ item.answer|linebreaks }}</div>
         </div>
       </div>
@@ -124,7 +124,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body infop-policy-body--open">{{ policy.terms_conditions|linebreaks }}</div>
+        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.terms_conditions|linebreaks }}</div></div>
       </div>
       {% endif %}
 
@@ -137,7 +137,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body" hidden>{{ policy.refund_policy|linebreaks }}</div>
+        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.refund_policy|linebreaks }}</div></div>
       </div>
       {% endif %}
 
@@ -150,7 +150,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body" hidden>{{ policy.privacy_policy|linebreaks }}</div>
+        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.privacy_policy|linebreaks }}</div></div>
       </div>
       {% endif %}
 
@@ -163,7 +163,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div class="infop-policy-body" hidden>{{ policy.payment_policy|linebreaks }}</div>
+        <div class="infop-policy-body"><div class="infop-policy-body-inner">{{ policy.payment_policy|linebreaks }}</div></div>
       </div>
       {% endif %}
 
@@ -186,51 +186,21 @@
 <script>
 function toggleFAQ(n) {
   var btn = document.querySelector('#faq-' + n + ' .infop-faq-btn');
-  var ans = document.getElementById('faq-ans-' + n);
   var open = btn.getAttribute('aria-expanded') === 'true';
   document.querySelectorAll('.infop-faq-btn').forEach(function(b) {
     b.setAttribute('aria-expanded', 'false');
     b.closest('.infop-faq-item').classList.remove('infop-faq-item--open');
   });
-  document.querySelectorAll('.infop-faq-answer').forEach(function(a) { collapseEl(a); });
   if (!open) {
     btn.setAttribute('aria-expanded', 'true');
     btn.closest('.infop-faq-item').classList.add('infop-faq-item--open');
-    expandEl(ans);
   }
 }
 
 function togglePolicy(btn) {
-  var body = btn.nextElementSibling;
   var open = btn.getAttribute('aria-expanded') === 'true';
   btn.setAttribute('aria-expanded', open ? 'false' : 'true');
   btn.closest('.infop-policy-item').classList.toggle('infop-policy-item--open', !open);
-  if (open) { collapseEl(body); body.classList.remove('infop-policy-body--open'); }
-  else       { expandEl(body);  body.classList.add('infop-policy-body--open'); }
-}
-
-function expandEl(el) {
-  el.hidden = false;
-  el.style.height = '0px'; el.style.overflow = 'hidden'; el.style.transition = 'height 0.32s cubic-bezier(0.4,0,0.2,1)';
-  requestAnimationFrame(function() {
-    el.style.height = el.scrollHeight + 'px';
-    el.addEventListener('transitionend', function onEnd() {
-      el.style.height = ''; el.style.overflow = ''; el.style.transition = '';
-      el.removeEventListener('transitionend', onEnd);
-    }, { once: true });
-  });
-}
-
-function collapseEl(el) {
-  if (el.hidden) return;
-  el.style.height = el.offsetHeight + 'px'; el.style.overflow = 'hidden'; el.style.transition = 'height 0.32s cubic-bezier(0.4,0,0.2,1)';
-  requestAnimationFrame(function() {
-    el.style.height = '0px';
-    el.addEventListener('transitionend', function onEnd() {
-      el.hidden = true; el.style.height = ''; el.style.overflow = ''; el.style.transition = '';
-      el.removeEventListener('transitionend', onEnd);
-    }, { once: true });
-  });
 }
 </script>
 

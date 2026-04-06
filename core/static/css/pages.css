@@ -1621,12 +1621,22 @@
   background: var(--green);
   color: #fff;
 }
+/* grid-template-rows: 0fr→1fr avoids scrollHeight reflow — no layout cost on Android */
 .infop-faq-answer {
-  border-top: 1px solid rgba(11,77,46,0.08);
-  border-left: 4px solid var(--green);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+  overflow: hidden;
+}
+.infop-faq-item--open .infop-faq-answer {
+  grid-template-rows: 1fr;
 }
 .infop-faq-answer-inner {
+  min-height: 0;
+  overflow: hidden;
   padding: 1.2rem 1.6rem 1.4rem 1.5rem;
+  border-top: 1px solid rgba(11,77,46,0.08);
+  border-left: 4px solid var(--green);
   font-size: 0.97rem;
   line-height: 1.85;
   color: var(--text);
@@ -1703,18 +1713,25 @@
   color: #fff;
 }
 .infop-policy-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+  overflow: hidden;
+}
+.infop-policy-item--open .infop-policy-body {
+  grid-template-rows: 1fr;
+}
+.infop-policy-body-inner {
+  min-height: 0;
+  overflow: hidden;
   font-size: 0.95rem;
   line-height: 1.85;
   color: var(--muted);
-  padding: 0 1.6rem;
+  padding: 1.2rem 1.6rem 1.5rem;
   border-top: 1px solid rgba(200,149,32,0.12);
 }
-.infop-policy-body[hidden] { display: none; }
-.infop-policy-body--open {
-  padding: 1.2rem 1.6rem 1.5rem;
-}
-.infop-policy-body p { margin-bottom: 0.6rem; }
-.infop-policy-body p:last-child { margin-bottom: 0; }
+.infop-policy-body-inner p { margin-bottom: 0.6rem; }
+.infop-policy-body-inner p:last-child { margin-bottom: 0; }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 700px) {
