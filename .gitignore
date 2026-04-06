@@ -45,3 +45,6 @@ data.json
 
 # Claude Code local config
 .claude/
+
+cache/
+*.djcache
