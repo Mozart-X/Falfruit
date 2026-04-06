@@ -5,7 +5,7 @@
 #  Run as: sudo bash deploy.sh
 # =============================================================================
 set -euo pipefail   # exit on error, undefined var, or pipe failure
-IFS=$'\n\t'
+# NOTE: IFS left at default (space/tab/newline) so MANAGE variable word-splits correctly
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  CONFIGURATION — edit these before running
@@ -19,7 +19,7 @@ REPO_URL="https://github.com/Mozart-X/Falfruit" # git repo URL (optional — lea
 GIT_BRANCH="main"                              # branch to deploy
 GITHUB_TOKEN=""                                # GitHub PAT — injected at deploy time, not stored in git
 PYTHON_BIN="python3.12"                        # Python version on server (use python3.12 for Ubuntu 24.04)
-GUNICORN_WORKERS=3                             # (2 × CPU cores) + 1  →  adjust for your VPS
+GUNICORN_WORKERS=5                             # (2 × CPU cores) + 1  →  adjust for your VPS
 LOCAL_MEDIA_PATH="./media/"                    # path to media/ on YOUR LOCAL machine for rsync
 SSL_EMAIL="admin@example.com"                  # email for Let's Encrypt notifications
 # ─────────────────────────────────────────────────────────────────────────────
@@ -285,6 +285,8 @@ RuntimeDirectoryMode=0755
 Environment=DJANGO_SETTINGS_MODULE=falfruit.settings
 ExecStart=${GUNICORN} falfruit.wsgi:application \
     --workers ${GUNICORN_WORKERS} \
+    --worker-class gthread \
+    --threads 2 \
     --timeout 60 \
     --bind unix:/run/falfruit/gunicorn.sock \
     --access-logfile ${APP_DIR}/logs/gunicorn-access.log \
