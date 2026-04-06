@@ -13,7 +13,7 @@ die()  { echo -e "${RED}[FAIL]${NC} $*" >&2; exit 1; }
 
 echo ""
 echo -e "${BOLD}${CYAN}  Falfruit Quick Deploy${NC}"
-echo -e "  --------------------------------"
+echo "  --------------------------------"
 
 MSG="${1:-}"
 if [[ -z "$MSG" ]]; then
@@ -23,7 +23,7 @@ if [[ -z "$MSG" ]]; then
     exit 0
   fi
   MSG="update: $(echo "$CHANGED" | head -3 | tr '
-' ', ' | sed 's/,$//')"
+' ',' | sed 's/,$//')"
 fi
 
 inf "Staging all changes..."
@@ -32,7 +32,7 @@ git add -A
 if git diff --cached --quiet; then
   warn "Nothing new to commit -- pushing and redeploying anyway."
 else
-  inf "Committing: "$MSG""
+  inf "Committing: ${MSG}"
   git commit -m "$MSG" || die "git commit failed"
   ok "Committed."
 fi
@@ -43,9 +43,9 @@ ok "Pushed to GitHub."
 
 inf "Deploying to VPS (${VPS})..."
 echo ""
-ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 "$VPS"   "sudo bash /var/www/falfruit/redeploy.sh"   || die "VPS deploy failed. SSH in and check: journalctl -u falfruit -n 30"
+ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "$VPS"   "sudo bash /var/www/falfruit/redeploy.sh"   || die "VPS deploy failed. SSH in and check: journalctl -u falfruit -n 30"
 
 echo ""
 echo -e "${BOLD}${GREEN}  Done! Your fix is live.${NC}"
-echo -e "  Site: ${CYAN}http://116.203.166.249${NC}"
+echo -e "  Site: http://116.203.166.249"
 echo ""

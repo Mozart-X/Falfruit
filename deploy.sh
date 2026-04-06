@@ -434,8 +434,7 @@ if [[ -n "${DOMAIN}" ]]; then
         sed -i "s|^CSRF_COOKIE_SECURE=.*|CSRF_COOKIE_SECURE=True|"           "${ENV_FILE}"
         sed -i "s|^SECURE_HSTS_SECONDS=.*|SECURE_HSTS_SECONDS=31536000|"     "${ENV_FILE}"
         sed -i "s|^SECURE_HSTS_INCLUDE_SUBDOMAINS=.*|SECURE_HSTS_INCLUDE_SUBDOMAINS=True|" "${ENV_FILE}"
-        # Upgrade CSRF_TRUSTED_ORIGINS to https:// now that SSL is live
-        sed -i "s|http://${SERVER_IP}|http://${SERVER_IP}|" "${ENV_FILE}"  # keep IP as http
+        # IP stays as http:// in CSRF_TRUSTED_ORIGINS (no SSL on raw IP)
         systemctl restart falfruit
         success "Nginx reloaded with HTTPS."
     else

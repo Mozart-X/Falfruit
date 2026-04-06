@@ -223,7 +223,7 @@ def order_api(request):
         return JsonResponse({"error": "Invalid request."}, status=400)
     except Exception:
         logger.exception("order_api: unexpected error saving order for IP %s", _get_client_ip(request))
-        return JsonResponse({"success": True})
+        return JsonResponse({"error": "Something went wrong. Please try again."}, status=500)
 
 
 @require_POST

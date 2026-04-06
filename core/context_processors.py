@@ -18,17 +18,26 @@ def site_settings(request):
     if ctx is not None:
         return ctx
 
-    ctx = {
-        "settings":            SiteSettings.load(),
-        # prefetch_related avoids N+1 when template iterates branch.details.all
-        "branches":            list(Branch.objects.filter(is_active=True).prefetch_related("details")),
-        "footer_quick":        list(FooterLink.objects.filter(column="quick")),
-        "footer_nav_products": list(Product.objects.filter(is_active=True).only("name")[:4]),
-        "hero_videos":         list(HeroVideo.objects.filter(is_active=True).exclude(device="mobile").values_list("video", flat=True)),
-        "hero_videos_mobile":  list(HeroVideo.objects.filter(is_active=True).exclude(device="desktop").values_list("video", flat=True)),
-        "hero_photos":         list(HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True)),
-        "hero_photos_mobile":  list(HeroPhoto.objects.filter(is_active=True).exclude(device="desktop").values_list("photo", flat=True)),
-        "hero_photo_fallback": HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True).first(),
-    }
+    try:
+        ctx = {
+            "settings":            SiteSettings.load(),
+            "branches":            list(Branch.objects.filter(is_active=True).prefetch_related("details")),
+            "footer_quick":        list(FooterLink.objects.filter(column="quick")),
+            "footer_nav_products": list(Product.objects.filter(is_active=True).only("name", "slug")[:4]),
+            "hero_videos":         list(HeroVideo.objects.filter(is_active=True).exclude(device="mobile").values_list("video", flat=True)),
+            "hero_videos_mobile":  list(HeroVideo.objects.filter(is_active=True).exclude(device="desktop").values_list("video", flat=True)),
+            "hero_photos":         list(HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True)),
+            "hero_photos_mobile":  list(HeroPhoto.objects.filter(is_active=True).exclude(device="desktop").values_list("photo", flat=True)),
+            "hero_photo_fallback": HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True).first(),
+        }
+    except Exception:
+        # DB unavailable — return safe empty context so 404/500 pages still render
+        ctx = {
+            "settings": None, "branches": [], "footer_quick": [],
+            "footer_nav_products": [], "hero_videos": [], "hero_videos_mobile": [],
+            "hero_photos": [], "hero_photos_mobile": [], "hero_photo_fallback": None,
+        }
+        return ctx
+
     cache.set(_CTX_CACHE_KEY, ctx, _CTX_TTL)
     return ctx
