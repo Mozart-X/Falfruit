@@ -19,10 +19,12 @@ echo ""
 echo -e "${CYAN}=== Falfruit Redeploy ===${NC}  $(date '+%Y-%m-%d %H:%M:%S')"
 echo ""
 
-# 1. Pull latest code
+# 1. Pull latest code (fetch + reset so local modifications never block a deploy)
 inf "Pulling latest code from GitHub..."
 cd "$APP"
-GIT_SSH_COMMAND="$GIT_SSH" git pull origin main --ff-only 2>&1   || die "git pull failed. Resolve conflicts first."
+GIT_SSH_COMMAND="$GIT_SSH" git fetch origin main 2>&1
+git reset --hard origin/main
+git clean -fd cache/ 2>/dev/null || true   # wipe any stale cache files
 COMMIT=$(git log -1 --format="%h %s")
 ok "Code updated → $COMMIT"
 
