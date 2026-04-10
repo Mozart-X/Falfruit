@@ -1831,10 +1831,13 @@ body.f11-mode #hero ~ * {
   display: none !important;
 }
 body.f11-mode #hero {
-  height: 100vh !important;
-  height: 100svh !important;
   padding-top: 0 !important;
   overflow: hidden !important;
+  align-items: center !important;
+}
+body.f11-mode .hero-left {
+  padding-top: 4rem !important;
+  padding-bottom: 4rem !important;
 }
 
 /* Chrome / Edge / Firefox */
