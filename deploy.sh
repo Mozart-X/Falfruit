@@ -342,13 +342,13 @@ $(if [[ -n "${DOMAIN}" ]]; then cat << HTTPS_BLOCK
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    http2 on;
     server_name ${DOMAIN} ${DOMAIN_WWW};
 
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
-    include             /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam         /etc/letsencrypt/ssl-dhparams.pem;
+
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
 
     client_max_body_size 25M;
 
