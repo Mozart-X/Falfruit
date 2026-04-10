@@ -1258,7 +1258,8 @@ window.submitFeedback     = submitFeedback;
   var hero = document.getElementById('hero');
   function updateHero() {
     var h = window.innerHeight;
-    if (hero) hero.style.height = h + 'px';
+    var zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    if (hero) hero.style.height = (h / zoom) + 'px';
     document.body.classList.toggle('f11-mode', h >= screen.height - 5);
   }
   updateHero();
