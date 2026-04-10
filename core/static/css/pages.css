@@ -60,10 +60,13 @@
   overflow: hidden;
 }
 
-/* Sub-page heroes: JS sets exact height via data-subhero; 50vh is CSS fallback */
+/* Sub-page heroes: JS sets exact height; 35vh is CSS fallback */
 .page-hero--info,
 .page-hero--contact {
-  height: 50vh;
+  height: 35vh;
+}
+.page-hero-title--sm {
+  font-size: clamp(1.8rem, 4vw, 3rem);
 }
 
 /* Premium Vignette Overlays for sub-pages */
