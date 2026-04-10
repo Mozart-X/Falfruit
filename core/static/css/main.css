@@ -178,7 +178,7 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 #navbar ul a:hover::after { width: 70%; }
 #navbar.scrolled ul a::after { background: var(--green); }
 
-.nav-cta { /* base — overridden by high-specificity rule below */ }
+/* Base style for nav buttons (overridden by high-specificity rules below) */
 /* High-specificity: beats #navbar ul a so padding/font actually apply */
 #navbar ul .nav-cta {
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
@@ -396,11 +396,13 @@ body:has(.auth-page) .hamburger span { background: #fff; }
   :root { --nav-height: 90px; }
 }
 @media (max-width: 640px) {
-  .logo-img { height: 64px; }
-  .logo-text { font-size: 1.55rem; }
+  .logo-img { height: 58px; }
+  /* Hide the text logo on mobile if we have an image logo to save space */
+  .logo-img + .logo-text { display: none; }
+  .logo-text { font-size: 1.45rem; }
   .hamburger { width: 50px; height: 50px; }
   #navbar { padding: 1rem 4vw 0.5rem 4vw; }
-  :root { --nav-height: 86px; }
+  :root { --nav-height: 80px; }
 }
 
 @media (max-width: 640px) {

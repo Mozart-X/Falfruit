@@ -70,7 +70,7 @@
   <nav id="navbar">
     <a class="logo-area" href="/">
       {% if settings.show_logo_image and settings.logo %}
-        <img class="logo-img" src="{{ settings.logo.url }}" alt="{{ settings.logo_alt_text }}" loading="eager" decoding="async" fetchpriority="high"/>
+        <img class="logo-img" src="{{ settings.logo.url }}" alt="{{ settings.logo_alt_text }}" loading="eager" decoding="async" fetchpriority="high" onerror="this.classList.add('broken'); this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';"/>
       {% endif %}
       {% if settings.show_logo_text %}<span class="logo-text">{{ settings.company_name|slice:"-5" }}<span>{{ settings.company_name|slice:"-5:" }}</span></span>{% endif %}
     </a>
@@ -108,7 +108,7 @@
       <div class="footer-brand">
         <a class="footer-logo-area" href="/">
           {% if settings.logo %}
-            <img class="footer-logo-img" src="{{ settings.logo.url }}" alt="{{ settings.logo_alt_text }}" loading="lazy" decoding="async"/>
+            <img class="footer-logo-img" src="{{ settings.logo.url }}" alt="{{ settings.logo_alt_text }}" loading="lazy" decoding="async" onerror="this.classList.add('broken'); this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';"/>
           {% endif %}
           <span class="footer-logo-text">{{ settings.company_name|title }}</span>
         </a>
