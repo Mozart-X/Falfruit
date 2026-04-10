@@ -172,43 +172,41 @@
   {% if related %}
   <section class="pd-section">
     <div class="pd-section-inner">
-      <div class="pd-related-header">
-        <h2 class="pd-section-title" style="margin:0;">
-          More {% if product.category %}from {{ product.category.name }}{% else %}Products{% endif %}
-        </h2>
-        <div class="pd-related-arrows">
-          <button type="button" class="pd-arrow-btn" id="related-prev" onclick="scrollRelated(-1)" aria-label="Previous">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-          </button>
-          <button type="button" class="pd-arrow-btn" id="related-next" onclick="scrollRelated(1)" aria-label="Next">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-          </button>
+      <h2 class="pd-section-title">
+        More {% if product.category %}from {{ product.category.name }}{% else %}Products{% endif %}
+      </h2>
+      <div class="pd-related-wrap">
+        <button type="button" class="pd-arrow-btn pd-arrow-btn--left" onclick="scrollRelated(-1)" aria-label="Previous">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        </button>
+        <div class="pd-related-scroll" id="related-scroll">
+          {% for rp in related %}
+          <a href="/products/{{ rp.slug }}/" class="pd-related-card">
+            <div class="pd-related-img">
+              {% if rp.image %}<img src="{{ rp.image.url }}" alt="{{ rp.name }}" loading="lazy"/>
+              {% else %}<span>{{ rp.emoji }}</span>{% endif %}
+            </div>
+            <div class="pd-related-body">
+              <div class="pd-related-name">{{ rp.name }}</div>
+              <div class="pd-related-price">{{ rp.price_main }}</div>
+            </div>
+            <button type="button" class="btn-add-cart pd-related-atc"
+                    data-id="{{ rp.id }}"
+                    data-name="{{ rp.name|escapejs }}"
+                    data-emoji="{{ rp.emoji }}"
+                    data-image-url="{% if rp.image %}{{ rp.image.url }}{% endif %}"
+                    data-price="{{ rp.price }}"
+                    data-price-main="{{ rp.price_main|escapejs }}"
+                    data-price-unit="{{ rp.price_unit|escapejs }}"
+                    onclick="event.preventDefault();event.stopPropagation();addToCartFromBtn(this);">
+              + Cart
+            </button>
+          </a>
+          {% endfor %}
         </div>
-      </div>
-      <div class="pd-related-scroll" id="related-scroll">
-        {% for rp in related %}
-        <a href="/products/{{ rp.slug }}/" class="pd-related-card">
-          <div class="pd-related-img">
-            {% if rp.image %}<img src="{{ rp.image.url }}" alt="{{ rp.name }}" loading="lazy"/>
-            {% else %}<span>{{ rp.emoji }}</span>{% endif %}
-          </div>
-          <div class="pd-related-body">
-            <div class="pd-related-name">{{ rp.name }}</div>
-            <div class="pd-related-price">{{ rp.price_main }}</div>
-          </div>
-          <button type="button" class="btn-add-cart pd-related-atc"
-                  data-id="{{ rp.id }}"
-                  data-name="{{ rp.name|escapejs }}"
-                  data-emoji="{{ rp.emoji }}"
-                  data-image-url="{% if rp.image %}{{ rp.image.url }}{% endif %}"
-                  data-price="{{ rp.price }}"
-                  data-price-main="{{ rp.price_main|escapejs }}"
-                  data-price-unit="{{ rp.price_unit|escapejs }}"
-                  onclick="event.preventDefault();event.stopPropagation();">
-            + Cart
-          </button>
-        </a>
-        {% endfor %}
+        <button type="button" class="pd-arrow-btn pd-arrow-btn--right" onclick="scrollRelated(1)" aria-label="Next">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+        </button>
       </div>
 
       <script>

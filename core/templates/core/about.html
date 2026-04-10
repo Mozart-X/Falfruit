@@ -4,6 +4,7 @@
 {% block meta %}
 <title>About {{ settings.company_name }} — Our Story, Sourcing & Quality</title>
 <meta name="description" content="Learn how {{ settings.company_name }} sources premium fresh fruits directly from farms and delivers them daily across Kathmandu."/>
+{% if about.hero_image %}<link rel="preload" as="image" href="{{ about.hero_image.url }}" fetchpriority="high"/>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -11,7 +12,7 @@
 <!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
 <section class="page-hero page-hero--about{% if about.hero_image or about.hero_video %} page-hero--media{% endif %}">
   {% if about.hero_video %}
-    <video class="page-hero-video" autoplay muted loop playsinline webkit-playsinline preload="metadata"{% if about.hero_image %} poster="{{ about.hero_image.url }}"{% endif %}>
+    <video class="page-hero-video" autoplay muted loop playsinline webkit-playsinline preload="auto"{% if about.hero_image %} poster="{{ about.hero_image.url }}"{% endif %}>
       <source src="{{ about.hero_video.url }}" type="video/mp4"/>
     </video>
   {% elif about.hero_image %}

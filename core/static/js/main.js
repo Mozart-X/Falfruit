@@ -153,6 +153,7 @@ function showToast(message, type = "premium") {
     v.setAttribute("muted", "");
     v.playsInline = true;
     v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
     v.setAttribute("preload", "auto");
     v.setAttribute("disablepictureinpicture", "");
     v.setAttribute("disableremoteplayback", "");
@@ -300,9 +301,9 @@ function showToast(message, type = "premium") {
   // handler calls window._heroPhotoStop() to hand off cleanly once the video is ready.
   var isLowTier = document.documentElement.classList.contains("tier-low");
 
-  // Shuffle for randomness
-  for (var i = urls.length - 1; i > 0; i--) {
-    var j = Math.floor(Math.random() * (i + 1));
+  // Shuffle for randomness — keep index 0 fixed (it matches the preloaded fallback image)
+  for (var i = urls.length - 1; i > 1; i--) {
+    var j = 1 + Math.floor(Math.random() * i);
     var tmp = urls[i]; urls[i] = urls[j]; urls[j] = tmp;
   }
 

@@ -3864,15 +3864,16 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   border-color: var(--green);
 }
 
-/* ── Related section header with arrows ──────────────────────────────────── */
-.pd-related-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
+/* ── Related section: scroll with side arrows ────────────────────────────── */
+.pd-related-wrap {
+  position: relative;
+  margin-top: 1.25rem;
 }
-.pd-related-arrows { display: flex; gap: 0.5rem; }
 .pd-arrow-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -3883,14 +3884,16 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(11,77,46,0.12);
+  transition: background 0.15s, color 0.15s;
   flex-shrink: 0;
 }
+.pd-arrow-btn--left  { left: -18px; }
+.pd-arrow-btn--right { right: -18px; }
 .pd-arrow-btn:hover {
   background: var(--green);
   color: #fff;
   border-color: var(--green);
-  box-shadow: 0 3px 10px rgba(11,77,46,0.2);
 }
 
 /* ── Related products horizontal scroll ──────────────────────────────────── */
@@ -3899,7 +3902,6 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   gap: 1.25rem;
   overflow-x: auto;
   padding-bottom: 0.75rem;
-  margin-top: 1.5rem;
   scrollbar-width: thin;
   scrollbar-color: rgba(11,77,46,0.2) transparent;
 }

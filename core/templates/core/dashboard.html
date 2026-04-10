@@ -184,7 +184,7 @@
           <div class="auth-grid-2">
             <div class="auth-field">
                <label>Delivery Zone</label>
-               <select name="delivery_zone" required style="width:100%; padding:0.8rem; border-radius:8px; border:1px solid #c2ccce; background:#f9fbfa;">
+               <select name="delivery_zone" style="width:100%; padding:0.8rem; border-radius:8px; border:1px solid #c2ccce; background:#f9fbfa;">
                   <option value="">-- Select Zone --</option>
                   {% for zone in delivery_zones %}
                      <option value="{{ zone.id }}" {% if profile.delivery_zone.id == zone.id %}selected{% endif %}>{{ zone.name }}</option>

@@ -881,7 +881,13 @@ class AboutPage(models.Model):
 
     def save(self, *args, **kwargs):
         self.pk = 1
-        for field in ("hero_image", "photo_farmers", "photo_farms", "photo_quality_check",
+        # Hero fills 100vh — needs full resolution
+        result = _optimize_image(self.hero_image, max_size=(1920, 1080), quality=88, force_jpeg=True)
+        if result:
+            content, new_name = result
+            self.hero_image.save(new_name, content, save=False)
+        # Section photos are smaller UI cards — lower res is fine
+        for field in ("photo_farmers", "photo_farms", "photo_quality_check",
                       "photo_logistics", "photo_quality", "photo_trust"):
             img = getattr(self, field)
             result = _optimize_image(img, max_size=(1200, 900), quality=85, force_jpeg=True)
