@@ -149,6 +149,12 @@ class SiteSettings(models.Model):
     meta_keywords     = models.CharField(max_length=300, blank=True,
                                           default="fresh fruits, Kathmandu, Nepal, fruit delivery, Falfruit")
 
+    # ── SUB-PAGE HEROES ──────────────────────────────────────────────────────
+    contact_hero = models.ImageField(upload_to="heroes/", blank=True, null=True,
+                                     help_text="Hero background for Branch & Contact page. Landscape 1920×1080 recommended.")
+    info_hero    = models.ImageField(upload_to="heroes/", blank=True, null=True,
+                                     help_text="Hero background for Delivery & FAQ page. Landscape 1920×1080 recommended.")
+
     # ── LOGIN PAGE ───────────────────────────────────────────────────────────
     login_bg = models.ImageField(upload_to="login/", blank=True, null=True,
                                  help_text="Background photo for the login/register page. Landscape, 1920×1080 recommended.")
@@ -168,10 +174,12 @@ class SiteSettings(models.Model):
 
     def save(self, *args, **kwargs):
         field_configs = {
-            'logo':       {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
-            'favicon':    {'max_size': (128, 128),   'quality': 90, 'force_jpeg': False},
-            'hero_image': {'max_size': (1920, 1080), 'quality': 90, 'force_jpeg': False},
-            'login_bg':   {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
+            'logo':         {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
+            'favicon':      {'max_size': (128, 128),   'quality': 90, 'force_jpeg': False},
+            'hero_image':   {'max_size': (1920, 1080), 'quality': 90, 'force_jpeg': False},
+            'contact_hero': {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
+            'info_hero':    {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
+            'login_bg':     {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
         }
         for field_name, cfg in field_configs.items():
             result = _optimize_image(

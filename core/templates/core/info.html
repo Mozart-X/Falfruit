@@ -9,7 +9,10 @@
 {% block content %}
 
 <!-- ── PAGE HERO ──────────────────────────────────────────────────────────── -->
-<section class="page-hero page-hero--info">
+<section class="page-hero page-hero--info{% if settings.info_hero %} page-hero--media{% endif %}">
+  {% if settings.info_hero %}
+  <img src="{{ settings.info_hero.url }}" alt="" class="page-hero-bg-img" aria-hidden="true"/>
+  {% endif %}
   <div class="page-hero-overlay"></div>
   <div class="page-hero-content">
     <span class="page-hero-badge">Help Centre</span>
