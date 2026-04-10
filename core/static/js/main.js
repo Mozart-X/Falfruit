@@ -271,12 +271,42 @@ function showToast(message, type = "premium") {
   hero.insertBefore(vidB, hero.firstChild);
   hero.insertBefore(vidA, hero.firstChild);
 
-  // Load + play after page is idle — don't block critical resources
+  // Load + play. On mobile, browsers (especially iOS Safari) may block autoplay
+  // with NotAllowedError even when muted+playsinline are set.
+  // We retry once on first user gesture instead of permanently falling back.
+  var playAttempted = false;
+  function tryPlay() {
+    if (playAttempted) return;
+    playAttempted = true;
+    vidA.play().catch(function(err) {
+      if (err && err.name === 'NotAllowedError') {
+        // Autoplay blocked — wait for first touch/click and retry once
+        playAttempted = false;
+        function onGesture() {
+          document.removeEventListener('touchstart', onGesture, true);
+          document.removeEventListener('click', onGesture, true);
+          if (!playAttempted) {
+            playAttempted = true;
+            vidA.play().catch(restorePhoto);
+          }
+        }
+        document.addEventListener('touchstart', onGesture, { capture: true, once: true });
+        document.addEventListener('click',      onGesture, { capture: true, once: true });
+      } else {
+        restorePhoto();
+      }
+    });
+  }
+
   function startVideo() {
     vidA.load();
-    vidA.play().catch(restorePhoto);
+    tryPlay();
   }
-  if ("requestIdleCallback" in window) {
+  // On mobile skip requestIdleCallback delay — play as soon as possible
+  // so the attempt lands while the page is still in a fresh-load state.
+  if (isMobile) {
+    setTimeout(startVideo, 100);
+  } else if ("requestIdleCallback" in window) {
     requestIdleCallback(startVideo, { timeout: 1500 });
   } else {
     setTimeout(startVideo, 300);
@@ -1262,7 +1292,8 @@ window.submitFeedback     = submitFeedback;
     var zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
     if (hero) hero.style.height = (h / zoom) + 'px';
     // Sub-page heroes: same height on both pages (50% of viewport, zoom-corrected)
-    var subH = (h * 0.48) / zoom;
+    var subRatio = window.innerWidth <= 768 ? 0.45 : 0.36;
+    var subH = (h * subRatio) / zoom;
     subHeroes.forEach(function(el) { el.style.height = subH + 'px'; });
     document.body.classList.toggle('f11-mode', h >= screen.height - 5);
   }
