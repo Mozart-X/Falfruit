@@ -43,7 +43,7 @@ ok "Pushed to GitHub."
 
 inf "Deploying to VPS (${VPS})..."
 echo ""
-ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "$VPS"   "echo zdthmbcfg | sudo -S bash /var/www/falfruit/redeploy.sh 2>&1"   || die "VPS deploy failed. SSH in and check: journalctl -u falfruit -n 30"
+python run_redeploy.py || die "VPS deploy failed. SSH in and check: journalctl -u falfruit -n 30"
 
 echo ""
 echo -e "${BOLD}${GREEN}  Done! Your fix is live.${NC}"
