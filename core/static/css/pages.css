@@ -60,10 +60,10 @@
   overflow: hidden;
 }
 
-/* Sub-page heroes: JS sets exact height; 35vh is CSS fallback */
+/* Sub-page heroes: JS sets exact height; 48vh is CSS fallback */
 .page-hero--info,
 .page-hero--contact {
-  height: 35vh;
+  height: 48vh;
 }
 .page-hero-title--sm {
   font-size: clamp(1.8rem, 4vw, 3rem);
