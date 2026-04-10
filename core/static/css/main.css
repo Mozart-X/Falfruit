@@ -1820,10 +1820,22 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 }
 
 /* ── FULLSCREEN MODE ─────────────────────────────────────────────────────────
-   Activates only when the browser is in fullscreen (F11 or JS requestFullscreen).
-   Zero side effects on normal browsing — all rules are scoped inside
-   :fullscreen / :-webkit-full-screen so they never apply otherwise.
+   body.f11-mode  = F11 native fullscreen (JS resize detection)
+   :fullscreen    = JS requestFullscreen() API
    ─────────────────────────────────────────────────────────────────────────── */
+
+/* F11: hide everything outside the hero */
+body.f11-mode #navbar,
+body.f11-mode .marquee-strip,
+body.f11-mode #hero ~ * {
+  display: none !important;
+}
+body.f11-mode #hero {
+  height: 100vh !important;
+  height: 100svh !important;
+  padding-top: 0 !important;
+  overflow: hidden !important;
+}
 
 /* Chrome / Edge / Firefox */
 :fullscreen #hero,

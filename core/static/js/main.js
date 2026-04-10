@@ -1253,4 +1253,14 @@ window.closeFeedbackModal = closeFeedbackModal;
 window.setFeedbackStar    = setFeedbackStar;
 window.submitFeedback     = submitFeedback;
 
+// ── F11 fullscreen detection ────────────────────────────────────────────────
+// CSS :fullscreen only fires for JS requestFullscreen(), not F11.
+(function() {
+  function checkF11() {
+    document.body.classList.toggle('f11-mode', window.innerHeight >= screen.height - 5);
+  }
+  checkF11();
+  window.addEventListener('resize', checkF11);
+})();
+
 })();
