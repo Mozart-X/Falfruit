@@ -1557,7 +1557,7 @@
   border: 1.5px solid rgba(11,77,46,0.08);
   overflow: hidden;
   box-shadow: 0 4px 18px rgba(11,77,46,0.06), 0 1px 4px rgba(0,0,0,0.03);
-  transition: box-shadow 0.3s, border-color 0.3s, transform 0.3s;
+  transition: transform 0.22s ease; /* box-shadow/border-color removed — expensive repaint */
 }
 .infop-faq-item--open {
   border-color: rgba(11,77,46,0.18);
@@ -1573,12 +1573,12 @@
   background: none;
   border: none;
   cursor: pointer;
+  touch-action: manipulation;
   font-family: 'DM Sans', sans-serif;
   font-size: 1rem;
   font-weight: 600;
   color: var(--text);
   text-align: left;
-  transition: background 0.2s, color 0.2s;
 }
 .infop-faq-btn:hover { background: rgba(11,77,46,0.03); color: var(--green); }
 .infop-faq-item--open .infop-faq-btn { background: rgba(11,77,46,0.04); color: var(--green); }
@@ -1594,7 +1594,6 @@
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--green);
-  transition: background 0.25s, color 0.25s;
 }
 .infop-faq-item--open .infop-faq-num {
   background: var(--green);
@@ -1621,22 +1620,18 @@
   background: var(--green);
   color: #fff;
 }
-/* grid-template-rows: 0fr→1fr avoids scrollHeight reflow — no layout cost on Android */
 .infop-faq-answer {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.28s ease;
+  max-height: 0;
   overflow: hidden;
+  transition: max-height 0.2s ease;
+  border-left: 4px solid var(--green);
 }
 .infop-faq-item--open .infop-faq-answer {
-  grid-template-rows: 1fr;
+  max-height: 500px;
 }
 .infop-faq-answer-inner {
-  min-height: 0;
-  overflow: hidden;
   padding: 1.2rem 1.6rem 1.4rem 1.5rem;
   border-top: 1px solid rgba(11,77,46,0.08);
-  border-left: 4px solid var(--green);
   font-size: 0.97rem;
   line-height: 1.85;
   color: var(--text);
@@ -1657,7 +1652,7 @@
   border-left: 4px solid var(--amber);
   overflow: hidden;
   box-shadow: 0 4px 18px rgba(11,77,46,0.06), 0 1px 4px rgba(0,0,0,0.03);
-  transition: box-shadow 0.3s, transform 0.3s, border-color 0.3s;
+  transition: transform 0.22s ease;
 }
 .infop-policy-item--open {
   border-color: rgba(200,149,32,0.3);
@@ -1678,7 +1673,7 @@
   font-weight: 600;
   color: var(--text);
   text-align: left;
-  transition: background 0.2s, color 0.2s;
+  touch-action: manipulation;
 }
 .infop-policy-btn:hover { background: rgba(200,149,32,0.05); color: #7a5200; }
 .infop-policy-item--open .infop-policy-btn { background: rgba(200,149,32,0.06); color: #7a5200; }
@@ -1713,17 +1708,14 @@
   color: #fff;
 }
 .infop-policy-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.28s ease;
+  max-height: 0;
   overflow: hidden;
+  transition: max-height 0.22s ease;
 }
 .infop-policy-item--open .infop-policy-body {
-  grid-template-rows: 1fr;
+  max-height: 4000px;
 }
 .infop-policy-body-inner {
-  min-height: 0;
-  overflow: hidden;
   font-size: 0.95rem;
   line-height: 1.85;
   color: var(--muted);
