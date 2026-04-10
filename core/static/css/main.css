@@ -330,9 +330,7 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 /* ── HERO ─────────────────────────────────────────────────────────────────── */
 #hero {
   min-height: 100vh;
-  min-height: 100svh;
-  height: 100vh;
-  height: 100svh; /* exact viewport fill — prevents next section peeking above fold */
+  min-height: 100svh; /* fallback if JS hasn't run yet */
   display: grid; grid-template-columns: 1fr;
   padding-top: 80px;
   position: relative; overflow: hidden;

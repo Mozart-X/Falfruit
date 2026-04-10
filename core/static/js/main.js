@@ -1253,14 +1253,16 @@ window.closeFeedbackModal = closeFeedbackModal;
 window.setFeedbackStar    = setFeedbackStar;
 window.submitFeedback     = submitFeedback;
 
-// ── F11 fullscreen detection ────────────────────────────────────────────────
-// CSS :fullscreen only fires for JS requestFullscreen(), not F11.
+// ── Hero exact height + F11 detection ───────────────────────────────────────
 (function() {
-  function checkF11() {
-    document.body.classList.toggle('f11-mode', window.innerHeight >= screen.height - 5);
+  var hero = document.getElementById('hero');
+  function updateHero() {
+    var h = window.innerHeight;
+    if (hero) hero.style.height = h + 'px';
+    document.body.classList.toggle('f11-mode', h >= screen.height - 5);
   }
-  checkF11();
-  window.addEventListener('resize', checkF11);
+  updateHero();
+  window.addEventListener('resize', updateHero);
 })();
 
 })();
