@@ -1826,8 +1826,7 @@ body.f11-mode {
   background: #0a2e18;
 }
 body.f11-mode #navbar,
-body.f11-mode .marquee-strip,
-body.f11-mode #hero ~ * {
+body.f11-mode .marquee-strip {
   display: none !important;
 }
 body.f11-mode #hero {
