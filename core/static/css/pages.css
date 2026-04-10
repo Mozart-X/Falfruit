@@ -60,11 +60,10 @@
   overflow: hidden;
 }
 
-/* Adjust Info/Contact height if 100vh is too much for sub-pages, but let's keep it premium at 80vh minimum */
+/* Sub-page heroes: JS sets exact height via data-subhero; 50vh is CSS fallback */
 .page-hero--info,
 .page-hero--contact {
-  min-height: 80vh;
-  min-height: 80svh;
+  height: 50vh;
 }
 
 /* Premium Vignette Overlays for sub-pages */

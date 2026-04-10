@@ -1256,10 +1256,14 @@ window.submitFeedback     = submitFeedback;
 // ── Hero exact height + F11 detection ───────────────────────────────────────
 (function() {
   var hero = document.getElementById('hero');
+  var subHeroes = document.querySelectorAll('.page-hero--info, .page-hero--contact');
   function updateHero() {
     var h = window.innerHeight;
     var zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
     if (hero) hero.style.height = (h / zoom) + 'px';
+    // Sub-page heroes: same height on both pages (50% of viewport, zoom-corrected)
+    var subH = (h * 0.50) / zoom;
+    subHeroes.forEach(function(el) { el.style.height = subH + 'px'; });
     document.body.classList.toggle('f11-mode', h >= screen.height - 5);
   }
   updateHero();
