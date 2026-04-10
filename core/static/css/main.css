@@ -329,8 +329,7 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 
 /* ── HERO ─────────────────────────────────────────────────────────────────── */
 #hero {
-  min-height: 100vh;
-  min-height: 100svh; /* fallback if JS hasn't run yet */
+  height: 100vh; /* JS overrides this with exact window.innerHeight */
   display: grid; grid-template-columns: 1fr;
   padding-top: 80px;
   position: relative; overflow: hidden;
@@ -406,7 +405,7 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 }
 
 @media (max-width: 640px) {
-  #hero { height: auto; min-height: 85vh; min-height: 85svh; padding-top: 60px; }
+  #hero { padding-top: 60px; }
   #hero::after {
     background: linear-gradient(to bottom,
       rgba(0,0,0,0.38) 0%,   /* stronger at top — covers the nav bar area */
