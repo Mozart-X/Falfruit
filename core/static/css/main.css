@@ -1825,6 +1825,9 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
    ─────────────────────────────────────────────────────────────────────────── */
 
 /* F11: hide everything outside the hero */
+body.f11-mode {
+  background: #0a2e18;
+}
 body.f11-mode #navbar,
 body.f11-mode .marquee-strip,
 body.f11-mode #hero ~ * {
