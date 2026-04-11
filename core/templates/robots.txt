@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /godpanel/
+Disallow: /media/hero/
 
 Sitemap: {{ scheme }}://{{ host }}/sitemap.xml
