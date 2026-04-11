@@ -71,7 +71,9 @@
   {% endblock %}
 
   {% if settings.favicon %}
-    <link rel="icon" href="{{ settings.favicon.url }}"/>
+    <link rel="icon"             type="image/png" href="{{ settings.favicon.url }}"/>
+    <link rel="shortcut icon"    type="image/png" href="{{ settings.favicon.url }}"/>
+    <link rel="apple-touch-icon"                  href="{{ settings.favicon.url }}"/>
   {% endif %}
   <link rel="manifest" href="{% static 'manifest.json' %}"/>
   <meta name="theme-color" content="#1a6b1f"/>
