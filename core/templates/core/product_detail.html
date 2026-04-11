@@ -2,9 +2,67 @@
 {% load static %}
 
 {% block meta %}
-<title>{{ product.name }} — {{ settings.company_name }}</title>
-<meta name="description" content="{{ product.description }}"/>
-{% if product.image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ product.image.url }}">{% endif %}
+<title>{{ product.name }} — Fresh {{ product.category.name|default:"Fruit" }} | {{ settings.company_name }} Nepal</title>
+<meta name="description" content="Buy fresh {{ product.name }} in Kathmandu. {{ product.description|truncatechars:120 }} Same-day delivery across Kathmandu by Falfruit Nepal."/>
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/"/>
+{% if product.image %}
+<meta property="og:image"       content="{{ request.scheme }}://{{ request.get_host }}{{ product.image.url }}">
+<meta property="og:image:width" content="800">
+<meta property="og:type"        content="product">
+{% endif %}
+<meta property="og:title"       content="{{ product.name }} — {{ settings.company_name }} Nepal">
+<meta property="og:description" content="{{ product.description|truncatechars:120 }}">
+<meta property="og:url"         content="{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/">
+
+<!-- Product structured data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "{{ product.name|escapejs }}",
+  "description": "{{ product.description|escapejs }}",
+  "sku": "{{ product.slug }}",
+  "brand": {
+    "@type": "Brand",
+    "name": "Falfruit Nepal"
+  },
+  {% if product.image %}
+  "image": "{{ request.scheme }}://{{ request.get_host }}{{ product.image.url }}",
+  {% endif %}
+  "offers": {
+    "@type": "Offer",
+    "url": "{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/",
+    "priceCurrency": "NPR",
+    "price": "{{ product.price }}",
+    "priceValidUntil": "2027-01-01",
+    "availability": "{% if product.is_available %}https://schema.org/InStock{% else %}https://schema.org/OutOfStock{% endif %}",
+    "seller": {
+      "@type": "Organization",
+      "name": "Falfruit Nepal"
+    }
+  },
+  "category": "{{ product.category.name|default:'Fresh Fruits'|escapejs }}",
+  "areaServed": "Kathmandu, Nepal"
+}
+</script>
+
+<!-- Breadcrumb structured data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {"@type":"ListItem","position":1,"name":"Home","item":"{{ request.scheme }}://{{ request.get_host }}/"},
+    {"@type":"ListItem","position":2,"name":"Products","item":"{{ request.scheme }}://{{ request.get_host }}/#products"}
+    {% if product.category %}
+    ,{"@type":"ListItem","position":3,"name":"{{ product.category.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/category/{{ product.category.slug }}/"}
+    ,{"@type":"ListItem","position":4,"name":"{{ product.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/"}
+    {% else %}
+    ,{"@type":"ListItem","position":3,"name":"{{ product.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/"}
+    {% endif %}
+  ]
+}
+</script>
 {% endblock %}
 
 {% block content %}

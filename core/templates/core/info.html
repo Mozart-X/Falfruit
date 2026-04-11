@@ -2,8 +2,18 @@
 {% load static %}
 
 {% block meta %}
-<title>Delivery, FAQ &amp; Policies — Falfruit</title>
-<meta name="description" content="Falfruit delivery information, frequently asked questions, and terms and policies for ordering fresh fruits in Kathmandu."/>
+<title>Delivery & FAQ — Fresh Fruit Delivery Kathmandu | Falfruit Nepal</title>
+<meta name="description" content="How does Falfruit Nepal deliver fresh fruits in Kathmandu? Same-day delivery, charges, areas covered, FAQs and policies. Order fresh fruits online."/>
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/info/"/>
+{% if faqs %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [{% for faq in faqs %}{"@type":"Question","name":"{{ faq.question|escapejs }}","acceptedAnswer":{"@type":"Answer","text":"{{ faq.answer|escapejs }}"}}{% if not forloop.last %},{% endif %}{% endfor %}]
+}
+</script>
+{% endif %}
 {% endblock %}
 
 {% block content %}

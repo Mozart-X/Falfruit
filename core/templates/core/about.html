@@ -2,8 +2,9 @@
 {% load static %}
 
 {% block meta %}
-<title>About {{ settings.company_name }} — Our Story, Sourcing & Quality</title>
-<meta name="description" content="Learn how {{ settings.company_name }} sources premium fresh fruits directly from farms and delivers them daily across Kathmandu."/>
+<title>About Falfruit Nepal — Farm-Fresh Fruits Delivered in Kathmandu</title>
+<meta name="description" content="Falfruit Nepal sources premium fresh fruits directly from Himalayan farms and delivers daily across Kathmandu. No middlemen — farm to your door."/>
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/about/"/>
 {% if about.hero_image %}<link rel="preload" as="image" href="{{ about.hero_image.url }}" fetchpriority="high"/>{% endif %}
 {% endblock %}
 
