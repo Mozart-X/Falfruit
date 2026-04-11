@@ -250,21 +250,18 @@ function showToast(message, type = "premium") {
 
   function resumeVideo() {
     if (!active) return;
-    // If browser suspended/unloaded the video while hidden, readyState drops.
-    // Reload before playing to recover — otherwise play() rejects silently
-    // and the video stays invisible (opacity 1 but blank = green background).
-    if (active.readyState < 2) {
+    if (active.readyState >= 2) {
+      // Data still buffered — just resume
+      active.play().catch(restorePhoto);
+    } else {
+      // Browser unloaded the video while hidden — reload first,
+      // then play only after canplay fires (not immediately after load())
       active.load();
+      active.addEventListener('canplay', function onResume() {
+        active.removeEventListener('canplay', onResume);
+        active.play().catch(restorePhoto);
+      }, { once: true });
     }
-    active.play().catch(function(err) {
-      // On resume failure, hide the broken video and fall back to photo
-      if (idle) idle.load();
-      active.style.opacity = "0";
-      if (typeof window._heroPhotoStop !== "function") {
-        // photo slideshow already stopped — just restore bg
-        restorePhoto();
-      }
-    });
   }
 
   document.addEventListener("visibilitychange", function() {
