@@ -192,8 +192,8 @@ server {
 
 # HTTPS
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name ${DOMAIN} ${DOMAIN_WWW};
 
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
@@ -205,6 +205,17 @@ server {
     ssl_session_timeout 1d;
     ssl_stapling        on;
     ssl_stapling_verify on;
+
+    # Compression — speeds up text responses for Nepal users on slow connections
+    gzip              on;
+    gzip_vary         on;
+    gzip_proxied      any;
+    gzip_comp_level   5;
+    gzip_min_length   256;
+    gzip_types
+        text/plain text/css text/xml text/javascript
+        application/json application/javascript application/xml
+        application/x-font-ttf image/svg+xml;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Frame-Options           "DENY"                                always;
@@ -226,12 +237,16 @@ server {
     }
 
     location / {
-        proxy_pass         http://unix:/run/falfruit/gunicorn.sock;
-        proxy_set_header   Host              \$host;
-        proxy_set_header   X-Real-IP         \$remote_addr;
-        proxy_set_header   X-Forwarded-For   \$proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 60s;
+        proxy_pass            http://unix:/run/falfruit/gunicorn.sock;
+        proxy_set_header      Host              \$host;
+        proxy_set_header      X-Real-IP         \$remote_addr;
+        proxy_set_header      X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header      X-Forwarded-Proto \$scheme;
+        proxy_read_timeout    60s;
+        proxy_connect_timeout 10s;
+        proxy_buffering       on;
+        proxy_buffer_size     8k;
+        proxy_buffers         8 16k;
     }
 
     location ~ /\. {

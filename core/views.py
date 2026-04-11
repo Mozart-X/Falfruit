@@ -509,34 +509,38 @@ def dashboard_view(request):
 
 
 def about(request):
-    about_page = AboutPage.load()
-    about_images = list(about_page.images.order_by("order"))
-    # Pull a few active products as freshness credibility examples
-    sample_products = list(
-        Product.objects.filter(is_active=True, badge="fresh").select_related("category")[:4]
-    )
-    if not sample_products:
+    ctx = cache.get("view_about")
+    if ctx is None:
+        about_page = AboutPage.load()
+        about_images = list(about_page.images.order_by("order"))
         sample_products = list(
-            Product.objects.filter(is_active=True).select_related("category")[:4]
+            Product.objects.filter(is_active=True, badge="fresh").select_related("category")[:4]
         )
-    testimonials = list(Testimonial.objects.filter(is_active=True))
-    return render(request, "core/about.html", {
-        "about": about_page,
-        "about_images": about_images,
-        "sample_products": sample_products,
-        "testimonials": testimonials,
-    })
+        if not sample_products:
+            sample_products = list(
+                Product.objects.filter(is_active=True).select_related("category")[:4]
+            )
+        testimonials = list(Testimonial.objects.filter(is_active=True))
+        ctx = {
+            "about": about_page,
+            "about_images": about_images,
+            "sample_products": sample_products,
+            "testimonials": testimonials,
+        }
+        cache.set("view_about", ctx, 600)  # 10 min
+    return render(request, "core/about.html", ctx)
 
 
 def info(request):
-    delivery = DeliveryInfo.load()
-    faqs     = list(FAQItem.objects.filter(is_active=True))
-    policy   = PolicyPage.load()
-    return render(request, "core/info.html", {
-        "delivery": delivery,
-        "faqs":     faqs,
-        "policy":   policy,
-    })
+    ctx = cache.get("view_info")
+    if ctx is None:
+        ctx = {
+            "delivery": DeliveryInfo.load(),
+            "faqs":     list(FAQItem.objects.filter(is_active=True)),
+            "policy":   PolicyPage.load(),
+        }
+        cache.set("view_info", ctx, 600)  # 10 min
+    return render(request, "core/info.html", ctx)
 
 
 @require_POST
@@ -563,53 +567,66 @@ def password_reset_api(request):
 
 
 def vacancy(request):
-    page     = VacancyPage.load()
-    listings = VacancyListing.objects.filter(is_active=True) if page.is_hiring else []
-    return render(request, "core/vacancy.html", {
-        "page":     page,
-        "listings": listings,
-    })
+    ctx = cache.get("view_vacancy")
+    if ctx is None:
+        page = VacancyPage.load()
+        ctx = {
+            "page":     page,
+            "listings": list(VacancyListing.objects.filter(is_active=True)) if page.is_hiring else [],
+        }
+        cache.set("view_vacancy", ctx, 600)  # 10 min
+    return render(request, "core/vacancy.html", ctx)
 
 
 def product_detail(request, slug):
-    product = get_object_or_404(Product, slug=slug, is_active=True)
-    related = list(
-        Product.objects.filter(category=product.category, is_active=True, is_available=True)
-        .exclude(pk=product.pk)
-        .select_related("category")[:6]
-    )
-    nutrition_items = []
-    if product.nutrition_info:
-        for part in product.nutrition_info.split(","):
-            part = part.strip()
-            if not part:
-                continue
-            if ":" in part:
-                label, value = part.split(":", 1)
-                nutrition_items.append({"label": label.strip(), "value": value.strip()})
-            else:
-                nutrition_items.append({"label": part, "value": ""})
-    best_for_tags = [t.strip() for t in product.best_for.split(",") if t.strip()]
-    return render(request, "core/product_detail.html", {
-        "product":         product,
-        "related":         related,
-        "nutrition_items": nutrition_items,
-        "best_for_tags":   best_for_tags,
-    })
+    cache_key = f"view_product_{slug}"
+    ctx = cache.get(cache_key)
+    if ctx is None:
+        product = get_object_or_404(Product, slug=slug, is_active=True)
+        related = list(
+            Product.objects.filter(category=product.category, is_active=True, is_available=True)
+            .exclude(pk=product.pk)
+            .select_related("category")[:6]
+        )
+        nutrition_items = []
+        if product.nutrition_info:
+            for part in product.nutrition_info.split(","):
+                part = part.strip()
+                if not part:
+                    continue
+                if ":" in part:
+                    label, value = part.split(":", 1)
+                    nutrition_items.append({"label": label.strip(), "value": value.strip()})
+                else:
+                    nutrition_items.append({"label": part, "value": ""})
+        best_for_tags = [t.strip() for t in product.best_for.split(",") if t.strip()]
+        ctx = {
+            "product":         product,
+            "related":         related,
+            "nutrition_items": nutrition_items,
+            "best_for_tags":   best_for_tags,
+        }
+        cache.set(cache_key, ctx, 300)  # 5 min
+    return render(request, "core/product_detail.html", ctx)
 
 
 def category_detail(request, slug):
-    category = get_object_or_404(Category, slug=slug)
-    products = list(
-        Product.objects.filter(category=category, is_active=True)
-        .select_related("category")
-    )
-    best_for_tags = [t.strip() for t in category.best_for.split(",") if t.strip()]
-    return render(request, "core/category_detail.html", {
-        "category":     category,
-        "products":     products,
-        "best_for_tags": best_for_tags,
-    })
+    cache_key = f"view_category_{slug}"
+    ctx = cache.get(cache_key)
+    if ctx is None:
+        category = get_object_or_404(Category, slug=slug)
+        products = list(
+            Product.objects.filter(category=category, is_active=True)
+            .select_related("category")
+        )
+        best_for_tags = [t.strip() for t in category.best_for.split(",") if t.strip()]
+        ctx = {
+            "category":      category,
+            "products":      products,
+            "best_for_tags": best_for_tags,
+        }
+        cache.set(cache_key, ctx, 300)  # 5 min
+    return render(request, "core/category_detail.html", ctx)
 
 
 def robots_txt(request):
