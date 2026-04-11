@@ -17,7 +17,7 @@ from .models import (
     Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
-    UserProfile, SavedAddress, DeliveryZone,
+    UserProfile, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage,
 )
@@ -33,7 +33,7 @@ _GROUPS = [
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest",
                    "VacancyPage", "VacancyListing", "ContactMessage"]),
-    ("USERS",     ["User", "Group", "UserProfile", "SavedAddress", "WishlistItem", "DeliveryZone"]),
+    ("USERS",     ["User", "Group", "UserProfile", "WishlistItem", "DeliveryZone"]),
 ]
 
 
@@ -933,18 +933,6 @@ class UserProfileAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
-
-
-@admin.register(SavedAddress, site=falfruit_admin)
-class SavedAddressAdmin(admin.ModelAdmin):
-    list_display  = ("user", "label", "short_address", "is_default", "created_at")
-    list_filter   = ("is_default",)
-    search_fields = ("user__first_name", "user__email", "label", "address")
-    readonly_fields = ("created_at",)
-
-    def short_address(self, obj):
-        return Truncator(obj.address).chars(60)
-    short_address.short_description = "Address"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

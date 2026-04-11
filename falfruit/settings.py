@@ -24,6 +24,7 @@ if not DEBUG and not ALLOWED_HOSTS:
 
 # 4. APPLICATIONS
 INSTALLED_APPS = [
+    "jazzmin",                             # Modern admin theme — must be before django.contrib.admin
     "core",                               # Custom app
     "django.contrib.admin",
     "django.contrib.auth",
@@ -131,3 +132,105 @@ LOGIN_REDIRECT_URL  = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ── JAZZMIN — Modern admin theme ──────────────────────────────────────────────
+JAZZMIN_SETTINGS = {
+    "site_title":        "Falfruit",
+    "site_header":       "Falfruit",
+    "site_brand":        "🍎 Falfruit",
+    "welcome_sign":      "Welcome to Falfruit Management",
+    "copyright":         "Falfruit",
+    "site_logo":         None,
+    "site_logo_classes": "img-circle",
+    "site_icon":         None,
+    "search_model":      ["core.Product", "core.Order"],
+
+    # Sidebar navigation — icons from Font Awesome 5
+    "topmenu_links": [
+        {"name": "Store", "url": "/"},
+        {"model": "core.Order"},
+    ],
+    "usermenu_links": [],
+
+    "show_sidebar":          True,
+    "navigation_expanded":   True,
+    "hide_apps":             [],
+    "hide_models":           [],
+
+    "icons": {
+        "auth":                        "fas fa-users-cog",
+        "auth.user":                   "fas fa-user",
+        "auth.group":                  "fas fa-users",
+        "core.sitesettings":           "fas fa-sliders-h",
+        "core.herophoto":              "fas fa-image",
+        "core.herovideo":              "fas fa-film",
+        "core.product":                "fas fa-box-open",
+        "core.category":               "fas fa-tag",
+        "core.pricingextra":           "fas fa-plus-circle",
+        "core.order":                  "fas fa-receipt",
+        "core.promocode":              "fas fa-ticket-alt",
+        "core.branch":                 "fas fa-store",
+        "core.howstep":                "fas fa-list-ol",
+        "core.testimonial":            "fas fa-star",
+        "core.feedbacksubmission":     "fas fa-comment-dots",
+        "core.aboutpage":              "fas fa-info-circle",
+        "core.deliveryinfo":           "fas fa-truck",
+        "core.policypage":             "fas fa-file-alt",
+        "core.footerlink":             "fas fa-link",
+        "core.faqitem":                "fas fa-question-circle",
+        "core.passwordresetrequest":   "fas fa-key",
+        "core.vacancypage":            "fas fa-briefcase",
+        "core.vacancylisting":         "fas fa-briefcase",
+        "core.contactmessage":         "fas fa-envelope",
+        "core.userprofile":            "fas fa-id-card",
+        "core.wishlistitem":           "fas fa-heart",
+        "core.deliveryzone":           "fas fa-map-marker-alt",
+    },
+
+    "default_icon_parents": "fas fa-folder",
+    "default_icon_children": "fas fa-circle",
+
+    "related_modal_active":     True,
+    "custom_css":               None,
+    "custom_js":                None,
+    "use_google_fonts_cdn":     True,
+    "show_ui_builder":          False,
+    "changeform_format":        "horizontal_tabs",
+    "changeform_format_overrides": {
+        "auth.user":  "collapsible",
+        "auth.group": "vertical_tabs",
+    },
+    "language_chooser": False,
+}
+
+JAZZMIN_UI_TWEAKS = {
+    "navbar_small_text":      False,
+    "footer_small_text":      False,
+    "body_small_text":        True,
+    "brand_small_text":       False,
+    "brand_colour":           "navbar-success",
+    "accent":                 "accent-success",
+    "navbar":                 "navbar-dark",
+    "no_navbar_border":       True,
+    "navbar_fixed":           True,
+    "layout_boxed":           False,
+    "footer_fixed":           False,
+    "sidebar_fixed":          True,
+    "sidebar":                "sidebar-dark-success",
+    "sidebar_nav_small_text": False,
+    "sidebar_disable_expand": False,
+    "sidebar_nav_child_indent": True,
+    "sidebar_nav_compact_style": True,
+    "sidebar_nav_legacy_style": False,
+    "sidebar_nav_flat_style":   True,
+    "theme":                    "flatly",
+    "dark_mode_theme":          None,
+    "button_classes": {
+        "primary":   "btn-primary",
+        "secondary": "btn-secondary",
+        "info":      "btn-info",
+        "warning":   "btn-warning",
+        "danger":    "btn-danger",
+        "success":   "btn-success",
+    },
+}
