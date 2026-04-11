@@ -43,6 +43,10 @@ def _optimize_image(image_field, max_size=(800, 800), quality=85, force_jpeg=Fal
                 img.save(output, format='JPEG', quality=quality, optimize=True)
                 new_name = os.path.splitext(os.path.basename(image_field.name))[0] + '.jpg'
             else:
+                # Ensure full transparency is preserved — palette mode ('P')
+                # loses alpha on re-save unless converted to RGBA first
+                if img.mode in ('P', 'LA'):
+                    img = img.convert('RGBA')
                 img.save(output, format='PNG', optimize=True)
                 new_name = os.path.basename(image_field.name)
             output.seek(0)
@@ -175,7 +179,7 @@ class SiteSettings(models.Model):
     def save(self, *args, **kwargs):
         field_configs = {
             'logo':         {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
-            'favicon':      {'max_size': (128, 128),   'quality': 90, 'force_jpeg': False},
+            'favicon':      {'max_size': (512, 512),   'quality': 90, 'force_jpeg': False},
             'hero_image':   {'max_size': (1920, 1080), 'quality': 90, 'force_jpeg': False},
             'contact_hero': {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
             'info_hero':    {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
