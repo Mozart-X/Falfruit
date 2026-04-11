@@ -622,8 +622,9 @@ def robots_txt(request):
 
 def sitemap_xml(request):
     ctx = {
-        "scheme": request.scheme,
-        "host":   request.get_host(),
+        "scheme":           request.scheme,
+        "host":             request.get_host(),
+        "sitemap_products": Product.objects.filter(is_active=True).only("slug"),
     }
     return render(request, "sitemap.xml", ctx, content_type="application/xml")
 
@@ -811,13 +812,13 @@ def robots_txt(request):
 
 
 def sitemap_xml(request):
-    """Render sitemap.xml template with dynamic hostname."""
-    return render(
-        request, 
-        "sitemap.xml", 
-        {"scheme": request.scheme, "host": request.get_host()}, 
-        content_type="application/xml"
-    )
+    """Render sitemap.xml with all pages and active products."""
+    ctx = {
+        "scheme":           request.scheme,
+        "host":             request.get_host(),
+        "sitemap_products": Product.objects.filter(is_active=True).only("slug"),
+    }
+    return render(request, "sitemap.xml", ctx, content_type="application/xml")
 
 
 def health_check(request):

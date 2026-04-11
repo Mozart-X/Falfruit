@@ -8,12 +8,66 @@
   <title>{{ settings.meta_title }}</title>
   <meta name="description" content="{{ settings.meta_description }}"/>
   {% if settings.meta_keywords %}<meta name="keywords" content="{{ settings.meta_keywords }}"/>{% endif %}
-  
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="{{ settings.meta_title }}">
+  <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}"/>
+
+  <!-- Open Graph -->
+  <meta property="og:type"        content="website">
+  <meta property="og:locale"      content="en_NP">
+  <meta property="og:site_name"   content="{{ settings.company_name }}">
+  <meta property="og:url"         content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+  <meta property="og:title"       content="{{ settings.meta_title }}">
   <meta property="og:description" content="{{ settings.meta_description }}">
   {% if settings.logo %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ settings.logo.url }}">{% endif %}
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card"        content="summary_large_image">
+  <meta name="twitter:title"       content="{{ settings.meta_title }}">
+  <meta name="twitter:description" content="{{ settings.meta_description }}">
+  {% if settings.logo %}<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{{ settings.logo.url }}">{% endif %}
+
+  <!-- JSON-LD: LocalBusiness structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "GroceryStore",
+    "name": "{{ settings.company_name }}",
+    "description": "{{ settings.meta_description }}",
+    "url": "{{ request.scheme }}://{{ request.get_host }}/",
+    "logo": "{% if settings.logo %}{{ request.scheme }}://{{ request.get_host }}{{ settings.logo.url }}{% endif %}",
+    "image": "{% if settings.logo %}{{ request.scheme }}://{{ request.get_host }}{{ settings.logo.url }}{% endif %}",
+    "telephone": "{{ settings.whatsapp_number }}",
+    "email": "{{ settings.email }}",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Kathmandu",
+      "addressRegion": "Bagmati",
+      "addressCountry": "NP",
+      "streetAddress": "{{ settings.address }}"
+    },
+    "geo": {
+      "@type": "GeoCoordinates",
+      "latitude": "27.7172",
+      "longitude": "85.3240"
+    },
+    "areaServed": {
+      "@type": "City",
+      "name": "Kathmandu"
+    },
+    "priceRange": "$$",
+    "currenciesAccepted": "NPR",
+    "paymentAccepted": "Cash, Online Transfer",
+    "sameAs": [
+      "{{ settings.facebook_url }}",
+      "{{ settings.instagram_url }}"
+    ],
+    "openingHoursSpecification": {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+      "opens": "07:00",
+      "closes": "20:00"
+    }
+  }
+  </script>
   {% endblock %}
 
   {% if settings.favicon %}
