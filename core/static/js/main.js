@@ -248,15 +248,38 @@ function showToast(message, type = "premium") {
 
   window.addEventListener("offline", restorePhoto, { once: true });
 
+  function resumeVideo() {
+    if (!active) return;
+    // If browser suspended/unloaded the video while hidden, readyState drops.
+    // Reload before playing to recover — otherwise play() rejects silently
+    // and the video stays invisible (opacity 1 but blank = green background).
+    if (active.readyState < 2) {
+      active.load();
+    }
+    active.play().catch(function(err) {
+      // On resume failure, hide the broken video and fall back to photo
+      if (idle) idle.load();
+      active.style.opacity = "0";
+      if (typeof window._heroPhotoStop !== "function") {
+        // photo slideshow already stopped — just restore bg
+        restorePhoto();
+      }
+    });
+  }
+
   document.addEventListener("visibilitychange", function() {
     if (!active) return;
-    if (document.hidden) active.pause();
-    else active.play().catch(function() {});
+    if (document.hidden) {
+      active.pause();
+    } else {
+      resumeVideo();
+    }
   });
 
   if ("IntersectionObserver" in window) {
     io = new IntersectionObserver(function(entries) {
-      if (entries[0].isIntersecting) active.play().catch(function() {});
+      if (!active) return;
+      if (entries[0].isIntersecting) resumeVideo();
       else active.pause();
     }, { threshold: 0.05 });
     io.observe(hero);
