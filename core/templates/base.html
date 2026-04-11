@@ -71,9 +71,12 @@
   {% endblock %}
 
   {% if settings.favicon %}
-    <link rel="icon"             type="image/png" href="{{ settings.favicon.url }}"/>
-    <link rel="shortcut icon"    type="image/png" href="{{ settings.favicon.url }}"/>
-    <link rel="apple-touch-icon"                  href="{{ settings.favicon.url }}"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ settings.favicon.url }}"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ settings.favicon.url }}"/>
+    <link rel="icon" type="image/png" sizes="32x32"   href="{{ settings.favicon.url }}"/>
+    <link rel="icon" type="image/png" sizes="16x16"   href="{{ settings.favicon.url }}"/>
+    <link rel="shortcut icon"                         href="{{ settings.favicon.url }}"/>
+    <link rel="apple-touch-icon" sizes="180x180"      href="{{ settings.favicon.url }}"/>
   {% endif %}
   <link rel="manifest" href="{% static 'manifest.json' %}"/>
   <meta name="theme-color" content="#1a6b1f"/>
