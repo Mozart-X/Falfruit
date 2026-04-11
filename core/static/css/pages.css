@@ -3277,7 +3277,7 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 
 /* ── Branches section ────────────────────────────────────────────────────── */
 .contact-section { padding: 5.5rem 1.5rem; background: linear-gradient(180deg, #fff 0%, var(--cream) 100%); }
-.contact-container { max-width: 1280px; margin: 0 auto; padding: 0 2rem; }
+.contact-container { max-width: 1080px; margin: 0 auto; }
 .contact-section-header { text-align: center; margin-bottom: 3rem; }
 .contact-heading {
   font-family: 'Playfair Display', serif;
@@ -3294,9 +3294,8 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   gap: 2rem;
 }
 .branch-card {
-  flex: 1 1 420px;
-  max-width: 580px;
-  min-width: 280px;
+  flex: 0 1 340px; /* Fixed basis to keep them symmetrical */
+  min-width: 300px;
   background: #fff;
   border-radius: 22px;
   border: 1px solid rgba(11,77,46,0.08);
