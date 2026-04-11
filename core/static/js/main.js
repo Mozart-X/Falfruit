@@ -149,23 +149,19 @@ function showToast(message, type = "premium") {
   function makeVid(zIdx) {
     var v = document.createElement("video");
     v.className   = "hero-video-bg";
+    // muted + playsinline must be set BOTH as property and attribute for iOS Safari
     v.muted       = true;
     v.setAttribute("muted", "");
     v.playsInline = true;
     v.setAttribute("playsinline", "");
     v.setAttribute("webkit-playsinline", "");
-    v.setAttribute("preload", "auto");
-    v.setAttribute("disablepictureinpicture", "");
-    v.setAttribute("disableremoteplayback", "");
+    // Set src directly — iOS Safari often ignores <source> child elements
+    // on dynamically created video elements
+    v.src = url;
     v.style.opacity    = "0";
     v.style.zIndex     = zIdx;
-    // GPU compositing — makes opacity transitions butter-smooth
     v.style.willChange = "opacity";
     v.style.transform  = "translateZ(0)";
-    var src = document.createElement("source");
-    src.src  = url;
-    src.type = "video/mp4";
-    v.appendChild(src);
     return v;
   }
 
@@ -271,41 +267,44 @@ function showToast(message, type = "premium") {
   hero.insertBefore(vidB, hero.firstChild);
   hero.insertBefore(vidA, hero.firstChild);
 
-  // Load + play. On mobile, browsers (especially iOS Safari) may block autoplay
-  // with NotAllowedError even when muted+playsinline are set.
-  // We retry once on first user gesture instead of permanently falling back.
+  // iOS Safari autoplay rules:
+  // 1. muted + playsinline attributes must be present (done above)
+  // 2. src set directly on element, not via <source> (done above)
+  // 3. play() must be called as early as possible — no idle callbacks on mobile
+  // 4. If NotAllowedError, retry on first user gesture (Low Power Mode etc.)
   var playAttempted = false;
-  function tryPlay() {
-    if (playAttempted) return;
-    playAttempted = true;
-    vidA.play().catch(function(err) {
-      if (err && err.name === 'NotAllowedError') {
-        // Autoplay blocked — wait for first touch/click and retry once
-        playAttempted = false;
-        function onGesture() {
-          document.removeEventListener('touchstart', onGesture, true);
-          document.removeEventListener('click', onGesture, true);
-          if (!playAttempted) {
-            playAttempted = true;
-            vidA.play().catch(restorePhoto);
-          }
-        }
-        document.addEventListener('touchstart', onGesture, { capture: true, once: true });
-        document.addEventListener('click',      onGesture, { capture: true, once: true });
-      } else {
-        restorePhoto();
-      }
-    });
+
+  function retryOnGesture() {
+    function onGesture() {
+      document.removeEventListener('touchstart', onGesture, true);
+      document.removeEventListener('click',      onGesture, true);
+      playAttempted = true;
+      vidA.play().catch(restorePhoto);
+    }
+    document.addEventListener('touchstart', onGesture, { capture: true, once: true });
+    document.addEventListener('click',      onGesture, { capture: true, once: true });
   }
 
   function startVideo() {
-    vidA.load();
-    tryPlay();
+    if (playAttempted) return;
+    playAttempted = true;
+    var p = vidA.play();
+    if (p !== undefined) {
+      p.catch(function(err) {
+        playAttempted = false;
+        if (err && (err.name === 'NotAllowedError' || err.name === 'NotSupportedError')) {
+          retryOnGesture();
+        } else {
+          restorePhoto();
+        }
+      });
+    }
   }
-  // On mobile skip requestIdleCallback delay — play as soon as possible
-  // so the attempt lands while the page is still in a fresh-load state.
+
+  // Mobile (especially iOS): play immediately after DOM insertion — no delay.
+  // Desktop: defer to idle so video doesn't compete with critical page resources.
   if (isMobile) {
-    setTimeout(startVideo, 100);
+    startVideo();
   } else if ("requestIdleCallback" in window) {
     requestIdleCallback(startVideo, { timeout: 1500 });
   } else {
