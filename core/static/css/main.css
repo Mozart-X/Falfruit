@@ -346,14 +346,9 @@ body:has(.auth-page) .hamburger span { background: #fff; }
   object-fit: cover;
   z-index: 0;
   pointer-events: none;
-  /* contain: layout paint (not strict) — avoid size-containment on abs-pos elements, which
-     breaks Safari's compositor when combined with object-fit */
   will-change: opacity;
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  contain: layout paint;
 }
 /* Hero photo slideshow layers */
 .hero-photo-bg {
