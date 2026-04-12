@@ -13,9 +13,8 @@
 <!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
 <section class="page-hero page-hero--about{% if about.hero_image or about.hero_video %} page-hero--media{% endif %}">
   {% if about.hero_video %}
-    <video class="page-hero-video" autoplay muted loop playsinline webkit-playsinline preload="auto"{% if about.hero_image %} poster="{{ about.hero_image.url }}"{% endif %}>
-      <source src="{{ about.hero_video.url }}" type="video/mp4"/>
-    </video>
+    <video class="page-hero-video" autoplay muted loop playsinline webkit-playsinline preload="auto"
+      src="{{ about.hero_video.url }}"{% if about.hero_image %} poster="{{ about.hero_image.url }}"{% endif %}></video>
   {% elif about.hero_image %}
     <img class="page-hero-bg-img" src="{{ about.hero_image.url }}" alt="About Falfruit" fetchpriority="high"/>
   {% endif %}

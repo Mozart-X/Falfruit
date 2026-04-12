@@ -248,24 +248,38 @@ function showToast(message, type = "premium") {
 
   window.addEventListener("offline", restorePhoto, { once: true });
 
+  // videoStarted: true once startVideo() has been called.
+  // The IntersectionObserver and visibilitychange listeners must NOT call resumeVideo()
+  // before startVideo() has run — doing so on iOS triggers a premature play() attempt
+  // from a canplay handler that lacks the NotAllowedError guard, causing restorePhoto()
+  // to fire even though startVideo() already correctly set up retryOnGesture().
+  var playAttempted = false;
+  var videoStarted  = false;
+
   function resumeVideo() {
-    if (!active) return;
+    if (!active || !videoStarted) return;
     if (active.readyState >= 2) {
       // Data still buffered — just resume
-      active.play().catch(restorePhoto);
+      active.play().catch(function(err) {
+        // NotAllowedError = Low Power Mode / user policy — don't destroy the video for that.
+        // Any other error (format, network) → restore photo fallback.
+        if (!err || err.name !== 'NotAllowedError') restorePhoto();
+      });
     } else {
       // Browser unloaded the video while hidden — reload first,
       // then play only after canplay fires (not immediately after load())
       active.load();
       active.addEventListener('canplay', function onResume() {
         active.removeEventListener('canplay', onResume);
-        active.play().catch(restorePhoto);
+        active.play().catch(function(err) {
+          if (!err || err.name !== 'NotAllowedError') restorePhoto();
+        });
       }, { once: true });
     }
   }
 
   document.addEventListener("visibilitychange", function() {
-    if (!active) return;
+    if (!active || !videoStarted) return;
     if (document.hidden) {
       active.pause();
     } else {
@@ -275,7 +289,7 @@ function showToast(message, type = "premium") {
 
   if ("IntersectionObserver" in window) {
     io = new IntersectionObserver(function(entries) {
-      if (!active) return;
+      if (!active || !videoStarted) return;
       if (entries[0].isIntersecting) resumeVideo();
       else active.pause();
     }, { threshold: 0.05 });
@@ -286,13 +300,6 @@ function showToast(message, type = "premium") {
   idle   = vidB;
   hero.insertBefore(vidB, hero.firstChild);
   hero.insertBefore(vidA, hero.firstChild);
-
-  // iOS Safari autoplay rules:
-  // 1. muted + playsinline attributes must be present (done above)
-  // 2. src set directly on element, not via <source> (done above)
-  // 3. play() must be called as early as possible — no idle callbacks on mobile
-  // 4. If NotAllowedError, retry on first user gesture (Low Power Mode etc.)
-  var playAttempted = false;
 
   function retryOnGesture() {
     function onGesture() {
@@ -308,6 +315,7 @@ function showToast(message, type = "premium") {
   function startVideo() {
     if (playAttempted) return;
     playAttempted = true;
+    videoStarted  = true;
     var p = vidA.play();
     if (p !== undefined) {
       p.catch(function(err) {
@@ -438,6 +446,10 @@ function showToast(message, type = "premium") {
     startTimer();
     // Preload second
     if (urls.length > 1) preload(urls[1], function() {});
+  };
+  layerB.onerror = function() {
+    // First image failed to load — still start the timer so remaining slides get a chance
+    startTimer();
   };
 
   // Export stop function — called by video canplay to hand off cleanly
