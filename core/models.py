@@ -1266,6 +1266,7 @@ class ContactMessage(models.Model):
 def _bust_home_cache(**kwargs):
     cache.delete(HOME_CACHE_KEY)
     cache.delete(SITE_CTX_CACHE_KEY)
+    cache.delete(SITE_SETTINGS_CACHE_KEY)
 
 for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,

@@ -2,7 +2,7 @@ from django.core.cache import cache
 from .models import SiteSettings, Branch, Product, FooterLink, HeroVideo, HeroPhoto, SITE_CTX_CACHE_KEY
 
 _CTX_CACHE_KEY = SITE_CTX_CACHE_KEY
-_CTX_TTL       = 300  # 5 minutes
+_CTX_TTL       = 60   # Lowered to 1 minute to ensure admin changes reflect faster
 
 
 def site_settings(request):
