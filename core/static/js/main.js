@@ -350,7 +350,9 @@ function showToast(message, type = "premium") {
   var isMobile    = window.innerWidth <= 768;
   var mobileRaw   = (hero.dataset.photosMobile || "").trim();
   var desktopRaw  = (hero.dataset.photos || "").trim();
-  var raw         = (isMobile && mobileRaw) ? mobileRaw : desktopRaw;
+  // Strict device split — no fallback from desktop to mobile.
+  // "Desktop only" photos must not appear on phone even when mobileRaw is empty.
+  var raw         = isMobile ? mobileRaw : desktopRaw;
   if (!raw) return;
 
   var urls = raw.split("|").filter(Boolean);
