@@ -248,26 +248,23 @@ function showToast(message, type = "premium") {
 
   window.addEventListener("offline", restorePhoto, { once: true });
 
-  // videoStarted: true once startVideo() has been called.
-  // The IntersectionObserver and visibilitychange listeners must NOT call resumeVideo()
-  // before startVideo() has run — doing so on iOS triggers a premature play() attempt
-  // from a canplay handler that lacks the NotAllowedError guard, causing restorePhoto()
-  // to fire even though startVideo() already correctly set up retryOnGesture().
   var playAttempted = false;
-  var videoStarted  = false;
 
   function resumeVideo() {
-    if (!active || !videoStarted) return;
+    if (!active) return;
     if (active.readyState >= 2) {
-      // Data still buffered — just resume
+      // Data still buffered — just call play()
       active.play().catch(function(err) {
-        // NotAllowedError = Low Power Mode / user policy — don't destroy the video for that.
-        // Any other error (format, network) → restore photo fallback.
+        // NotAllowedError = Low Power Mode / user policy — leave the video element
+        // in place so the next gesture can retry. Any other error → photo fallback.
         if (!err || err.name !== 'NotAllowedError') restorePhoto();
       });
-    } else {
-      // Browser unloaded the video while hidden — reload first,
-      // then play only after canplay fires (not immediately after load())
+    } else if (active.paused) {
+      // Video is genuinely paused (not mid-play-attempt) and data was unloaded —
+      // reload then wait for canplay before calling play().
+      // IMPORTANT: only call load() when paused=true. If play() is already pending
+      // (paused=false, readyState still low), calling load() aborts the pending
+      // play() with AbortError which hits restorePhoto() and kills the video on Android.
       active.load();
       active.addEventListener('canplay', function onResume() {
         active.removeEventListener('canplay', onResume);
@@ -276,10 +273,11 @@ function showToast(message, type = "premium") {
         });
       }, { once: true });
     }
+    // readyState < 2 && !paused → play() is still pending, do nothing
   }
 
   document.addEventListener("visibilitychange", function() {
-    if (!active || !videoStarted) return;
+    if (!active || !revealed) return;
     if (document.hidden) {
       active.pause();
     } else {
@@ -289,7 +287,7 @@ function showToast(message, type = "premium") {
 
   if ("IntersectionObserver" in window) {
     io = new IntersectionObserver(function(entries) {
-      if (!active || !videoStarted) return;
+      if (!active || !revealed) return;
       if (entries[0].isIntersecting) resumeVideo();
       else active.pause();
     }, { threshold: 0.05 });
@@ -315,14 +313,15 @@ function showToast(message, type = "premium") {
   function startVideo() {
     if (playAttempted) return;
     playAttempted = true;
-    videoStarted  = true;
     var p = vidA.play();
     if (p !== undefined) {
       p.catch(function(err) {
         playAttempted = false;
-        if (err && (err.name === 'NotAllowedError' || err.name === 'NotSupportedError')) {
+        if (err && err.name === 'NotAllowedError') {
+          // Policy block (Low Power Mode etc.) — retry on first tap
           retryOnGesture();
         } else {
+          // NotSupportedError (bad codec/format) or any network error → photo fallback
           restorePhoto();
         }
       });
