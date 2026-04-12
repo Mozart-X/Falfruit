@@ -363,10 +363,6 @@ body:has(.auth-page) .hamburger span { background: #fff; }
   object-fit: cover;
   pointer-events: none;
   will-change: opacity;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  contain: layout paint;
 }
 
 /* Portrait video — rotate 90° and scale to fill the landscape frame */

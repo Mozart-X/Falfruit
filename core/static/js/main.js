@@ -236,10 +236,13 @@ function showToast(message, type = "premium") {
     if (this.videoHeight > this.videoWidth) this.classList.add("is-portrait");
   });
   vidA.addEventListener("stalled", function() {
-    setTimeout(function() { if (active && active.readyState < 3) active.load(); }, 3000);
+    // Only call load() when paused (not mid-play-attempt).
+    // If play() is pending, active.paused = false — calling load() here aborts
+    // the pending play() with AbortError → restorePhoto() → green hero on mobile.
+    setTimeout(function() { if (active && active.readyState < 3 && active.paused) active.load(); }, 3000);
   });
   vidB.addEventListener("stalled", function() {
-    setTimeout(function() { if (idle && idle.readyState < 3) idle.load(); }, 3000);
+    setTimeout(function() { if (idle && idle.readyState < 3 && idle.paused) idle.load(); }, 3000);
   });
   vidA.addEventListener("timeupdate", onTimeUpdate);
   vidB.addEventListener("timeupdate", onTimeUpdate);
@@ -398,9 +401,11 @@ function showToast(message, type = "premium") {
   }
 
   function showSlide(url, layer, onReady) {
-    layer.src = url;
+    // Set handlers before src — if image is cached, onload may fire synchronously
+    // during src assignment and beat the handler assignment on some mobile browsers.
     layer.onload = onReady;
     layer.onerror = onReady;
+    layer.src = url;
   }
 
   function advance() {
@@ -439,7 +444,6 @@ function showToast(message, type = "premium") {
 
   // Show first slide immediately, no transition
   layerB.style.transition = "none";
-  layerB.src = urls[0];
   layerB.onload = function() {
     layerB.style.opacity = "1";
     startTimer();
@@ -450,6 +454,7 @@ function showToast(message, type = "premium") {
     // First image failed to load — still start the timer so remaining slides get a chance
     startTimer();
   };
+  layerB.src = urls[0];  // set src last so onload/onerror are always in place first
 
   // Export stop function — called by video canplay to hand off cleanly
   window._heroPhotoStop = function() {
