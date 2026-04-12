@@ -123,11 +123,12 @@ function showToast(message, type = "premium") {
   if (!hero) return;
   if (hero.dataset.videoEnabled !== "true") return;
 
-  // Only skip video on genuinely slow connections — core count alone shouldn't block mobile phones.
-  // If the device can't actually play it, play().catch(restorePhoto) handles the fallback.
+  // Only skip if the user explicitly opted into data saving.
+  // effectiveType '2g' is too aggressive — Chrome classifies many mobile connections
+  // (especially in Nepal) as '2g' based on RTT, killing video even on usable connections.
+  // If video truly can't buffer, the stalled/error handlers fall back to photos.
   var conn = navigator.connection || {};
-  var slowConn = conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g';
-  if (slowConn || !document.createElement("video").canPlayType) return;
+  if (conn.saveData) return;
 
   var isMobile   = window.innerWidth <= 768;
   var mobileRaw  = (hero.dataset.videosMobile || "").trim();
