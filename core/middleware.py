@@ -51,3 +51,98 @@ class SeparateAdminSessionMiddleware:
             del response.cookies[_SITE_COOKIE]
 
         return response
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  CanonicalHostMiddleware
+#  ------------------------
+#  Forces all traffic to a single canonical host via 301 redirect.
+#  Prevents "duplicate content" penalties from www vs non-www and
+#  fixes the "page does not redirect to another URL" SEO error.
+#
+#  Set CANONICAL_HOST in settings (e.g. "falfruit.com" or "www.falfruit.com").
+#  Leave unset to disable the redirect.
+# ══════════════════════════════════════════════════════════════════════════════
+
+from django.conf import settings
+from django.http import HttpResponsePermanentRedirect
+
+
+class CanonicalHostMiddleware:
+    """
+    301-redirects any request whose Host header doesn't match
+    settings.CANONICAL_HOST to the canonical version. Skips localhost,
+    IP-only hosts, and health check endpoints.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.canonical = getattr(settings, "CANONICAL_HOST", "") or ""
+
+    def __call__(self, request):
+        if self.canonical:
+            host = request.get_host().split(":")[0].lower()
+            # Skip local / IP-only / health hosts
+            skip = (
+                not host
+                or host in ("localhost", "127.0.0.1", "0.0.0.0")
+                or host.replace(".", "").isdigit()
+                or request.path.startswith("/health")
+            )
+            if not skip and host != self.canonical.lower():
+                new_url = f"{request.scheme}://{self.canonical}{request.get_full_path()}"
+                return HttpResponsePermanentRedirect(new_url)
+        return self.get_response(request)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  PublicCacheHeadersMiddleware
+#  -----------------------------
+#  Adds Cache-Control headers to GET responses on public pages so that
+#  Cloudflare / browsers can serve cached copies, dramatically improving
+#  the server response time SEO metric.
+# ══════════════════════════════════════════════════════════════════════════════
+
+_CACHEABLE_PREFIXES = (
+    "/", "/about/", "/info/", "/contact/", "/vacancy/",
+    "/products/", "/category/",
+)
+_NO_CACHE_PREFIXES = (
+    "/godpanel/", "/api/", "/login/", "/logout/", "/register/",
+    "/dashboard/", "/orders/",
+)
+
+
+class PublicCacheHeadersMiddleware:
+    """
+    Sets Cache-Control on GET responses for public read-only pages.
+    - Public HTML: 5 min browser, 1 hour CDN (with stale-while-revalidate).
+    - Private/API: explicit no-store to avoid leaking cached personalised data.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+
+        # Skip non-GET and error responses
+        if request.method != "GET" or response.status_code >= 400:
+            return response
+
+        path = request.path
+
+        # Never cache authenticated / API / admin surfaces
+        if any(path.startswith(p) for p in _NO_CACHE_PREFIXES):
+            response["Cache-Control"] = "private, no-store, max-age=0"
+            return response
+
+        # Skip if view already set an explicit Cache-Control
+        if "Cache-Control" in response:
+            return response
+
+        # Public HTML pages — fast from CDN, quick to refresh
+        response["Cache-Control"] = (
+            "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+        )
+        return response

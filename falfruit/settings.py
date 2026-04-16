@@ -37,6 +37,7 @@ INSTALLED_APPS = [
 
 # 5. MIDDLEWARE
 MIDDLEWARE = [
+    "core.middleware.CanonicalHostMiddleware",         # 301-redirect non-canonical hosts (SEO)
     "django.middleware.gzip.GZipMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -47,7 +48,12 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.PublicCacheHeadersMiddleware",    # adds CDN-friendly Cache-Control (SEO)
 ]
+
+# Canonical host — non-matching hosts get 301-redirected (e.g. www → non-www).
+# Leave blank to disable. Set to your primary domain, e.g. "falfruit.com".
+CANONICAL_HOST = env("CANONICAL_HOST", default="")
 
 # 6. URLS & WSGI
 ROOT_URLCONF     = "falfruit.urls"
