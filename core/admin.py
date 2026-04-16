@@ -166,6 +166,12 @@ class SiteSettingsAdmin(admin.ModelAdmin):
             "description": "Google Analytics 4 Measurement ID. Leave blank to disable tracking.",
             "fields": ("ga4_measurement_id",),
         }),
+
+        # ── Order Notifications ───────────────────────────────────────────────
+        ("Order Notification Settings", {
+            "description": "Configure email notifications for new orders.",
+            "fields": ("enable_order_notifications", "notification_emails", "smtp_email", "smtp_password"),
+        }),
     )
 
     readonly_fields = ("logo_preview", "site_warning")
@@ -286,6 +292,11 @@ class CategoryAdmin(admin.ModelAdmin):
                 ("hero_image",  "hero_preview"),
             ),
         }),
+        ("SEO", {
+            "classes": ("collapse",),
+            "description": "Leave blank to auto-generate from category name and description.",
+            "fields": ("meta_title", "meta_description"),
+        }),
     )
 
     def cover_preview(self, obj):
@@ -362,6 +373,11 @@ class ProductAdmin(admin.ModelAdmin):
         ("Extra Detail", {
             "classes": ("collapse",),
             "fields": ("long_description", "nutrition_info"),
+        }),
+        ("SEO", {
+            "classes": ("collapse",),
+            "description": "Leave blank to auto-generate from product name and description.",
+            "fields": ("meta_title", "meta_description"),
         }),
         ("Advanced Pricing", {
             "classes": ("collapse",),

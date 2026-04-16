@@ -134,7 +134,10 @@ X_FRAME_OPTIONS                  = "DENY"
 REFERRER_POLICY                  = "strict-origin-when-cross-origin"
 CSRF_TRUSTED_ORIGINS             = env.list("CSRF_TRUSTED_ORIGINS",             default=[])
 
-# 14. LOGIN/LOGOUT
+# 14. SITE URL
+SITE_URL = env("SITE_URL", default="https://falfruit.com")
+
+# 15. LOGIN/LOGOUT
 LOGIN_URL           = "/login/"
 LOGIN_REDIRECT_URL  = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"

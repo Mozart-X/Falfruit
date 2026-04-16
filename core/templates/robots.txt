@@ -2,5 +2,10 @@ User-agent: *
 Allow: /
 Disallow: /godpanel/
 Disallow: /media/hero/
+Disallow: /api/
+Disallow: /login/
+Disallow: /register/
+Disallow: /dashboard/
+Disallow: /orders/
 
 Sitemap: {{ scheme }}://{{ host }}/sitemap.xml

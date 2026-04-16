@@ -217,6 +217,13 @@ def order_api(request):
                 )
             except PromoCode.DoesNotExist:
                 pass
+        # ── Send email notification (fire-and-forget) ─────────────────────────
+        try:
+            from .utils import send_order_notification
+            send_order_notification(order)
+        except Exception:
+            logger.exception("order_api: failed to send email notification for order %s", order.order_code)
+
         return JsonResponse({"success": True, "order_code": order.order_code})
 
     except (json.JSONDecodeError, TypeError):
@@ -629,35 +636,6 @@ def category_detail(request, slug):
     return render(request, "core/category_detail.html", ctx)
 
 
-def robots_txt(request):
-    ctx = {
-        "scheme": request.scheme,
-        "host":   request.get_host(),
-    }
-    return render(request, "robots.txt", ctx, content_type="text/plain")
-
-
-def sitemap_xml(request):
-    ctx = {
-        "scheme":           request.scheme,
-        "host":             request.get_host(),
-        "sitemap_products": Product.objects.filter(is_active=True).only("slug"),
-    }
-    return render(request, "sitemap.xml", ctx, content_type="application/xml")
-
-
-def health_check(request):
-    """Lightweight liveness probe — used by uptime monitors and load balancers."""
-    try:
-        from django.db import connection
-        connection.ensure_connection()
-        db_ok = True
-    except Exception:
-        db_ok = False
-    status = 200 if db_ok else 503
-    return JsonResponse({"status": "ok" if db_ok else "degraded", "db": db_ok}, status=status)
-
-
 # ── ORDER TRACKING ─────────────────────────────────────────────────────────────
 
 def order_tracking(request, order_code):
@@ -829,11 +807,12 @@ def robots_txt(request):
 
 
 def sitemap_xml(request):
-    """Render sitemap.xml with all pages and active products."""
+    """Render sitemap.xml with all pages, categories, and active products."""
     ctx = {
-        "scheme":           request.scheme,
-        "host":             request.get_host(),
-        "sitemap_products": Product.objects.filter(is_active=True).only("slug"),
+        "scheme":             request.scheme,
+        "host":               request.get_host(),
+        "sitemap_categories": Category.objects.all().only("slug"),
+        "sitemap_products":   Product.objects.filter(is_active=True).only("slug"),
     }
     return render(request, "sitemap.xml", ctx, content_type="application/xml")
 

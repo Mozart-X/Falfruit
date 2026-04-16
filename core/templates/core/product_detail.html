@@ -2,17 +2,17 @@
 {% load static %}
 
 {% block meta %}
-<title>{{ product.name }} — Fresh {{ product.category.name|default:"Fruit" }} | {{ settings.company_name }} Nepal</title>
-<meta name="description" content="Buy fresh {{ product.name }} in Kathmandu. {{ product.description|truncatechars:120 }} Same-day delivery across Kathmandu by Falfruit Nepal."/>
-<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/"/>
+<title>{% if product.meta_title %}{{ product.meta_title }}{% else %}{{ product.name }} — Fresh {{ product.category.name|default:"Fruit" }} | {{ settings.company_name }} Nepal{% endif %}</title>
+<meta name="description" content="{% if product.meta_description %}{{ product.meta_description }}{% else %}Buy fresh {{ product.name }} in Kathmandu. {{ product.description|truncatechars:120 }} Same-day delivery across Kathmandu by {{ settings.company_name }} Nepal.{% endif %}"/>
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/products/{{ product.slug }}/"/>
 {% if product.image %}
 <meta property="og:image"       content="{{ request.scheme }}://{{ request.get_host }}{{ product.image.url }}">
 <meta property="og:image:width" content="800">
 <meta property="og:type"        content="product">
 {% endif %}
-<meta property="og:title"       content="{{ product.name }} — {{ settings.company_name }} Nepal">
-<meta property="og:description" content="{{ product.description|truncatechars:120 }}">
-<meta property="og:url"         content="{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/">
+<meta property="og:title"       content="{% if product.meta_title %}{{ product.meta_title }}{% else %}{{ product.name }} — {{ settings.company_name }} Nepal{% endif %}">
+<meta property="og:description" content="{% if product.meta_description %}{{ product.meta_description }}{% else %}{{ product.description|truncatechars:120 }}{% endif %}">
+<meta property="og:url"         content="{{ request.scheme }}://{{ request.get_host }}/products/{{ product.slug }}/">
 
 <!-- Product structured data -->
 <script type="application/ld+json">
@@ -31,7 +31,7 @@
   {% endif %}
   "offers": {
     "@type": "Offer",
-    "url": "{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/",
+    "url": "{{ request.scheme }}://{{ request.get_host }}/products/{{ product.slug }}/",
     "priceCurrency": "NPR",
     "price": "{{ product.price }}",
     "priceValidUntil": "2027-01-01",
@@ -56,9 +56,9 @@
     {"@type":"ListItem","position":2,"name":"Products","item":"{{ request.scheme }}://{{ request.get_host }}/#products"}
     {% if product.category %}
     ,{"@type":"ListItem","position":3,"name":"{{ product.category.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/category/{{ product.category.slug }}/"}
-    ,{"@type":"ListItem","position":4,"name":"{{ product.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/"}
+    ,{"@type":"ListItem","position":4,"name":"{{ product.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/products/{{ product.slug }}/"}
     {% else %}
-    ,{"@type":"ListItem","position":3,"name":"{{ product.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/product/{{ product.slug }}/"}
+    ,{"@type":"ListItem","position":3,"name":"{{ product.name|escapejs }}","item":"{{ request.scheme }}://{{ request.get_host }}/products/{{ product.slug }}/"}
     {% endif %}
   ]
 }

@@ -2,8 +2,9 @@
 {% load static %}
 
 {% block meta %}
-<title>Create Account — Falfruit</title>
-<meta name="description" content="Create a Falfruit account to track orders and save your delivery addresses."/>
+<title>Create Account — {{ settings.company_name }}</title>
+<meta name="description" content="Create a {{ settings.company_name }} account to track orders and save your delivery addresses."/>
+<meta name="robots" content="noindex, nofollow"/>
 {% endblock %}
 
 {% block content %}

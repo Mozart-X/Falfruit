@@ -169,6 +169,26 @@ class SiteSettings(models.Model):
         help_text="Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX). Leave blank to disable."
     )
 
+    # ── ORDER NOTIFICATIONS ──────────────────────────────────────────────────
+    enable_order_notifications = models.BooleanField(
+        default=False,
+        help_text="Send an email notification whenever a new order is placed."
+    )
+    notification_emails = models.TextField(
+        blank=True, default="",
+        help_text="Comma-separated email addresses to receive order notifications. e.g. owner@falfruit.com, manager@falfruit.com"
+    )
+    smtp_email = models.EmailField(
+        blank=True,
+        verbose_name="Gmail Address",
+        help_text="Your Gmail address for sending notifications."
+    )
+    smtp_password = models.CharField(
+        max_length=200, blank=True,
+        verbose_name="Gmail App Password",
+        help_text="16-character app password from Google (not your regular password)."
+    )
+
     class Meta:
         verbose_name        = "Site Settings"
         verbose_name_plural = "Site Settings"
@@ -293,6 +313,12 @@ class Category(models.Model):
     cover_image    = models.ImageField(upload_to="categories/", blank=True, null=True,
                                        help_text="Card thumbnail shown on category/product listing pages.")
 
+    # ── SEO ──────────────────────────────────────────────────────────────────
+    meta_title       = models.CharField(max_length=80, blank=True, default="",
+                                        help_text="Custom page title for SEO. Leave blank to auto-generate.")
+    meta_description = models.CharField(max_length=200, blank=True, default="",
+                                        help_text="Custom meta description for SEO. Leave blank to auto-generate.")
+
     class Meta:
         verbose_name        = "Product Category"
         verbose_name_plural = "Product Categories"
@@ -382,6 +408,16 @@ class Product(models.Model):
     nutrition_info = models.TextField(
         blank=True, default="",
         help_text="Nutrition info for the detail page, e.g. 'Calories: 52kcal per 100g, Vitamin C: 89% DV'",
+    )
+
+    # ── SEO ──────────────────────────────────────────────────────────────────
+    meta_title = models.CharField(
+        max_length=80, blank=True, default="",
+        help_text="Custom page title for SEO. Leave blank to auto-generate.",
+    )
+    meta_description = models.CharField(
+        max_length=200, blank=True, default="",
+        help_text="Custom meta description for SEO. Leave blank to auto-generate.",
     )
 
     def calculate_recipe_price(self):
