@@ -12,7 +12,7 @@
   data-photos-mobile="{% if hero_photos_mobile %}{% for p in hero_photos_mobile %}/media/{{ p }}{% if not forloop.last %}|{% endif %}{% endfor %}{% endif %}">
   <div class="hero-left">
     <div class="hero-badge">{{ settings.hero_badge_text }}</div>
-    <h1 class="hero-title">{{ settings.formatted_hero_headline }}<span class="hero-title-seo" style="display:block;font-size:0.55em;font-weight:500;margin-top:0.35em;letter-spacing:0.01em;opacity:0.88;">Fresh Fruits Delivery in Kathmandu, Nepal</span></h1>
+    <h1 class="hero-title">{{ settings.formatted_hero_headline }}</h1>
     <p class="hero-desc">{{ settings.hero_description }}</p>
     <div class="hero-actions">
       <a href="/#products" class="btn-primary btn-order-now">
@@ -178,7 +178,7 @@
       <a href="/info/" class="discovery-item-premium">
         <div class="discovery-icon-ph">🚚</div>
         <div class="discovery-body-ph">
-          <h3>Shipping &amp; Return Policies</h3>
+          <h3>Delivery Info & FAQ</h3>
           <p>Fresh fruit delivery timing across Kathmandu, coverage areas, and our return policies.</p>
         </div>
         <div class="discovery-arrow-ph">
