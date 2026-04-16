@@ -137,10 +137,10 @@
 
     <ul>
       <li><a href="/#hero">Home</a></li>
-      <li><a href="/about/">About</a></li>
+      <li><a href="/about/">About Us</a></li>
       <li><a href="/#products">Products</a></li>
       <li><a href="/contact/">Branches</a></li>
-      <li><a href="/info/">Delivery & FAQ</a></li>
+      <li><a href="/info/">Delivery Info</a></li>
       {% if user.is_authenticated %}
         <li class="nav-dropdown">
           <a href="/dashboard/" class="nav-account nav-dropdown-toggle nav-cta" onclick="toggleNavDropdown(event)">👤 {{ user.first_name|default:user.username }} <span class="nav-dropdown-caret">▾</span></a>
@@ -181,11 +181,11 @@
           {% for link in footer_quick %}
             <li><a href="{{ link.url }}"{% if link.open_new_tab %} target="_blank" rel="noopener"{% endif %}>{{ link.label }}</a></li>
           {% empty %}
-            <li><a href="/#hero">Home</a></li>
-            <li><a href="/#products">Products</a></li>
-            <li><a href="/#experience">About Us</a></li>
+            <li><a href="/#hero">Back to Top</a></li>
+            <li><a href="/#products">Shop Fresh Fruits</a></li>
+            <li><a href="/#experience">The Falfruit Way</a></li>
           {% endfor %}
-          <li><a href="/vacancy/">Careers</a></li>
+          <li><a href="/vacancy/">Careers at Falfruit</a></li>
         </ul>
       </div>
 
@@ -193,9 +193,9 @@
         <div class="footer-col-title">Products</div>
         <ul>
           {% for p in footer_nav_products %}
-            <li><a href="/#products">{{ p.name }}</a></li>
+            <li><a href="/products/{{ p.slug }}/">{{ p.name }}</a></li>
           {% endfor %}
-          <li><a href="/#products" style="color:var(--amber); font-weight:600;">More Products →</a></li>
+          <li><a href="/#products" style="color:var(--amber); font-weight:600;">Browse All Fruits →</a></li>
         </ul>
       </div>
 
