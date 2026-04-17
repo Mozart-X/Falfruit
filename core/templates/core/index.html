@@ -109,15 +109,12 @@
     {% endfor %}
   </div>
 
-  <!-- Load More -->
-  <div id="loadMoreWrap" style="text-align:center;padding:1.5rem 0 0.5rem;display:none;">
-    <button type="button" id="loadMoreBtn" onclick="loadMoreProducts()"
-      style="padding:0.7rem 2.2rem;border:2px solid var(--primary);background:transparent;color:var(--primary);border-radius:100px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:background 0.18s,color 0.18s;"
-      onmouseover="this.style.background='var(--primary)';this.style.color='#fff';"
-      onmouseout="this.style.background='transparent';this.style.color='var(--primary)';">
-      Load More
+  <!-- Show All / Collapse -->
+  <div id="loadMoreWrap" style="display:none;text-align:center;padding:1.25rem 1rem 0.25rem;">
+    <button type="button" id="loadMoreBtn" data-mode="expand" onclick="toggleShowAll()" class="lm-toggle-btn">
+      <span id="loadMoreLabel">Show All Products</span>
+      <svg id="loadMoreChevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.25s;flex-shrink:0;"><polyline points="6 9 12 15 18 9"></polyline></svg>
     </button>
-    <p id="loadMoreCount" style="margin:0.4rem 0 0;font-size:0.78rem;color:var(--muted);"></p>
   </div>
 </section>
 

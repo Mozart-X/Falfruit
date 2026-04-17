@@ -31,6 +31,30 @@ html { scroll-behavior: smooth; }
 /* Screen-reader only — keeps text for SEO/a11y but visually hidden */
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
+/* Show All / Collapse button */
+.lm-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.6rem;
+  border: 1.5px solid rgba(11,77,46,0.28);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--primary, #0b4d2e);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.01em;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+}
+.lm-toggle-btn:hover {
+  background: var(--primary, #0b4d2e);
+  color: #fff;
+  border-color: var(--primary, #0b4d2e);
+}
+.lm-toggle-btn:hover svg { stroke: #fff; }
+.lm-toggle-btn[data-mode="collapse"] svg { transform: rotate(180deg); }
+
 /* Firefox scrollbar — thin + green tinted */
 * { scrollbar-width: thin; scrollbar-color: rgba(13,92,54,0.3) transparent; }
 /* Chrome/Safari/Edge scrollbar */

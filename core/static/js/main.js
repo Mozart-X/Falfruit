@@ -1041,8 +1041,8 @@ async function filterProducts(cat, btn) {
   }
 
   if (productCache[cat]) {
-    renderProducts(productCache[cat]); // renderProducts resets _shownCount internally
-    _applyPageLimit();
+    renderProducts(productCache[cat]); // renderProducts resets _allExpanded internally
+    _applyPageLimit();                 // apply limit after new cards are in DOM
     applyViewMode();
   }
   grid.style.opacity = "1";
@@ -1081,9 +1081,9 @@ function filterProductsBySearch() {
     });
     document.getElementById("loadMoreWrap") && (document.getElementById("loadMoreWrap").style.display = "none");
   } else {
-    // No search active — reset to pagination
+    // No search active — reset to show/collapse state
     cards.forEach(card => { card.dataset.searchHidden = "0"; });
-    _shownCount = PAGE_SIZE;
+    _allExpanded = false;
     _applyPageLimit();
   }
 
@@ -1101,7 +1101,7 @@ function filterProductsBySearch() {
 }
 
 function renderProducts(products) {
-  _shownCount = PAGE_SIZE; // reset pagination on every category render
+  _allExpanded = false; // reset on every category render
   const grid = document.getElementById("productsGrid");
   if (!products.length) {
     grid.innerHTML = `<div class="search-empty" style="grid-column:1/-1"><p class="search-empty-emoji">🍃</p><p class="search-empty-title">Not in season just yet</p><p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p></div>`;
@@ -1140,7 +1140,7 @@ function renderProducts(products) {
       </div>
     `;
   }).join("");
-  // Apply Load More pagination now that new cards are in the DOM
+  // Apply show/collapse limit now that new cards are in the DOM
   _applyPageLimit();
 }
 
@@ -1223,66 +1223,76 @@ function toggleViewMode() {
   try { localStorage.setItem("falfruit_view", viewMode); } catch(_) {}
 }
 
-// ── LOAD MORE ─────────────────────────────────────────────────────────────
-// All products are in the DOM (SSR) — we just hide/show them in pages.
-// Also used after filterProducts() injects new cards via renderProducts().
+// ── SHOW ALL / COLLAPSE ───────────────────────────────────────────────────
+// Shows PAGE_SIZE cards initially.
+// One button: "Show All X Products" → reveals all → becomes "Collapse".
 
-const PAGE_SIZE = 8;
-let _shownCount = 0;   // how many product cards are currently revealed
+const PAGE_SIZE  = 8;
+let _allExpanded = false;   // true = all cards shown
 
-function _getVisibleCards() {
-  // Cards matched by the current filter (display !== 'none' from category/search filter)
-  return Array.from(document.querySelectorAll("#productsGrid .product-card"));
-}
-
-function _updateLoadMore() {
-  const wrap    = document.getElementById("loadMoreWrap");
-  const countEl = document.getElementById("loadMoreCount");
-  if (!wrap) return;
-
-  const all     = _getVisibleCards();
-  const total   = all.length;
-  const hidden  = all.slice(_shownCount).filter(c => c.dataset.lmHidden === "1").length;
-
-  if (hidden > 0) {
-    wrap.style.display = "block";
-    if (countEl) countEl.textContent = `Showing ${_shownCount} of ${total} products`;
-  } else {
-    wrap.style.display = "none";
-    if (countEl) countEl.textContent = "";
-  }
+function _getPaginableCards() {
+  // Cards not hidden by search
+  return Array.from(document.querySelectorAll("#productsGrid .product-card"))
+    .filter(c => c.dataset.searchHidden !== "1");
 }
 
 function _applyPageLimit() {
-  // Only paginate cards not hidden by search
-  const cards      = _getVisibleCards();
-  const pageable   = cards.filter(c => c.dataset.searchHidden !== "1");
-  let shown = 0;
-  pageable.forEach(card => {
-    if (shown < _shownCount) {
-      card.style.display    = "";
-      card.dataset.lmHidden = "0";
-      shown++;
-    } else {
-      card.style.display    = "none";
-      card.dataset.lmHidden = "1";
-    }
-  });
-  _updateLoadMore();
+  const cards = _getPaginableCards();
+  const total = cards.length;
+  const wrap  = document.getElementById("loadMoreWrap");
+  const btn   = document.getElementById("loadMoreBtn");
+  const lbl   = document.getElementById("loadMoreLabel");
+
+  if (total <= PAGE_SIZE) {
+    // All cards fit — no button needed
+    cards.forEach(c => { c.style.display = ""; c.dataset.lmHidden = "0"; });
+    if (wrap) wrap.style.display = "none";
+    return;
+  }
+
+  if (_allExpanded) {
+    cards.forEach(c => { c.style.display = ""; c.dataset.lmHidden = "0"; });
+    if (wrap) wrap.style.display = "block";
+    if (btn)  btn.dataset.mode = "collapse";
+    if (lbl)  lbl.textContent  = "Collapse";
+  } else {
+    cards.forEach((c, i) => {
+      const hide = i >= PAGE_SIZE;
+      c.style.display    = hide ? "none" : "";
+      c.dataset.lmHidden = hide ? "1" : "0";
+    });
+    if (wrap) wrap.style.display = "block";
+    if (btn)  btn.dataset.mode = "expand";
+    if (lbl)  lbl.textContent  = `Show All ${total} Products`;
+  }
 }
 
-function loadMoreProducts() {
-  _shownCount += PAGE_SIZE;
+function toggleShowAll() {
+  const btn  = document.getElementById("loadMoreBtn");
+  const mode = btn ? btn.dataset.mode : "expand";
+  _allExpanded = (mode === "expand");
   _applyPageLimit();
-  observeFadeIns();
+  if (_allExpanded) {
+    observeFadeIns();
+  } else {
+    // Collapsed — scroll up to products section smoothly
+    const sec = document.getElementById("products");
+    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
-window.loadMoreProducts = loadMoreProducts;
+window.toggleShowAll = toggleShowAll;
+
+// Called by renderProducts (AJAX category switch) to reset state
+function _resetPageLimit() {
+  _allExpanded = false;
+  _applyPageLimit();
+}
 
 // ── INIT ──────────────────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   updateCartUI();
-  _shownCount = PAGE_SIZE;
+  _allExpanded = false;
   _applyPageLimit();
   observeFadeIns();
   attachPhoneCounter("co-phone");
