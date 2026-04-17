@@ -274,46 +274,30 @@
 
 <!-- ── OUR SOCIALS ──────────────────────────────────────────────────────────── -->
 {% if settings.facebook_url or settings.instagram_url or settings.tiktok_url %}
-<section class="about-socials-section">
-  <div class="about-socials-inner">
-    <div class="section-label" style="color:rgba(255,255,255,0.6);">Stay Connected</div>
-    <h2 class="section-title" style="color:#fff;">Our Socials</h2>
-    <p class="about-socials-sub">Follow us for daily freshness updates, offers, and behind-the-scenes moments.</p>
-    <div class="about-socials-grid">
+<section class="about-socials">
+  <div class="about-socials__inner">
+    <div class="about-socials__copy">
+      <span class="section-eyebrow">Stay Connected</span>
+      <h2 class="about-heading">Follow the harvest</h2>
+      <p class="about-socials__lede">Daily arrivals, seasonal picks, and a behind-the-scenes look at how we bring the freshest fruits from farm to door.</p>
+    </div>
+    <div class="about-socials__links">
       {% if settings.facebook_url %}
-      <a href="{{ settings.facebook_url }}" target="_blank" rel="noopener" class="about-social-card">
-        <div class="asc-icon-wrap asc-fb">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="28" height="28"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
-        </div>
-        <div class="asc-label">Facebook</div>
-        <div class="asc-handle">@{{ settings.company_name }}</div>
-        <div class="asc-arrow">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </div>
+      <a href="{{ settings.facebook_url }}" target="_blank" rel="noopener" class="about-social" aria-label="Facebook">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
+        <span>Facebook</span>
       </a>
       {% endif %}
       {% if settings.instagram_url %}
-      <a href="{{ settings.instagram_url }}" target="_blank" rel="noopener" class="about-social-card">
-        <div class="asc-icon-wrap asc-ig">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="28" height="28"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
-        </div>
-        <div class="asc-label">Instagram</div>
-        <div class="asc-handle">@{{ settings.company_name|lower }}</div>
-        <div class="asc-arrow">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </div>
+      <a href="{{ settings.instagram_url }}" target="_blank" rel="noopener" class="about-social" aria-label="Instagram">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+        <span>Instagram</span>
       </a>
       {% endif %}
       {% if settings.tiktok_url %}
-      <a href="{{ settings.tiktok_url }}" target="_blank" rel="noopener" class="about-social-card">
-        <div class="asc-icon-wrap asc-tt">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="28" height="28"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/></svg>
-        </div>
-        <div class="asc-label">TikTok</div>
-        <div class="asc-handle">@{{ settings.company_name|lower }}</div>
-        <div class="asc-arrow">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </div>
+      <a href="{{ settings.tiktok_url }}" target="_blank" rel="noopener" class="about-social" aria-label="TikTok">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/></svg>
+        <span>TikTok</span>
       </a>
       {% endif %}
     </div>
