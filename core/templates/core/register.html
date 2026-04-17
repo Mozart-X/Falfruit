@@ -15,7 +15,7 @@
       {% if settings.logo %}
         <img src="{{ settings.logo.url }}" alt="{{ settings.logo_alt_text }}" class="auth-logo"/>
       {% endif %}
-      <span>{{ settings.company_name }}</span>
+      <span class="auth-brand-name">{{ settings.company_name }}</span>
     </a>
 
     <h1 class="auth-title">Create your account</h1>
@@ -35,24 +35,23 @@
                  placeholder="e.g. Ram Sharma" required autocomplete="name" autofocus/>
         </div>
         <div class="auth-field">
-          <label for="id_phone">Phone Number <span class="auth-req">*</span></label>
-          <div style="display:flex;gap:0.5rem;">
-            <select id="id_country_code" name="country_code"
-                    style="flex:0 0 42%;padding:0.6rem 0.4rem;border:1px solid rgba(11,77,46,0.25);border-radius:8px;background:#fff;font-size:0.88rem;">
-              {% include "core/_country_codes.html" %}
-            </select>
-            <input type="tel" id="id_phone" name="phone" placeholder="e.g. 9841234567"
-                   value="{{ form_data.phone|default:'' }}" style="flex:1;"
-                   required inputmode="numeric" autocomplete="tel" maxlength="15"/>
-          </div>
-          <span class="auth-hint">Select your country code — defaults to Nepal (+977).</span>
+          <label for="id_email">Email <span class="auth-opt">(optional)</span></label>
+          <input type="email" id="id_email" name="email" value="{{ form_data.email|default:'' }}"
+                 placeholder="e.g. ram@email.com" autocomplete="email"/>
         </div>
       </div>
 
       <div class="auth-field">
-        <label for="id_email">Email Address <span class="auth-opt">(optional)</span></label>
-        <input type="email" id="id_email" name="email" value="{{ form_data.email|default:'' }}"
-               placeholder="e.g. ram@email.com" autocomplete="email"/>
+        <label for="id_phone">Phone Number <span class="auth-req">*</span></label>
+        <div class="auth-phone-row">
+          <select id="id_country_code" name="country_code" class="auth-cc-select">
+            {% include "core/_country_codes.html" %}
+          </select>
+          <input type="tel" id="id_phone" name="phone" placeholder="e.g. 9841234567"
+                 value="{{ form_data.phone|default:'' }}" class="auth-phone-input"
+                 required inputmode="numeric" autocomplete="tel" maxlength="15"/>
+        </div>
+        <span class="auth-hint">Select country code — defaults to Nepal (+977).</span>
       </div>
 
       <div class="auth-field">
