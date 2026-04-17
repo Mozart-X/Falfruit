@@ -558,13 +558,22 @@ def about(request):
     if ctx is None:
         about_page = AboutPage.load()
         about_images = list(about_page.images.order_by("order"))
-        sample_products = list(
-            Product.objects.filter(is_active=True, badge="fresh").select_related("category")[:4]
+        # Marquee feed — pull up to 24 active products for the scrolling strip.
+        # Prioritise "fresh"-badged items, then top up with other actives.
+        fresh_qs = (
+            Product.objects.filter(is_active=True, badge="fresh")
+            .only("id", "name", "emoji", "image", "slug")
         )
-        if not sample_products:
-            sample_products = list(
-                Product.objects.filter(is_active=True).select_related("category")[:4]
+        sample_products = list(fresh_qs[:24])
+        if len(sample_products) < 12:
+            needed = 24 - len(sample_products)
+            existing_ids = {p.id for p in sample_products}
+            fill_qs = (
+                Product.objects.filter(is_active=True)
+                .exclude(id__in=existing_ids)
+                .only("id", "name", "emoji", "image", "slug")[:needed]
             )
+            sample_products.extend(list(fill_qs))
         testimonials = list(Testimonial.objects.filter(is_active=True))
         ctx = {
             "about": about_page,
