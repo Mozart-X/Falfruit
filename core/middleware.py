@@ -141,8 +141,15 @@ class PublicCacheHeadersMiddleware:
         if "Cache-Control" in response:
             return response
 
-        # Public HTML pages — fast from CDN, quick to refresh
+        # Home page has auth-dependent content (nav, cart button, data-logged-in)
+        # — browser cache only (no CDN) to avoid Cloudflare serving a logged-in
+        # version to anonymous visitors (and to prevent stale hero-video data).
+        if path == "/":
+            response["Cache-Control"] = "private, max-age=0, must-revalidate"
+            return response
+
+        # Other public HTML pages — fast from CDN, quick to refresh
         response["Cache-Control"] = (
-            "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+            "public, max-age=120, s-maxage=300, stale-while-revalidate=3600"
         )
         return response

@@ -1041,7 +1041,8 @@ async function filterProducts(cat, btn) {
   }
 
   if (productCache[cat]) {
-    renderProducts(productCache[cat]);
+    renderProducts(productCache[cat]); // renderProducts resets _shownCount internally
+    _applyPageLimit();
     applyViewMode();
   }
   grid.style.opacity = "1";
@@ -1049,40 +1050,63 @@ async function filterProducts(cat, btn) {
 }
 
 function filterProductsBySearch() {
-  const query = document.getElementById("productSearch").value.toLowerCase();
-  // Use data-slug attribute (not textContent) to match data-category on cards
-  const activeTab = document.querySelector(".filter-tab.active");
-  const catSlug = (activeTab && activeTab.dataset.slug) ? activeTab.dataset.slug : "all";
-  const cards = document.querySelectorAll("#productsGrid .product-card");
+  const query      = document.getElementById("productSearch").value.toLowerCase().trim();
+  const activeTab  = document.querySelector(".filter-tab.active");
+  const catSlug    = (activeTab && activeTab.dataset.slug) ? activeTab.dataset.slug : "all";
+  const cards      = Array.from(document.querySelectorAll("#productsGrid .product-card"));
+  const isSearching = query.length > 0;
 
+  // When searching: show ALL matches (bypass pagination).
+  // When not searching: re-apply pagination limit.
   let visibleCount = 0;
   cards.forEach(card => {
-    const name = card.dataset.name || "";
+    const name     = card.dataset.name || "";
     const category = card.dataset.category || "";
-    const matchesQuery = name.includes(query);
-    const matchesCat = (catSlug === "all" || category === catSlug);
-    const visible = matchesQuery && matchesCat;
-    card.style.display = visible ? "flex" : "none";
-    if (visible) visibleCount++;
+    const matchesQuery = !isSearching || name.includes(query);
+    const matchesCat   = (catSlug === "all" || category === catSlug);
+    const match        = matchesQuery && matchesCat;
+    card.dataset.searchHidden = match ? "0" : "1";
+    if (match) visibleCount++;
   });
 
-  // Remove any previous empty state, then inject if nothing is visible
+  if (isSearching) {
+    // Show all search-matched cards, ignore pagination
+    cards.forEach(card => {
+      if (card.dataset.searchHidden === "0") {
+        card.style.display   = "";
+        card.dataset.lmHidden = "0";
+      } else {
+        card.style.display = "none";
+      }
+    });
+    document.getElementById("loadMoreWrap") && (document.getElementById("loadMoreWrap").style.display = "none");
+  } else {
+    // No search active — reset to pagination
+    cards.forEach(card => { card.dataset.searchHidden = "0"; });
+    _shownCount = PAGE_SIZE;
+    _applyPageLimit();
+  }
+
+  // Empty state
   const grid = document.getElementById("productsGrid");
   const prev = grid.querySelector(".search-empty");
   if (prev) prev.remove();
   if (visibleCount === 0 && cards.length > 0) {
-    const el = document.createElement("div");
-    el.className = "search-empty";
+    const el       = document.createElement("div");
+    el.className   = "search-empty";
     el.style.gridColumn = "1/-1";
-    el.innerHTML = `<p class="search-empty-emoji">🍃</p><p class="search-empty-title">Not in season just yet</p><p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p>`;
+    el.innerHTML   = `<p class="search-empty-emoji">🍃</p><p class="search-empty-title">Not in season just yet</p><p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p>`;
     grid.appendChild(el);
   }
 }
 
 function renderProducts(products) {
+  _shownCount = PAGE_SIZE; // reset pagination on every category render
   const grid = document.getElementById("productsGrid");
   if (!products.length) {
     grid.innerHTML = `<div class="search-empty" style="grid-column:1/-1"><p class="search-empty-emoji">🍃</p><p class="search-empty-title">Not in season just yet</p><p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p></div>`;
+    const wrap = document.getElementById("loadMoreWrap");
+    if (wrap) wrap.style.display = "none";
     return;
   }
   grid.innerHTML = products.map(p => {
@@ -1116,6 +1140,8 @@ function renderProducts(products) {
       </div>
     `;
   }).join("");
+  // Apply Load More pagination now that new cards are in the DOM
+  _applyPageLimit();
 }
 
 // ── FADE IN OBSERVER ──────────────────────────────────────────────────────
@@ -1197,9 +1223,67 @@ function toggleViewMode() {
   try { localStorage.setItem("falfruit_view", viewMode); } catch(_) {}
 }
 
+// ── LOAD MORE ─────────────────────────────────────────────────────────────
+// All products are in the DOM (SSR) — we just hide/show them in pages.
+// Also used after filterProducts() injects new cards via renderProducts().
+
+const PAGE_SIZE = 8;
+let _shownCount = 0;   // how many product cards are currently revealed
+
+function _getVisibleCards() {
+  // Cards matched by the current filter (display !== 'none' from category/search filter)
+  return Array.from(document.querySelectorAll("#productsGrid .product-card"));
+}
+
+function _updateLoadMore() {
+  const wrap    = document.getElementById("loadMoreWrap");
+  const countEl = document.getElementById("loadMoreCount");
+  if (!wrap) return;
+
+  const all     = _getVisibleCards();
+  const total   = all.length;
+  const hidden  = all.slice(_shownCount).filter(c => c.dataset.lmHidden === "1").length;
+
+  if (hidden > 0) {
+    wrap.style.display = "block";
+    if (countEl) countEl.textContent = `Showing ${_shownCount} of ${total} products`;
+  } else {
+    wrap.style.display = "none";
+    if (countEl) countEl.textContent = "";
+  }
+}
+
+function _applyPageLimit() {
+  // Only paginate cards not hidden by search
+  const cards      = _getVisibleCards();
+  const pageable   = cards.filter(c => c.dataset.searchHidden !== "1");
+  let shown = 0;
+  pageable.forEach(card => {
+    if (shown < _shownCount) {
+      card.style.display    = "";
+      card.dataset.lmHidden = "0";
+      shown++;
+    } else {
+      card.style.display    = "none";
+      card.dataset.lmHidden = "1";
+    }
+  });
+  _updateLoadMore();
+}
+
+function loadMoreProducts() {
+  _shownCount += PAGE_SIZE;
+  _applyPageLimit();
+  observeFadeIns();
+}
+
+window.loadMoreProducts = loadMoreProducts;
+
 // ── INIT ──────────────────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   updateCartUI();
+  _shownCount = PAGE_SIZE;
+  _applyPageLimit();
   observeFadeIns();
   attachPhoneCounter("co-phone");
   attachPhoneCounter("fb-phone");

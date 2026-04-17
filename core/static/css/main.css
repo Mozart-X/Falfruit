@@ -28,6 +28,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 a, button, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 html { scroll-behavior: smooth; }
+/* Screen-reader only — keeps text for SEO/a11y but visually hidden */
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
 /* Firefox scrollbar — thin + green tinted */
 * { scrollbar-width: thin; scrollbar-color: rgba(13,92,54,0.3) transparent; }

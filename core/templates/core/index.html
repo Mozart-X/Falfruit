@@ -48,8 +48,9 @@
   <div class="products-header">
     <div class="products-header-title">
       <div class="section-label">Fresh Selection</div>
-      <h2 class="section-title">Our Fresh Fruits — Delivered Across Kathmandu, Nepal</h2>
-      <p class="section-sub">Shop premium seasonal fruits from {{ settings.company_name }} Nepal — farm-sourced, hand-picked, and delivered same-day across the Kathmandu valley.</p>
+      <h2 class="section-title">Our Products</h2>
+      {# SEO keywords kept for crawlers, visually hidden #}
+      <span class="sr-only">Fresh fruits delivered across Kathmandu, Nepal — farm-sourced and hand-picked by {{ settings.company_name }}.</span>
     </div>
 
     <div class="search-container">
@@ -70,7 +71,7 @@
       </button>
     </div>
   </div>
-  <div class="products-grid" id="productsGrid">
+  <div class="products-grid" id="productsGrid" data-page-size="8">
     {% for p in products %}
       <div class="product-card fade-in {% if not p.is_available %}out-of-stock{% endif %}" data-name="{{ p.name|lower }}" data-category="{{ p.category.slug|default:'all' }}">
         <a href="/products/{{ p.slug }}/" class="product-card-img-link">
@@ -106,6 +107,17 @@
         <p class="search-empty-sub">We don't have that one right now — but our shelves change daily. Try something else or check back soon.</p>
       </div>
     {% endfor %}
+  </div>
+
+  <!-- Load More -->
+  <div id="loadMoreWrap" style="text-align:center;padding:1.5rem 0 0.5rem;display:none;">
+    <button type="button" id="loadMoreBtn" onclick="loadMoreProducts()"
+      style="padding:0.7rem 2.2rem;border:2px solid var(--primary);background:transparent;color:var(--primary);border-radius:100px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:background 0.18s,color 0.18s;"
+      onmouseover="this.style.background='var(--primary)';this.style.color='#fff';"
+      onmouseout="this.style.background='transparent';this.style.color='var(--primary)';">
+      Load More
+    </button>
+    <p id="loadMoreCount" style="margin:0.4rem 0 0;font-size:0.78rem;color:var(--muted);"></p>
   </div>
 </section>
 
@@ -167,8 +179,8 @@
       <a href="/contact/" class="discovery-item-premium">
         <div class="discovery-icon-ph">📍</div>
         <div class="discovery-body-ph">
-          <h3>Our Kathmandu Branches</h3>
-          <p>Visit our fruit shop locations across Kathmandu or contact us for bulk orders.</p>
+          <h3>Branches &amp; Locations</h3>
+          <p>Find us in-store or reach out for bulk and wholesale orders.</p>
         </div>
         <div class="discovery-arrow-ph">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
@@ -178,8 +190,8 @@
       <a href="/info/" class="discovery-item-premium">
         <div class="discovery-icon-ph">🚚</div>
         <div class="discovery-body-ph">
-          <h3>Delivery Info & FAQ</h3>
-          <p>Fresh fruit delivery timing across Kathmandu, coverage areas, and our return policies.</p>
+          <h3>Delivery &amp; FAQ</h3>
+          <p>Delivery timings, coverage areas, return policy, and common questions answered.</p>
         </div>
         <div class="discovery-arrow-ph">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
