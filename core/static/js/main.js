@@ -744,8 +744,21 @@ function removeCartItem(idx) {
   updateCartUI();
 }
 
+function _resetCartSuccessView() {
+  const success   = document.getElementById("cart-order-success");
+  const itemsList = document.getElementById("cart-items-list");
+  const footer    = document.querySelector(".cart-footer");
+  if (success && success.style.display === "block") {
+    success.style.display = "none";
+    if (itemsList) itemsList.style.display = "";
+    if (footer)    footer.style.display    = "";
+  }
+}
+
 function toggleCart(forceOpen) {
   const drawer = document.getElementById("cart-drawer");
+  const willOpen = forceOpen === true || (forceOpen === undefined && !drawer.classList.contains("open"));
+  if (willOpen) _resetCartSuccessView();
   if (forceOpen === true) {
     drawer.classList.add("open");
     lockBodyScroll();
@@ -841,16 +854,28 @@ async function submitOrderDirectly() {
        return;
     }
 
-    showToast("Order placed successfully!", "premium");
     clearCart();
     cart = [];
     updateCartUI();
-    toggleCart(false);
-    
-    if (resData.order_code) {
-        window.location.href = `/orders/${resData.order_code}/`;
+
+    // Show inline green-tick success in the cart drawer (stay open)
+    const footer    = document.querySelector(".cart-footer");
+    const itemsList = document.getElementById("cart-items-list");
+    const success   = document.getElementById("cart-order-success");
+    const codeEl    = document.getElementById("cart-order-success-code");
+    const trackLink = document.getElementById("cart-order-success-track");
+    if (success) {
+      if (codeEl && resData.order_code) codeEl.textContent = `Order #${resData.order_code}`;
+      if (trackLink && resData.order_code) trackLink.href  = `/orders/${resData.order_code}/`;
+      if (itemsList) itemsList.style.display = "none";
+      if (footer)    footer.style.display    = "none";
+      success.style.display = "block";
+      showToast("Order placed successfully!", "premium");
     } else {
-        window.location.href = "/dashboard/";
+      showToast("Order placed successfully!", "premium");
+      toggleCart(false);
+      if (resData.order_code) window.location.href = `/orders/${resData.order_code}/`;
+      else                    window.location.href = "/dashboard/";
     }
   } catch (_) {
     showToast("Network error. Could not place order.", "error");

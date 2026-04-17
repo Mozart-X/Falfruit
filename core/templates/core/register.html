@@ -36,10 +36,16 @@
         </div>
         <div class="auth-field">
           <label for="id_phone">Phone Number <span class="auth-req">*</span></label>
-          <input type="tel" id="id_phone" name="phone" placeholder="e.g. 9841234567"
-                 value="{{ form_data.phone|default:'' }}"
-                 required inputmode="numeric" autocomplete="tel" maxlength="15"/>
-          <span class="auth-hint">10 digits, no country code (we'll handle +977)</span>
+          <div style="display:flex;gap:0.5rem;">
+            <select id="id_country_code" name="country_code"
+                    style="flex:0 0 42%;padding:0.6rem 0.4rem;border:1px solid rgba(11,77,46,0.25);border-radius:8px;background:#fff;font-size:0.88rem;">
+              {% include "core/_country_codes.html" %}
+            </select>
+            <input type="tel" id="id_phone" name="phone" placeholder="e.g. 9841234567"
+                   value="{{ form_data.phone|default:'' }}" style="flex:1;"
+                   required inputmode="numeric" autocomplete="tel" maxlength="15"/>
+          </div>
+          <span class="auth-hint">Select your country code — defaults to Nepal (+977).</span>
         </div>
       </div>
 
@@ -91,5 +97,11 @@ function togglePw(id, btn) {
   inp.type = inp.type === 'password' ? 'text' : 'password';
   btn.textContent = inp.type === 'password' ? '👁' : '🙈';
 }
+// Default country code to Nepal (+977) — keep previous selection if form re-rendered after error
+(function(){
+  var sel = document.getElementById('id_country_code');
+  var prev = "{{ form_data.country_code|default:'' }}";
+  if (sel) sel.value = prev || "+977";
+})();
 </script>
 {% endblock %}

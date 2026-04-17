@@ -271,22 +271,31 @@ def feedback_api(request):
 
     try:
         data    = json.loads(request.body)
-        name    = (data.get("name") or "").strip()
-        phone   = (data.get("phone") or "").strip()
         stars   = int(data.get("stars") or 5)
         message = (data.get("message") or "").strip()
 
+        # Prefer auth data over posted fields for logged-in users — prevents dumb re-entry
+        if request.user.is_authenticated:
+            name  = (request.user.get_full_name() or request.user.username).strip()
+            try:
+                phone = request.user.profile.phone or request.user.username
+            except UserProfile.DoesNotExist:
+                phone = request.user.username
+        else:
+            name  = (data.get("name") or "").strip()
+            phone = (data.get("phone") or "").strip()
+
         if not name or not phone or not message:
             return JsonResponse({"error": "Name, phone and message are required."}, status=400)
-        if len(_clean_phone(phone)) != 10:
-            return JsonResponse({"error": "Phone number must be exactly 10 digits."}, status=400)
+        if len(_clean_phone(phone)) < 7:
+            return JsonResponse({"error": "Invalid phone number."}, status=400)
         if stars not in range(1, 6):
             return JsonResponse({"error": "Invalid star rating."}, status=400)
         if _is_jibberish(message):
             return JsonResponse({"error": "Please write a genuine review (at least 3 meaningful words)."}, status=400)
 
         FeedbackSubmission.objects.create(
-            name=name, phone=phone, stars=stars, message=message
+            name=name[:80], phone=phone[:20], stars=stars, message=message
         )
         return JsonResponse({"success": True})
     except (json.JSONDecodeError, ValueError, TypeError):
@@ -307,9 +316,10 @@ def login_view(request):
         action = request.POST.get("action", "login")
 
         if action == "login":
-            ip         = _get_client_ip(request)
-            identifier = request.POST.get("identifier", "").strip()
-            password   = request.POST.get("password", "")
+            ip           = _get_client_ip(request)
+            identifier   = request.POST.get("identifier", "").strip()
+            country_code = (request.POST.get("country_code") or "+977").strip()
+            password     = request.POST.get("password", "")
 
             # IP-level rate limit: 15 attempts per 15 minutes
             if not _rate_check(f"rl_login_ip_{ip}", 15, 900):
@@ -322,11 +332,21 @@ def login_view(request):
                 error = "Too many attempts for this account. Please try again in 15 minutes."
                 return render(request, "core/login.html", {"error": error, "form_identifier": identifier})
 
-            # Try phone number first (username = cleaned digits), then email lookup
+            # Try phone number first (username = cleaned digits), then email lookup.
+            # Country code only applies when the identifier looks like a phone (no '@').
             user = None
             clean_id = re.sub(r"\D", "", identifier)
-            if clean_id:
-                user = authenticate(request, username=clean_id, password=password)
+            if clean_id and "@" not in identifier:
+                # Nepal: keep existing 10-digit behaviour. Others: prefix country code digits.
+                if country_code == "+977":
+                    phone_username = _normalize_phone(identifier)
+                else:
+                    cc_digits      = re.sub(r"\D", "", country_code)
+                    phone_username = cc_digits + clean_id if not clean_id.startswith(cc_digits) else clean_id
+                user = authenticate(request, username=phone_username, password=password)
+                # Fallback: try the raw cleaned digits too (covers legacy accounts)
+                if not user:
+                    user = authenticate(request, username=clean_id, password=password)
             if not user:
                 try:
                     u = User.objects.get(email__iexact=identifier)
@@ -374,21 +394,34 @@ def register_view(request):
     form_data = {}
 
     if request.method == "POST":
-        name      = request.POST.get("name", "").strip()
-        phone_raw = request.POST.get("phone", "").strip()
-        phone     = _normalize_phone(phone_raw)
+        name         = request.POST.get("name", "").strip()
+        phone_raw    = request.POST.get("phone", "").strip()
+        country_code = (request.POST.get("country_code") or "+977").strip()
+        if not country_code.startswith("+"):
+            country_code = "+" + re.sub(r"\D", "", country_code)
+        cc_digits    = re.sub(r"\D", "", country_code)
+        # Nepal keeps the 10-digit username for backward compatibility;
+        # other countries use <cc><digits> as the unique username.
+        phone_local  = re.sub(r"\D", "", phone_raw)
+        if country_code == "+977":
+            phone_username = _normalize_phone(phone_raw)
+        else:
+            phone_username = cc_digits + phone_local
         email     = request.POST.get("email", "").strip()
         address   = request.POST.get("address", "").strip()
         password  = request.POST.get("password", "")
         password2 = request.POST.get("password2", "")
 
-        form_data = {"name": name, "email": email, "address": address, "phone": phone_raw}
+        form_data = {"name": name, "email": email, "address": address,
+                     "phone": phone_raw, "country_code": country_code}
 
         if not name:
             error = "Full name is required."
-        elif len(phone) != 10:
-            error = "Please enter a valid 10-digit phone number (without country code)."
-        elif User.objects.filter(username=phone).exists():
+        elif country_code == "+977" and len(phone_username) != 10:
+            error = "Please enter a valid 10-digit Nepal phone number."
+        elif country_code != "+977" and (len(phone_local) < 6 or len(phone_local) > 14):
+            error = "Please enter a valid phone number for the selected country."
+        elif User.objects.filter(username=phone_username).exists():
             error = "An account with this phone number already exists. Please log in."
         elif len(password) < 8:
             error = "Password must be at least 8 characters long."
@@ -398,12 +431,17 @@ def register_view(request):
             error = "Passwords do not match."
         else:
             user = User.objects.create_user(
-                username=phone,
+                username=phone_username,
                 email=email,
                 password=password,
                 first_name=name,
             )
-            UserProfile.objects.create(user=user, phone=phone, address=address)
+            UserProfile.objects.create(
+                user=user,
+                phone=phone_username,
+                country_code=country_code,
+                address=address,
+            )
             login(request, user)
             return redirect("dashboard")
 
@@ -773,16 +811,25 @@ def contact(request):
                 return JsonResponse({"error": "Invalid request."}, status=400)
             return redirect("contact")
 
-        name    = (data.get("name") or "").strip()
-        email   = (data.get("email") or "").strip()
-        phone   = (data.get("phone") or "").strip()
         subject = (data.get("subject") or "").strip()
         message = (data.get("message") or "").strip()
 
+        if request.user.is_authenticated:
+            name  = (request.user.get_full_name() or request.user.username).strip()
+            email = request.user.email or ""
+            try:
+                phone = request.user.profile.phone or request.user.username
+            except UserProfile.DoesNotExist:
+                phone = request.user.username
+        else:
+            name  = (data.get("name") or "").strip()
+            email = (data.get("email") or "").strip()
+            phone = (data.get("phone") or "").strip()
+            if not email and not phone:
+                return JsonResponse({"error": "Please provide at least an email or phone number."}, status=400)
+
         if not name or not subject or not message:
             return JsonResponse({"error": "Name, subject, and message are required."}, status=400)
-        if not email and not phone:
-            return JsonResponse({"error": "Please provide at least an email or phone number."}, status=400)
 
         ContactMessage.objects.create(
             name=name[:100], email=email[:254],

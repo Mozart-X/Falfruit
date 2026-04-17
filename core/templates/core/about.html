@@ -318,8 +318,16 @@
     </div>
 
     <div class="feedback-form">
-      <input type="text"     id="fb-name"    class="fb-input" placeholder="Your name *" maxlength="80"/>
-      <input type="tel"      id="fb-phone"   class="fb-input" placeholder="Phone number *" maxlength="10" inputmode="numeric"/>
+      {% if user.is_authenticated %}
+        <input type="hidden" id="fb-name"  value="{{ user.get_full_name|default:user.username }}"/>
+        <input type="hidden" id="fb-phone" value="{{ user.profile.phone|default:user.username }}"/>
+        <p class="fb-logged-in-note" style="font-size:0.8rem;color:var(--muted);margin:0 0 0.4rem 0;">
+          Posting as <strong>{{ user.get_full_name|default:user.username }}</strong>.
+        </p>
+      {% else %}
+        <input type="text"   id="fb-name"  class="fb-input" placeholder="Your name *" maxlength="80"/>
+        <input type="tel"    id="fb-phone" class="fb-input" placeholder="Phone number *" maxlength="10" inputmode="numeric"/>
+      {% endif %}
       <textarea              id="fb-message" class="fb-input fb-textarea" placeholder="Your message *" rows="4" maxlength="600"></textarea>
       <button type="button" id="fb-submit-btn" class="btn-primary fb-submit" onclick="submitFeedback()" style="width:100%;border:none;cursor:pointer;justify-content:center;">
         Submit Review

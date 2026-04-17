@@ -123,6 +123,8 @@ class SiteSettings(models.Model):
                                          help_text="Include country code, no + or spaces. e.g. 9779800000000")
     facebook_url      = models.URLField(default="https://www.facebook.com/yourpage")
     instagram_url     = models.URLField(blank=True, default="")
+    tiktok_url        = models.URLField(blank=True, default="",
+                                         help_text="Full TikTok profile URL (e.g. https://www.tiktok.com/@falfruit).")
     phone_display     = models.CharField(max_length=30, default="+977 980-0000000")
     address           = models.CharField(max_length=200, default="Kathmandu, Nepal")
     email             = models.EmailField(blank=True, default="")
@@ -132,6 +134,10 @@ class SiteSettings(models.Model):
                                          default="Premium fresh produce delivered with care. Farm to table, the way it should be.")
     copyright_text    = models.CharField(max_length=200, default="© 2025 Falfruit. All rights reserved.")
     footer_note       = models.CharField(max_length=100, default="Made with 💚 for freshness lovers")
+    footer_logo       = models.ImageField(upload_to="logos/", blank=True, null=True,
+                                         help_text="Optional separate logo for the footer. If blank, the main logo is used.")
+    show_footer_logo_text = models.BooleanField(default=True,
+                                         help_text="Show the company name text next to the footer logo. Uncheck to show only the logo image.")
 
     # ── PROPERTIES ───────────────────────────────────────────────────────────
     @property
@@ -199,6 +205,7 @@ class SiteSettings(models.Model):
     def save(self, *args, **kwargs):
         field_configs = {
             'logo':         {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
+            'footer_logo':  {'max_size': (800, 800),   'quality': 90, 'force_jpeg': False},
             'favicon':      {'max_size': (512, 512),   'quality': 90, 'force_jpeg': False},
             'hero_image':   {'max_size': (1920, 1080), 'quality': 90, 'force_jpeg': False},
             'contact_hero': {'max_size': (1920, 1080), 'quality': 88, 'force_jpeg': True},
@@ -823,6 +830,8 @@ class UserProfile(models.Model):
     """Extended profile data for registered site users."""
     user          = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
     phone         = models.CharField(max_length=20, default="")
+    country_code  = models.CharField(max_length=8, default="+977",
+                        help_text="International dial code for the phone number, e.g. +977, +1, +91.")
     address       = models.CharField(max_length=300, blank=True, default="",
                         help_text="Legacy default address field.")
     delivery_zone = models.ForeignKey(

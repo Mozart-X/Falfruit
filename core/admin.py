@@ -143,14 +143,19 @@ class SiteSettingsAdmin(admin.ModelAdmin):
                 "address",
                 "facebook_url",
                 "instagram_url",
+                "tiktok_url",
             ),
         }),
 
         # ── Footer (collapsed) ────────────────────────────────────────────────
         ("⚠️ Footer Details — Dev only, do not touch", {
             "classes": ("collapse",),
-            "description": "Tagline, copyright line, and small footnote shown in the site footer.",
-            "fields": ("footer_tagline", "copyright_text", "footer_note"),
+            "description": "Footer logo, tagline, copyright line, and small footnote shown in the site footer.",
+            "fields": (
+                ("footer_logo", "footer_logo_preview"),
+                "show_footer_logo_text",
+                "footer_tagline", "copyright_text", "footer_note",
+            ),
         }),
 
         # ── SEO (collapsed) ───────────────────────────────────────────────────
@@ -174,7 +179,7 @@ class SiteSettingsAdmin(admin.ModelAdmin):
         }),
     )
 
-    readonly_fields = ("logo_preview", "site_warning")
+    readonly_fields = ("logo_preview", "footer_logo_preview", "site_warning")
 
     def site_warning(self, obj):
         return format_html(
@@ -213,6 +218,12 @@ class SiteSettingsAdmin(admin.ModelAdmin):
             return format_html('<img src="{}" style="height:48px; border-radius:4px;"/>', obj.logo.url)
         return "—"
     logo_preview.short_description = "Preview"
+
+    def footer_logo_preview(self, obj):
+        if obj.footer_logo:
+            return format_html('<img src="{}" style="height:48px; border-radius:4px; background:#0b4d2e; padding:4px;"/>', obj.footer_logo.url)
+        return "—"
+    footer_logo_preview.short_description = "Footer Logo Preview"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

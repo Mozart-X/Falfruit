@@ -40,10 +40,17 @@
 
         <div class="auth-field">
           <label for="id_identifier">Phone or Email</label>
-          <input type="text" id="id_identifier" name="identifier"
-                 placeholder="e.g. 9841234567 or name@email.com"
-                 value="{{ form_identifier }}"
-                 required autofocus autocomplete="username"/>
+          <div style="display:flex;gap:0.5rem;">
+            <select id="id_country_code" name="country_code"
+                    style="flex:0 0 42%;padding:0.6rem 0.4rem;border:1px solid rgba(11,77,46,0.25);border-radius:8px;background:#fff;font-size:0.88rem;">
+              {% include "core/_country_codes.html" %}
+            </select>
+            <input type="text" id="id_identifier" name="identifier"
+                   placeholder="Phone or email" style="flex:1;"
+                   value="{{ form_identifier }}"
+                   required autofocus autocomplete="username"/>
+          </div>
+          <span class="auth-hint" style="font-size:0.78rem;color:var(--muted);">Country code is ignored when signing in with email.</span>
         </div>
 
         <div class="auth-field">
@@ -120,5 +127,10 @@ function togglePw(id, btn) {
   inp.type = inp.type === 'password' ? 'text' : 'password';
   btn.textContent = inp.type === 'password' ? '👁' : '🙈';
 }
+// Default country code dropdown to Nepal
+(function(){
+  var sel = document.getElementById('id_country_code');
+  if (sel) sel.value = "+977";
+})();
 </script>
 {% endblock %}
