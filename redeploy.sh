@@ -35,10 +35,11 @@ ok "Dependencies up to date."
 
 # 3. Run migrations — auto-recover if DB is corrupted
 inf "Running migrations..."
-if ! $VENV/python "$APP/manage.py" migrate --noinput 2>&1 | grep -v "^No migrations"; then
+migrate_output=$($VENV/python "$APP/manage.py" migrate --noinput 2>&1 || true)
+if echo "$migrate_output" | grep -q "malformed\|DatabaseError\|OperationalError"; then
     echo "[!!] DB corrupted — rebuilding..."
     mv "$APP/db.sqlite3" "$APP/db.sqlite3.bak.$(date +%s)" 2>/dev/null || true
-    $VENV/python "$APP/manage.py" migrate --noinput 2>&1 | grep -v "^No migrations"
+    $VENV/python "$APP/manage.py" migrate --noinput 2>&1
     $VENV/python "$APP/manage.py" createsuperuser --noinput \
         --username admin --email chaulagainavishek14@gmail.com 2>/dev/null || true
     $VENV/python "$APP/manage.py" shell -c \
