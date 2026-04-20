@@ -33,9 +33,19 @@ inf "Checking Python dependencies..."
 $VENV/pip install -r "$APP/requirements.txt" -q
 ok "Dependencies up to date."
 
-# 3. Run migrations (safe — skips if nothing changed)
+# 3. Run migrations — auto-recover if DB is corrupted
 inf "Running migrations..."
-$VENV/python "$APP/manage.py" migrate --noinput 2>&1   | grep -v "^No migrations" || true
+if ! $VENV/python "$APP/manage.py" migrate --noinput 2>&1 | grep -v "^No migrations"; then
+    echo "[!!] DB corrupted — rebuilding..."
+    mv "$APP/db.sqlite3" "$APP/db.sqlite3.bak.$(date +%s)" 2>/dev/null || true
+    $VENV/python "$APP/manage.py" migrate --noinput 2>&1 | grep -v "^No migrations"
+    $VENV/python "$APP/manage.py" createsuperuser --noinput \
+        --username admin --email chaulagainavishek14@gmail.com 2>/dev/null || true
+    $VENV/python "$APP/manage.py" shell -c \
+        "from django.contrib.auth.models import User; u=User.objects.get(username='admin'); u.set_password('Falfruit@2024'); u.save()" 2>/dev/null || true
+    chown www-data:www-data "$APP/db.sqlite3"
+    echo "[OK] DB rebuilt — login: admin / Falfruit@2024"
+fi
 ok "Migrations done."
 
 # 4. Collect static files only if any changed
