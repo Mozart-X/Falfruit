@@ -524,28 +524,31 @@
   font-style: italic;
 }
 .about-marquee__track-wrap {
-  position: relative;
-  mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,1) 8%, rgba(0,0,0,1) 92%, transparent 100%);
+  mask-image:         linear-gradient(90deg, transparent 0%, rgba(0,0,0,1) 8%, rgba(0,0,0,1) 92%, transparent 100%);
 }
 .about-marquee__track {
   display: flex;
   flex-wrap: nowrap;
   width: max-content;
-  animation: aboutMarqueeScroll 50s linear infinite;
+  animation: aboutMarqueeScroll 40s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
 }
 .about-marquee:hover .about-marquee__track { animation-play-state: paused; }
 .about-marquee__copy {
   display: flex;
   flex-wrap: nowrap;
-  gap: 0.7rem;
-  padding-right: 0.7rem;   /* same as gap — keeps rhythm at the copy-join */
   flex-shrink: 0;
+  gap: 0.75rem;
+  padding-right: 0.75rem;
 }
 @keyframes aboutMarqueeScroll {
-  0%   { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
 }
 .about-chip {
   display: inline-flex;
@@ -848,39 +851,33 @@
   justify-content: center;
 }
 .about-social {
-  --brand: var(--green, #0b4d2e);
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
   padding: 0.68rem 1.2rem;
-  background: #fff;
-  border: 1px solid rgba(11,77,46,0.14);
   border-radius: 100px;
-  color: var(--text);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.9rem;
   font-weight: 600;
   letter-spacing: 0.005em;
   text-decoration: none;
+  color: #fff;
+  border: 1px solid transparent;
   transition: background 0.22s ease, color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, transform 0.18s ease;
 }
-.about-social svg { opacity: 0.8; transition: opacity 0.22s; }
-.about-social:hover {
-  color: #fff;
-  background: var(--brand);
-  border-color: transparent;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -10px var(--brand-shadow, rgba(0,0,0,0.25));
-}
-.about-social:hover svg { opacity: 1; }
+/* Default = brand colour */
+.about-social--fb { background: #1877f2; box-shadow: 0 6px 18px -8px rgba(24,119,242,0.5); }
+.about-social--ig { background: linear-gradient(135deg, #feda75 0%, #fa7e1e 20%, #d62976 45%, #962fbf 70%, #4f5bd5 100%); box-shadow: 0 6px 18px -8px rgba(225,48,108,0.45); }
+.about-social--tt { background: #010101; box-shadow: 0 6px 18px -8px rgba(0,0,0,0.45); }
 
-/* Brand-specific hover palettes */
-.about-social--fb { --brand: #1877f2; --brand-shadow: rgba(24,119,242,0.45); }
-.about-social--ig { --brand: #e1306c; --brand-shadow: rgba(225,48,108,0.4); }
-.about-social--ig:hover {
-  background: linear-gradient(135deg, #feda75 0%, #fa7e1e 20%, #d62976 45%, #962fbf 70%, #4f5bd5 100%);
+/* Hover = white pill with green border */
+.about-social:hover {
+  background: #fff !important;
+  color: var(--text);
+  border-color: rgba(11,77,46,0.18);
+  box-shadow: none;
+  transform: translateY(-2px);
 }
-.about-social--tt { --brand: #010101; --brand-shadow: rgba(0,0,0,0.5); }
 
 @media (max-width: 560px) {
   .about-socials { padding: 3.25rem 1.25rem; }

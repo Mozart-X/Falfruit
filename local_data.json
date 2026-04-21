@@ -1,0 +1,1794 @@
+[
+{
+  "model": "core.sitesettings",
+  "pk": 1,
+  "fields": {
+    "company_name": "Falfruit",
+    "company_tagline": "Premium Fresh Produce",
+    "logo": "logos/final.png",
+    "logo_alt_text": "Falfruit Logo",
+    "show_logo_image": true,
+    "show_logo_text": false,
+    "logo_pill_shape": false,
+    "favicon": "logos/favicon_HApfG5Y_GjUkCjb_SxTcDjk_kkoHU93_OqMHYwn_dg2Itid_hd5JdNd_5ZdFiSd_49tI4bk_N4_zbtpT1T.png",
+    "hero_badge_text": "Nepal's Freshest Choice",
+    "hero_headline": "Nature's Finest,Delivered Fresh",
+    "hero_headline_em": "Fresh",
+    "hero_description": "Premium fruits sourced from the best farms. We deliver freshness to your Door.",
+    "hero_cta_primary": "Shop Now",
+    "hero_cta_secondary": "About Us",
+    "hero_image": "hero/pexels-776549866-18985593.jpg",
+    "hero_video_enabled": true,
+    "stat_1_num": "",
+    "stat_1_label": "",
+    "stat_2_num": "",
+    "stat_2_label": "",
+    "stat_3_num": "",
+    "stat_3_label": "",
+    "marquee_text": "Fresh Daily · Delivery Available · Seasonal Specials",
+    "whatsapp_number": "9779768721591",
+    "facebook_url": "https://www.facebook.com/falfruitnepal/",
+    "instagram_url": "https://www.instagram.com/falfruit.nepal/",
+    "tiktok_url": "https://www.tiktok.com/@falfruit",
+    "phone_display": "+977 9768721591",
+    "address": "Kathmandu, Nepal",
+    "email": "mail.falfruit@gmail.com",
+    "footer_tagline": "Kathmandu, Nepal",
+    "copyright_text": "© 2026 Falfruit. All rights reserved.",
+    "footer_note": "Made with 💚 By Abhiii",
+    "footer_logo": "",
+    "show_footer_logo_text": true,
+    "meta_title": "Falfruit — Premium Fresh Produce",
+    "meta_description": "Premium fresh fruits delivered to your door in Kathmandu, Nepal.",
+    "meta_keywords": "fresh fruits, Kathmandu, Nepal, fruit delivery, Falfruit",
+    "contact_hero": "",
+    "info_hero": "",
+    "login_bg": "",
+    "ga4_measurement_id": "",
+    "enable_order_notifications": false,
+    "notification_emails": "",
+    "smtp_email": "",
+    "smtp_password": ""
+  }
+},
+{
+  "model": "core.category",
+  "pk": 7,
+  "fields": {
+    "name": "Fresh Fruits",
+    "slug": "fresh-fruits",
+    "order": 1,
+    "description": "",
+    "story": "",
+    "best_for": "",
+    "category_type": "local",
+    "is_organic": false,
+    "nutrition_note": "",
+    "hero_image": "",
+    "cover_image": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.category",
+  "pk": 8,
+  "fields": {
+    "name": "Apples",
+    "slug": "apples",
+    "order": 2,
+    "description": "",
+    "story": "",
+    "best_for": "",
+    "category_type": "local",
+    "is_organic": false,
+    "nutrition_note": "",
+    "hero_image": "",
+    "cover_image": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.category",
+  "pk": 9,
+  "fields": {
+    "name": "Dry Fruits",
+    "slug": "dry-fruits",
+    "order": 3,
+    "description": "",
+    "story": "",
+    "best_for": "",
+    "category_type": "local",
+    "is_organic": false,
+    "nutrition_note": "",
+    "hero_image": "",
+    "cover_image": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.category",
+  "pk": 10,
+  "fields": {
+    "name": "Seeds",
+    "slug": "seeds",
+    "order": 4,
+    "description": "",
+    "story": "",
+    "best_for": "",
+    "category_type": "local",
+    "is_organic": false,
+    "nutrition_note": "",
+    "hero_image": "",
+    "cover_image": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 12,
+  "fields": {
+    "name": "Banana",
+    "category": 7,
+    "image": "products/banana.jpg",
+    "emoji": "🍌",
+    "price": 204,
+    "unit": "dozen",
+    "description": "Farm-fresh and perfectly ripe, our bananas are sweet, creamy, and full of natural energy. Great for breakfast, smoothies, or a quick on-the-go snack.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 1,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "banana",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 47,
+  "fields": {
+    "name": "Bansilam",
+    "category": 10,
+    "image": "products/BANSHILAM.jpg",
+    "emoji": "",
+    "price": 600,
+    "unit": "kg",
+    "description": "A traditional Nepali seed valued for its nutritional richness and versatility. A quiet powerhouse — add it to your daily routine for a natural health boost.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 1,
+    "freshness_note": "Sourced this morning from Dhading",
+    "best_for": "juice, diet, kids, gym",
+    "product_type": "imported",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "bansilam",
+    "long_description": "Internal Server Errors (HTTP 500) are actually a \"good\" sign—it means your server is running, but something inside the Django code is crashing.\r\n\r\nSince you've moved code from your local machine to the VPS, the most common culprits are missing environment variables, database connection issues, or incorrect directory paths.",
+    "nutrition_info": "Step 1: Check the Logs (\r\nInternal Server Errors (HTTP 500) are actually a \"good\" sign—it means your server is running, but something inside the Django code is crashing.\r\n\r\nSince you've moved code from your local machine to the VPS, the most common culprits are missing environment variables, database connection issues, or incorrect directory paths.",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 36,
+  "fields": {
+    "name": "Black Raisin",
+    "category": 9,
+    "image": "products/pexels-freestockpro-12945019.jpg",
+    "emoji": "",
+    "price": 900,
+    "unit": "kg",
+    "description": "Sun-dried black raisins with a rich, concentrated sweetness and a soft, chewy texture. Perfect for baking, trail mix, or natural everyday snacking.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 1,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "black-raisin",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 31,
+  "fields": {
+    "name": "Dallo Apple",
+    "category": 8,
+    "image": "products/DALLO_APPLE.jpg",
+    "emoji": "🍎",
+    "price": 190,
+    "unit": "kg",
+    "description": "A Nepali mountain apple prized for its firm bite and balanced sweet-tart flavour. Freshly brought down from high-altitude orchards.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 1,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "dallo-apple",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 13,
+  "fields": {
+    "name": "Banana Malpo",
+    "category": 7,
+    "image": "products/banana_malpo.jpg",
+    "emoji": "🍌",
+    "price": 120,
+    "unit": "doz",
+    "description": "A locally cherished variety with a rich, dense sweetness and smooth texture. Smaller in size but big on flavour — a Nepali favourite.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 2,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "banana-malpo",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 37,
+  "fields": {
+    "name": "Cashew",
+    "category": 9,
+    "image": "products/pexels-towfiqu-barbhuiya-3440682-9017852.jpg",
+    "emoji": "🥜",
+    "price": 1745,
+    "unit": "kg",
+    "description": "Creamy, buttery cashews with a satisfying richness. A premium snack packed with healthy fats and protein — wonderful on their own or in cooking.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 2,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "cashew",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 48,
+  "fields": {
+    "name": "Chia Seeds",
+    "category": 10,
+    "image": "products/pexels-brunoscramgnon-938699.jpg",
+    "emoji": "",
+    "price": 740,
+    "unit": "kg",
+    "description": "Tiny but extraordinary — chia seeds are loaded with Omega-3s, fibre, and protein. Stir into water, blend into smoothies, or make an overnight chia pudding.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 2,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "chia-seeds",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 32,
+  "fields": {
+    "name": "Fuji Apple Big",
+    "category": 8,
+    "image": "products/fuji-apple-big.jpg",
+    "emoji": "🍎",
+    "price": 299,
+    "unit": "kg",
+    "description": "Large, premium Fuji apples with an exceptionally sweet flavour and a satisfying, crisp crunch. The apple of choice for gifting and indulging.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 2,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "fuji-apple-big",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 14,
+  "fields": {
+    "name": "Black Grapes",
+    "category": 7,
+    "image": "products/pexels-shkrabaanthony-5852229.jpg",
+    "emoji": "🍇",
+    "price": 410,
+    "unit": "kg",
+    "description": "Plump, deep-purple grapes bursting with juice and natural sweetness. Loaded with antioxidants and perfect for snacking, juicing, or fruit bowls.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 3,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "black-grapes",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 38,
+  "fields": {
+    "name": "Dry Apple",
+    "category": 9,
+    "image": "products/pexels-ilariam-7633890.jpg",
+    "emoji": "🍎",
+    "price": 3000,
+    "unit": "kg",
+    "description": "Naturally dried apple slices with an intensified, concentrated flavour and a gentle chew. A nutritious, portable snack with no added sugar.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 3,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "dry-apple",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 49,
+  "fields": {
+    "name": "Flax Seeds Alas",
+    "category": 10,
+    "image": "products/pexels-marek-kupiec-1696944-9974505.jpg",
+    "emoji": "",
+    "price": 250,
+    "unit": "kg",
+    "description": "Golden flax seeds (Alas) rich in Omega-3 fatty acids and plant-based lignans. Sprinkle whole or grind fresh over yogurt, salads, or baked goods.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 3,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "flax-seeds-alas",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 33,
+  "fields": {
+    "name": "Fuji Apple Medium",
+    "category": 8,
+    "image": "products/pexels-alissa-abenova-3838597-5692412.jpg",
+    "emoji": "🍎",
+    "price": 275,
+    "unit": "kg",
+    "description": "All the classic Fuji sweetness in a perfectly sized apple. Ideal for lunchboxes, daily snacking, or a quick post-workout bite.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 3,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "fuji-apple-medium",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 15,
+  "fields": {
+    "name": "Blueberry 125gm",
+    "category": 7,
+    "image": "products/pexels-valeriya-26151088.jpg",
+    "emoji": "🫐",
+    "price": 598,
+    "unit": "pkt",
+    "description": "Fresh, handpicked blueberries with a perfect sweet-tart balance. Packed with antioxidants — toss them over yogurt, oatmeal, or eat straight from the pack.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 4,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "blueberry-125gm",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 39,
+  "fields": {
+    "name": "Dry Coconut",
+    "category": 9,
+    "image": "products/pexels-boris-lvrg-217419519-11865861.jpg",
+    "emoji": "🥥",
+    "price": 790,
+    "unit": "kg",
+    "description": "Dried whole coconut with a deep, nutty aroma and rich flavour. A versatile pantry staple for traditional sweets, chutneys, and baking.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 4,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "dry-coconut",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 50,
+  "fields": {
+    "name": "Makhana",
+    "category": 10,
+    "image": "products/pexels-msaimakin-27385140.jpg",
+    "emoji": "⚪",
+    "price": 1649,
+    "unit": "kg",
+    "description": "A delicate lotus seed, cherished in traditional wellness for its light, nourishing, and restorative qualities. A simple yet powerful addition to a balanced, health-conscious diet.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 4,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "makhana",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 34,
+  "fields": {
+    "name": "Red Delicious Apple",
+    "category": 8,
+    "image": "products/pexels-roman-odintsov-4869132.jpg",
+    "emoji": "🍎",
+    "price": 215,
+    "unit": "kg",
+    "description": "A timeless classic with deep red skin and a mild, gentle sweetness. Perfect for fresh eating or slicing into a fruit salad.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 4,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "red-delicious-apple",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 16,
+  "fields": {
+    "name": "Dragon Fruit Red",
+    "category": 7,
+    "image": "products/pexels-ivett-35669390.jpg",
+    "emoji": "🐉",
+    "price": 620,
+    "unit": "kg",
+    "description": "Strikingly vibrant with bright magenta flesh, this tropical gem is mildly sweet and refreshingly light. A showstopper on any fruit platter.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 5,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "dragon-fruit-red",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 40,
+  "fields": {
+    "name": "Dry Dates Chokada",
+    "category": 9,
+    "image": "products/pexels-freestockpro-12944736.jpg",
+    "emoji": "",
+    "price": 420,
+    "unit": "kg",
+    "description": "Traditional dried dates with a natural caramel sweetness and chewy bite. Rich in fibre and iron — a wholesome energy booster any time of day.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 5,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "dry-dates-chokada",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 51,
+  "fields": {
+    "name": "Pumpkin Seeds",
+    "category": 10,
+    "image": "products/pexels-shkrabaanthony-4753633.jpg",
+    "emoji": "🎃",
+    "price": 1035,
+    "unit": "kg",
+    "description": "Crunchy, lightly nutty pumpkin seeds brimming with magnesium, zinc, and antioxidants. Eat raw, roast with seasoning, or toss over salads and soups.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 5,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "pumpkin-seeds",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 35,
+  "fields": {
+    "name": "Sweet Fuji Apple",
+    "category": 8,
+    "image": "products/pexels-mateus-belarmino-1944648540-29509705.jpg",
+    "emoji": "🍎",
+    "price": 325,
+    "unit": "kg",
+    "description": "Hand-selected for exceptional sweetness, these Fuji apples are a cut above. Crisp, juicy, and intensely flavourful — a true apple lover's apple.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 5,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "sweet-fuji-apple",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 17,
+  "fields": {
+    "name": "Dragon Fruit White",
+    "category": 7,
+    "image": "products/pexels-any-lane-5945775.jpg",
+    "emoji": "🐉",
+    "price": 490,
+    "unit": "kg",
+    "description": "Delicately sweet with crisp white flesh speckled with tiny black seeds. Rich in Vitamin C and a beautiful addition to smoothie bowls.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 6,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "dragon-fruit-white",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 41,
+  "fields": {
+    "name": "Fig Anjir",
+    "category": 9,
+    "image": "products/pexels-polina-tankilevitch-5419213.jpg",
+    "emoji": "",
+    "price": 2050,
+    "unit": "kg",
+    "description": "Soft, honey-sweet dried figs with a subtle earthiness and satisfying chew. Loaded with fibre, calcium, and antioxidants — a truly nourishing snack.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 6,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "fig-anjir",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 52,
+  "fields": {
+    "name": "Santript Granola 250GM",
+    "category": 10,
+    "image": "products/pexels-polina-tankilevitch-3872412.jpg",
+    "emoji": "",
+    "price": 290,
+    "unit": "pkt",
+    "description": "Wholesome, lightly sweetened granola made with premium oats, seeds, and natural ingredients. The perfect start to a healthy morning — compact and convenient.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 6,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "santript-granola-250gm",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 18,
+  "fields": {
+    "name": "Fresh Coconut Water",
+    "category": 7,
+    "image": "products/pexels-koithyr-1803516.jpg",
+    "emoji": "🥥",
+    "price": 200,
+    "unit": "pcs",
+    "description": "Pure coconut water straight from the source — naturally hydrating and packed with electrolytes. The best refreshment on a warm Kathmandu day.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 7,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "fresh-coconut-water",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 42,
+  "fields": {
+    "name": "Fresh Dates Khajur",
+    "category": 9,
+    "image": "products/pexels-enginakyurt-18121300.jpg",
+    "emoji": "",
+    "price": 770,
+    "unit": "kg",
+    "description": "Lusciously soft fresh dates with a deep, caramel-like sweetness. Rich in natural sugars and minerals — a time-honoured snack loved by all ages.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 7,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "fresh-dates-khajur",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 53,
+  "fields": {
+    "name": "Santript Granola 500GM",
+    "category": 10,
+    "image": "products/pexels-polina-tankilevitch-3872412_YtHpJh2.jpg",
+    "emoji": "",
+    "price": 570,
+    "unit": "pkt",
+    "description": "Our favourite granola in a generous family-size pack. Crunchy, nourishing, and made with care — enough for a full week of wholesome, energising breakfasts.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 7,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "santript-granola-500gm",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 19,
+  "fields": {
+    "name": "Guava",
+    "category": 7,
+    "image": "products/pexels-any-lane-5945789.jpg",
+    "emoji": "",
+    "price": 240,
+    "unit": "kg",
+    "description": "A tropical classic with a fragrant sweetness and a hint of tartness. Rich in Vitamin C — enjoy fresh, juiced, or with a pinch of salt and spice.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 8,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "guava",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 43,
+  "fields": {
+    "name": "Pista",
+    "category": 9,
+    "image": "products/pexels-santaclarastudio-10060931.jpg",
+    "emoji": "",
+    "price": 2199,
+    "unit": "kg",
+    "description": "Premium pistachios with a distinctive, lightly sweet flavour and an irresistible crunch. Rich in protein and healthy fats — nearly impossible to stop at one.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 8,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "pista",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 54,
+  "fields": {
+    "name": "Sunflower Seeds",
+    "category": 10,
+    "image": "products/pexels-annette-aigner-38386669-7223448.jpg",
+    "emoji": "🌻",
+    "price": 565,
+    "unit": "kg",
+    "description": "Light and nutty sunflower seeds bursting with Vitamin E and healthy fats. Snack on them raw, roast with a little salt, or scatter over granola and salads.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 8,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "sunflower-seeds",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 20,
+  "fields": {
+    "name": "Haluwabed",
+    "category": 7,
+    "image": "products/pexels-enginakyurt-16732699.jpg",
+    "emoji": "",
+    "price": 460,
+    "unit": "kg",
+    "description": "A distinctive local variety hand-picked at peak ripeness. Known for its unique flavour and soft, satisfying texture — a true seasonal treasure.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 9,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "haluwabed",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 44,
+  "fields": {
+    "name": "Raisin",
+    "category": 9,
+    "image": "products/pexels-zandatsu-31508567.jpg",
+    "emoji": "",
+    "price": 579,
+    "unit": "kg",
+    "description": "Golden, sun-ripened raisins with a natural sweetness and tender chew. A versatile kitchen essential — ideal for cereals, baking, and trail mixes.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 9,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "raisin",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 55,
+  "fields": {
+    "name": "Watermelon Seeds",
+    "category": 10,
+    "image": "products/pexels-sherali-khan-3857229-18539599.jpg",
+    "emoji": "",
+    "price": 1160,
+    "unit": "kg",
+    "description": "Nutritious watermelon seeds packed with protein, magnesium, and iron. Roast for a satisfying crunchy snack or blend into a smooth, nourishing seed butter.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 9,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "watermelon-seeds",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 21,
+  "fields": {
+    "name": "Indian Pomegranate",
+    "category": 7,
+    "image": "products/pexels-davidrado-15880828.jpg",
+    "emoji": "🍎",
+    "price": 395,
+    "unit": "kg",
+    "description": "Ruby-red arils glistening with sweet-tart juice and a wealth of antioxidants. Beautiful to eat, even better as freshly pressed juice.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 10,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "indian-pomegranate",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 45,
+  "fields": {
+    "name": "Walnut",
+    "category": 9,
+    "image": "products/pexels-alexasfotos-33814014.jpg",
+    "emoji": "",
+    "price": 475,
+    "unit": "kg",
+    "description": "Whole walnuts with a rich, earthy depth and satisfying crunch. Packed with Omega-3 fatty acids and antioxidants — one of nature's finest brain foods.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 10,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "walnut",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 22,
+  "fields": {
+    "name": "Kiwi",
+    "category": 7,
+    "image": "products/pexels-anderson-martinsz-30741643.jpg",
+    "emoji": "🥝",
+    "price": 400,
+    "unit": "kg",
+    "description": "Bright, tangy, and bursting with Vitamin C, our kiwis strike a perfect balance between sweet and sour. Scoop or slice — always refreshing.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 11,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "kiwi",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 46,
+  "fields": {
+    "name": "Walnut Kernels Okhargudi",
+    "category": 9,
+    "image": "products/pexels-zulfugarkarimov-34415661.jpg",
+    "emoji": "",
+    "price": 1350,
+    "unit": "kg",
+    "description": "Pure walnut kernels — shelled, clean, and ready to eat. No effort needed, just wholesome nutrition. Perfect as a snack or stirred into any recipe.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 11,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "walnut-kernels-okhargudi",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 23,
+  "fields": {
+    "name": "Local Green Grapes",
+    "category": 7,
+    "image": "products/pexels-l-lum-2158594693-35541078.jpg",
+    "emoji": "🍇",
+    "price": 290,
+    "unit": "kg",
+    "description": "Crisp, cool, and mildly sweet — these locally sourced green grapes are best enjoyed cold. A simple pleasure straight from the vine.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 12,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "local-green-grapes",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 24,
+  "fields": {
+    "name": "Mango Baiganfali",
+    "category": 7,
+    "image": "products/pexels-rrodriguesim-29782357.jpg",
+    "emoji": "🥭",
+    "price": 395,
+    "unit": "kg",
+    "description": "A beloved Nepali mango with an intensely fragrant, golden pulp and deep natural sweetness. Pure summer in every single bite.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 13,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "mango-baiganfali",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 25,
+  "fields": {
+    "name": "Mausam",
+    "category": 7,
+    "image": "products/mausam.jpg",
+    "emoji": "🍊",
+    "price": 145,
+    "unit": "kg",
+    "description": "Seasonal and sun-ripened, these oranges are loaded with natural juice and Vitamin C. Peel them fresh or squeeze into a revitalising glass of juice.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 14,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "mausam",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 26,
+  "fields": {
+    "name": "Orange Chinese",
+    "category": 7,
+    "image": "products/pexels-foodphotography-30725810.jpg",
+    "emoji": "🍊",
+    "price": 275,
+    "unit": "kg",
+    "description": "Sweet, thin-skinned Chinese oranges that are easy to peel and full of juice. A refreshing daily dose of Vitamin C.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 15,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "orange-chinese",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 27,
+  "fields": {
+    "name": "Papaya",
+    "category": 7,
+    "image": "products/pexels-juan-diaz-42372809-10812833.jpg",
+    "emoji": "",
+    "price": 120,
+    "unit": "kg",
+    "description": "Buttery-soft papaya with a gentle tropical sweetness and natural digestive enzymes. Hand-picked at perfect ripeness for the best texture and flavour.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 16,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "papaya",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 28,
+  "fields": {
+    "name": "Pineapple",
+    "category": 7,
+    "image": "products/pexels-bertellifotografia-30893237.jpg",
+    "emoji": "🍍",
+    "price": 190,
+    "unit": "pcs",
+    "description": "Sweet, tangy, and gloriously tropical. Our whole pineapples are farm-fresh and full of natural juice — eat fresh, blend into juice, or grill.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 17,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "pineapple",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 29,
+  "fields": {
+    "name": "Watermelon",
+    "category": 7,
+    "image": "products/pexels-giovanna-kamimura-399616174-30869322.jpg",
+    "emoji": "🍉",
+    "price": 80,
+    "unit": "kg",
+    "description": "Crisp, ice-cold sweetness in every slice. Our watermelons are the ultimate summer fruit — over 90% water and 100% refreshing.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 18,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "watermelon",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.product",
+  "pk": 30,
+  "fields": {
+    "name": "White Naspati",
+    "category": 7,
+    "image": "products/pears_white.jpg",
+    "emoji": "🍐",
+    "price": 250,
+    "unit": "kg",
+    "description": "Tender, ivory-fleshed pears with a honeyed, delicate sweetness. Smooth, light, and wonderfully refreshing at any time of day.",
+    "badge": "",
+    "is_available": true,
+    "is_active": true,
+    "order": 19,
+    "freshness_note": "",
+    "best_for": "",
+    "product_type": "",
+    "is_popular": false,
+    "auto_price": false,
+    "slug": "white-naspati",
+    "long_description": "",
+    "nutrition_info": "",
+    "meta_title": "",
+    "meta_description": ""
+  }
+},
+{
+  "model": "core.branch",
+  "pk": 1,
+  "fields": {
+    "name": "Falfruit Basbari",
+    "address": "Kathmandu, Bansbari",
+    "phone": "9856741230",
+    "google_maps_link": "https://maps.app.goo.gl/uMSxeVbUgg9HEjQv9",
+    "operating_hours": "Sun-Fri: 9AM - 7PM, Sat: 10AM - 5PM",
+    "is_active": true,
+    "order": 1
+  }
+},
+{
+  "model": "core.branch",
+  "pk": 2,
+  "fields": {
+    "name": "Falfruit Bhimsengola",
+    "address": "Kathmandu, Bhimsengola",
+    "phone": "9856741230",
+    "google_maps_link": "https://maps.app.goo.gl/V4kGp3N7thfwBHQXA",
+    "operating_hours": "Sun-Fri: 9AM - 7PM, Sat: 10AM - 5PM",
+    "is_active": true,
+    "order": 2
+  }
+},
+{
+  "model": "core.branch",
+  "pk": 3,
+  "fields": {
+    "name": "Falfruit Kanibahal",
+    "address": "Lalitpur, Kanibahal",
+    "phone": "9856741230",
+    "google_maps_link": "https://maps.app.goo.gl/xpwUJQDuHyjbwpEb7",
+    "operating_hours": "Sun-Fri: 9AM - 7PM, Sat: 10AM - 5PM",
+    "is_active": true,
+    "order": 3
+  }
+},
+{
+  "model": "core.branch",
+  "pk": 4,
+  "fields": {
+    "name": "Falfruit Balkot",
+    "address": "Bhaktaput, Balkot",
+    "phone": "9856741230",
+    "google_maps_link": "https://maps.app.goo.gl/5LYs8kwW6BaKtyum9",
+    "operating_hours": "Sun-Fri: 9AM - 7PM, Sat: 10AM - 5PM",
+    "is_active": true,
+    "order": 4
+  }
+},
+{
+  "model": "core.branchdetail",
+  "pk": 1,
+  "fields": {
+    "branch": 4,
+    "icon": "🔹",
+    "label": "HI",
+    "value": "I AM HERE",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herophoto",
+  "pk": 1,
+  "fields": {
+    "photo": "hero/photos/pexels-pixabay-169579_C2Pb5Ia_EzWlNug.jpg",
+    "label": "purple grapes",
+    "device": "all",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herophoto",
+  "pk": 2,
+  "fields": {
+    "photo": "hero/photos/pexels-karelituval-98931395-9338296.jpg",
+    "label": "fruits collection",
+    "device": "mobile",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herophoto",
+  "pk": 3,
+  "fields": {
+    "photo": "hero/photos/pexels-sami-aksu-48867324-9899252_zF46aIw.jpg",
+    "label": "fruits pc",
+    "device": "desktop",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 1,
+  "fields": {
+    "video": "hero/videos/13863533-uhd_3840_2160_30fps.mp4",
+    "label": "strawberries",
+    "device": "desktop",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 3,
+  "fields": {
+    "video": "hero/videos/14623521_1920_1080_30fps.mp4",
+    "label": "mango hanging",
+    "device": "mobile",
+    "is_active": true,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 6,
+  "fields": {
+    "video": "hero/videos/5731604-hd_1920_1080_25fps.mp4",
+    "label": "apples",
+    "device": "all",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 8,
+  "fields": {
+    "video": "hero/videos/13029360_1920_1080_60fps.mp4",
+    "label": "Bananas",
+    "device": "all",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 9,
+  "fields": {
+    "video": "hero/videos/7660916-hd_1920_1080_25fps.mp4",
+    "label": "red berries",
+    "device": "desktop",
+    "is_active": true,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 10,
+  "fields": {
+    "video": "hero/videos/8212236-hd_1920_1080_30fps.mp4",
+    "label": "pineapples",
+    "device": "desktop",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 12,
+  "fields": {
+    "video": "hero/videos/14249434_1920_1080_25fps.mp4",
+    "label": "fruit basket",
+    "device": "desktop",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 13,
+  "fields": {
+    "video": "hero/videos/8541080-hd_1920_1080_30fps.mp4",
+    "label": "mix fruits",
+    "device": "all",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 14,
+  "fields": {
+    "video": "hero/videos/6739348-hd_1920_1080_24fps_DSnb5uN.mp4",
+    "label": "grapes hanging",
+    "device": "desktop",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 15,
+  "fields": {
+    "video": "hero/videos/3601124-hd_1920_1080_30fps.mp4",
+    "label": "green grapes",
+    "device": "all",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 20,
+  "fields": {
+    "video": "hero/videos/2310761-hd_1920_1080_30fps.mp4",
+    "label": "apple closeup",
+    "device": "all",
+    "is_active": true,
+    "order": 0
+  }
+},
+{
+  "model": "core.herovideo",
+  "pk": 21,
+  "fields": {
+    "video": "hero/videos/6739347-hd_1920_1080_24fps.mp4",
+    "label": "grapes pc",
+    "device": "desktop",
+    "is_active": false,
+    "order": 0
+  }
+},
+{
+  "model": "core.aboutpage",
+  "pk": 1,
+  "fields": {
+    "hero_image": "about/mausam.jpg",
+    "hero_video": "",
+    "sourcing_story": "All fruit in the fruitqueen box is certified organic or uncertified but grown with practices that meet or exceed organic standards by farmers we know. The vast majority of the time, the fruitqueen box is full of certified organic fruit. However, we do work with a handful of growers who are not certified. Here’s an example of the latter scenario:",
+    "logistics_text": "Logistics text messaging improves supply chain efficiency by automating delivery updates, dispatching, and driver communication. These messages reduce inquiries and increase customer satisfaction through real-time notifications about order status, weather, and traffic. SMS allows for quick, actionable communication (e.g., location requests) to streamline transportation",
+    "quality_pricing_text": "In such an increasingly crowded marketplace, the concept of cash cow marketing has been called into question, leaving sellers in the eCommerce space and beyond to reevaluate how they approach their respective businesses. Fortunately, the Price Quality Matrix presents a simple way to leverage product value and address the pricing dilemma head-on.",
+    "visual_paragraph": "In addition to their incalculable role in the perpetuation of the more than 352,000 species of flowering plants on Earth, fruits are vital food for countless animals, including humans. Fruits are important sources of dietary fiber, vitamins (especially vitamin C), and antioxidants, and the vast majority of the world’s agriculture is dedicated to the cultivation of grains as well as fleshy fruits (including vegetables with seeds) and nuts.",
+    "online_presence_text": "Premium (high price/high quality): When a product’s high price is matched by its quality, this creates an image of a premium item that consumers consider a worthwhile investment, such as Apple products.",
+    "photo_farmers": "",
+    "photo_farms": "",
+    "photo_quality_check": "",
+    "photo_logistics": "",
+    "photo_quality": "",
+    "photo_trust": ""
+  }
+},
+{
+  "model": "core.deliveryinfo",
+  "pk": 1,
+  "fields": {
+    "areas_covered": "Kathmandu\nLalitpur\nBhaktapur",
+    "map_embed": "",
+    "delivery_time": "Same day (order before 2 PM), next day otherwise",
+    "delivery_charge": 0,
+    "notes": ""
+  }
+},
+{
+  "model": "core.deliveryzone",
+  "pk": 1,
+  "fields": {
+    "name": "Kathmandu",
+    "description": "koteshwor, jadibuti, tinkune, balkumari",
+    "is_active": true,
+    "order": 1
+  }
+},
+{
+  "model": "core.deliveryzone",
+  "pk": 3,
+  "fields": {
+    "name": "Lalitpur",
+    "description": "satdobato, lagankhel kumaripati, jawlakhel",
+    "is_active": true,
+    "order": 2
+  }
+},
+{
+  "model": "core.deliveryzone",
+  "pk": 2,
+  "fields": {
+    "name": "Bhaktapur",
+    "description": "sallaghari, jagate, srijananagar",
+    "is_active": true,
+    "order": 3
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 1,
+  "fields": {
+    "question": "Delivery kati time lagcha?",
+    "answer": "Same day if you order before 2 PM. Next day otherwise.",
+    "order": 0,
+    "is_active": true
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 2,
+  "fields": {
+    "question": "Fruit fresh huncha?",
+    "answer": "Yes — we source daily from farms and deliver within hours. No overnight storage.",
+    "order": 1,
+    "is_active": true
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 3,
+  "fields": {
+    "question": "Return/exchange huncha?",
+    "answer": "Damaged or wrong items can be returned on the same delivery day. Contact us on WhatsApp immediately.",
+    "order": 2,
+    "is_active": true
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 4,
+  "fields": {
+    "question": "Payment kasto accept garcha?",
+    "answer": "Cash on Delivery (COD) only. Payment is collected when your order arrives.",
+    "order": 3,
+    "is_active": true
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 5,
+  "fields": {
+    "question": "Refund policy k cha?",
+    "answer": "We replace or refund for damaged or incorrect items reported on the delivery day.",
+    "order": 4,
+    "is_active": true
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 6,
+  "fields": {
+    "question": "Minimum order kati ho?",
+    "answer": "No strict minimum, but delivery is optimised for orders worth Rs. 300 or more.",
+    "order": 5,
+    "is_active": true
+  }
+},
+{
+  "model": "core.faqitem",
+  "pk": 7,
+  "fields": {
+    "question": "Kathmandu baaher delivery huncha?",
+    "answer": "Currently we deliver within Kathmandu, Lalitpur, and Bhaktapur only.",
+    "order": 6,
+    "is_active": true
+  }
+},
+{
+  "model": "core.howstep",
+  "pk": 1,
+  "fields": {
+    "number": 1,
+    "icon": "📱",
+    "title": "Browse & Choose",
+    "text": "Explore our fresh catalogue and pick exactly what you want."
+  }
+},
+{
+  "model": "core.howstep",
+  "pk": 2,
+  "fields": {
+    "number": 2,
+    "icon": "💬",
+    "title": "Contact Us",
+    "text": "Message us on WhatsApp or Facebook to confirm your order in seconds."
+  }
+},
+{
+  "model": "core.howstep",
+  "pk": 3,
+  "fields": {
+    "number": 3,
+    "icon": "🚀",
+    "title": "Fast Dispatch",
+    "text": "We carefully pack and dispatch your order, usually in an hour."
+  }
+},
+{
+  "model": "core.howstep",
+  "pk": 4,
+  "fields": {
+    "number": 4,
+    "icon": "😊",
+    "title": "Enjoy Freshness",
+    "text": "Enjoy peak-ripeness fruits delivered right to you."
+  }
+},
+{
+  "model": "core.policypage",
+  "pk": 1,
+  "fields": {
+    "terms_conditions": "By placing an order with Falfruit, you agree to our delivery schedule and product availability. Orders are subject to change based on seasonal supply.",
+    "refund_policy": "Damaged or incorrect items can be returned on the same day of delivery for a replacement or full refund. Contact us via WhatsApp immediately upon receipt.",
+    "privacy_policy": "We collect your name and phone number only for the purpose of processing and delivering your order. Your personal data is never shared with third parties.",
+    "payment_policy": "We currently accept Cash on Delivery (COD) only. Payment is collected by our delivery staff upon successful delivery."
+  }
+},
+{
+  "model": "core.pricingextra",
+  "pk": 1,
+  "fields": {
+    "name": "Delivery Charge",
+    "price": 80,
+    "is_active": true,
+    "order": 1
+  }
+},
+{
+  "model": "core.pricingextra",
+  "pk": 2,
+  "fields": {
+    "name": "Packaging Cost",
+    "price": 40,
+    "is_active": false,
+    "order": 1
+  }
+},
+{
+  "model": "core.testimonial",
+  "pk": 1,
+  "fields": {
+    "author_name": "Rajesh Karki.",
+    "author_location": "Kathmandu",
+    "avatar_initials": "RK",
+    "stars": 5,
+    "text": "The mangoes were absolutely incredible — sweet, juicy and arrived perfectly ripe. Will definitely order again!",
+    "is_active": true,
+    "order": 1
+  }
+},
+{
+  "model": "core.testimonial",
+  "pk": 2,
+  "fields": {
+    "author_name": "Sita Maharjan.",
+    "author_location": "Lalitpur",
+    "avatar_initials": "SM",
+    "stars": 5,
+    "text": "Fresh, on time, and reasonably priced. The strawberries were the best I've had in Nepal!",
+    "is_active": true,
+    "order": 2
+  }
+},
+{
+  "model": "core.testimonial",
+  "pk": 3,
+  "fields": {
+    "author_name": "Arjun Thapa.",
+    "author_location": "Bhaktapur",
+    "avatar_initials": "AT",
+    "stars": 5,
+    "text": "I've been ordering weekly for two months. Quality is consistently excellent. Falfruit is the best!",
+    "is_active": true,
+    "order": 3
+  }
+},
+{
+  "model": "core.vacancypage",
+  "pk": 1,
+  "fields": {
+    "intro_text": "We're always looking for passionate people to join our team.",
+    "is_hiring": false
+  }
+}
+]
