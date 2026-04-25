@@ -171,6 +171,8 @@ function showToast(message, type = "premium") {
     if (active) active.remove();
     if (idle)   idle.remove();
     hero.style.cssText = originalBg;
+    // Remove any solid bg-color set during video reveal so the hero never stays green
+    hero.style.removeProperty("background-color");
   }
 
   function onTimeUpdate() {
@@ -1042,7 +1044,9 @@ async function filterProducts(cat, btn) {
 
   if (productCache[cat]) {
     renderProducts(productCache[cat]); // renderProducts resets _allExpanded internally
-    _applyPageLimit();                 // apply limit after new cards are in DOM
+    // Non-"all" categories expand fully so user sees everything in that category
+    if (cat !== "all") _allExpanded = true;
+    _applyPageLimit();
     applyViewMode();
   }
   grid.style.opacity = "1";
@@ -1227,7 +1231,7 @@ function toggleViewMode() {
 // Shows PAGE_SIZE cards initially.
 // One button: "Show All X Products" → reveals all → becomes "Collapse".
 
-const PAGE_SIZE  = 8;
+const PAGE_SIZE  = 12;
 let _allExpanded = false;   // true = all cards shown
 
 function _getPaginableCards() {

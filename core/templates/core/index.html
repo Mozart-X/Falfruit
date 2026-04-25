@@ -71,7 +71,7 @@
       </button>
     </div>
   </div>
-  <div class="products-grid" id="productsGrid" data-page-size="8">
+  <div class="products-grid" id="productsGrid" data-page-size="12">
     {% for p in products %}
       <div class="product-card fade-in {% if not p.is_available %}out-of-stock{% endif %}" data-name="{{ p.name|lower }}" data-category="{{ p.category.slug|default:'all' }}">
         <a href="/products/{{ p.slug }}/" class="product-card-img-link">
