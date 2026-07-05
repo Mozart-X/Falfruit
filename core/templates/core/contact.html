@@ -9,135 +9,164 @@
 
 {% block content %}
 
-<!-- ── PAGE HERO ─────────────────────────────────────────────────────────── -->
-<section class="page-hero page-hero--contact{% if settings.contact_hero %} page-hero--media{% endif %}">
-  {% if settings.contact_hero %}
-  <img src="{{ settings.contact_hero.url }}" alt="" class="page-hero-bg-img" aria-hidden="true"/>
-  {% endif %}
-  <div class="page-hero-overlay"></div>
-  <div class="page-hero-content">
-    <span class="page-hero-badge">Find Us</span>
-    <h1 class="page-hero-title">Branch &amp; <em>Contact</em></h1>
-    <p class="page-hero-sub">Visit us in-store or drop us a message — we're always happy to help.</p>
-  </div>
-</section>
-
-<!-- ── BRANCHES ───────────────────────────────────────────────────────────── -->
-<section class="contact-section">
-  <div class="contact-container">
-
-    <div class="contact-section-header">
-      <span class="section-eyebrow">Our Locations</span>
-      <h2 class="contact-heading">Find a Branch Near You</h2>
+<!-- ── PAGE HEADER (warm, integrated — not the shared dark hero) ──────────── -->
+<header class="ct-head">
+  <div class="ct-head-inner">
+    <div class="ct-head-copy">
+      <span class="ct-head-eyebrow">Come say hello</span>
+      <h1 class="ct-head-title">Visit a <em>Falfruit</em> shop</h1>
+      <p class="ct-head-sub">Fresh crates, familiar faces, and the day's best pick — walk into any of our shops across Kathmandu.</p>
     </div>
+    <ul class="ct-head-facts">
+      <li class="ct-fact">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 21V9l8-6 8 6v12M9 21v-6h6v6"/></svg>
+        <span><strong>{{ branches|length|default:"—" }}</strong> {% if branches|length == 1 %}shop{% else %}shops{% endif %} in the valley</span>
+      </li>
+      <li class="ct-fact">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Open <strong>all week</strong></span>
+      </li>
+      <li class="ct-fact">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5-9 5-9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>
+        <span>Hampers <strong>&amp; bulk</strong></span>
+      </li>
+    </ul>
+  </div>
+</header>
 
+<!-- ── LOCATIONS ──────────────────────────────────────────────────────────── -->
+<section class="loc-section">
+  <div class="loc-wrap">
     {% if branches %}
-    <div class="branch-grid">
+    <div class="loc-grid">
       {% for branch in branches %}
-      <div class="branch-card">
-        <div class="branch-card-top">
+      <article class="loc-card">
+        <header class="loc-card-head">
+          <div class="loc-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 21V9l8-6 8 6v12M9 21v-6h6v6"/></svg>
+          </div>
           <div>
-            <h3 class="branch-name"><span class="branch-name-icon">🏠</span>{{ branch.name }}</h3>
+            <h3 class="loc-name">{{ branch.name }}</h3>
             {% if branch.operating_hours %}
-            <div class="branch-hours">{{ branch.operating_hours }}</div>
+            <div class="loc-hours">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span>{{ branch.operating_hours }}</span>
+            </div>
             {% endif %}
           </div>
-        </div>
+        </header>
 
-        <div class="branch-details">
+        <div class="loc-rows">
           {% if branch.address %}
-          <div class="branch-detail-row">
-            <span class="branch-detail-icon">🗺</span>
+          <div class="loc-row">
+            <span class="loc-row-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            </span>
             <span>{{ branch.address }}</span>
           </div>
           {% endif %}
           {% if branch.phone %}
-          <div class="branch-detail-row">
-            <span class="branch-detail-icon">📞</span>
-            <a href="tel:{{ branch.phone }}" class="branch-detail-link">{{ branch.phone }}</a>
+          <div class="loc-row">
+            <span class="loc-row-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L19 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>
+            </span>
+            <a href="tel:{{ branch.phone }}" class="loc-link">{{ branch.phone }}</a>
           </div>
           {% endif %}
           {% for detail in branch.details.all %}
             {% if detail.is_active %}
-            <div class="branch-detail-row">
-              <span class="branch-detail-icon">{{ detail.icon }}</span>
+            <div class="loc-row">
+              <span class="loc-row-ic loc-row-ic--emoji" aria-hidden="true">{{ detail.icon }}</span>
               <span><strong>{{ detail.label }}:</strong> {{ detail.value }}</span>
             </div>
             {% endif %}
           {% endfor %}
         </div>
 
-        {% if branch.google_maps_link %}
-        <a href="{{ branch.google_maps_link }}" target="_blank" rel="noopener" class="branch-maps-btn">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
-          View on Google Maps
-        </a>
-        {% endif %}
-      </div>
+        <div class="loc-actions">
+          {% if branch.google_maps_link %}
+          <a href="{{ branch.google_maps_link }}" target="_blank" rel="noopener" class="loc-btn loc-btn--go">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l19-8-8 19-2.5-8.5L3 11z"/></svg>
+            Directions
+          </a>
+          {% endif %}
+          {% if branch.phone %}
+          <a href="tel:{{ branch.phone }}" class="loc-btn loc-btn--call">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L19 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>
+            Call
+          </a>
+          {% endif %}
+        </div>
+      </article>
       {% endfor %}
     </div>
     {% else %}
-    <div class="contact-empty">
-      <span>📍</span>
-      <p>Branch locations coming soon. Contact us via WhatsApp in the meantime.</p>
+    <div class="loc-empty">
+      <p>Shop locations are coming soon. Reach us on WhatsApp in the meantime and we'll take care of you.</p>
     </div>
     {% endif %}
-
   </div>
 </section>
 
-<!-- ── REACH OUT STRIP ────────────────────────────────────────────────────── -->
-<section class="contact-reach-section">
-  <div class="contact-reach-inner">
+<!-- ── DELIVERY BRIDGE ────────────────────────────────────────────────────── -->
+<section class="loc-bridge">
+  <div class="loc-bridge-inner">
+    <div class="loc-bridge-text">
+      <span class="loc-bridge-eyebrow">Can't make it in?</span>
+      <h2 class="loc-bridge-title">We'll bring the harvest <em>to your door</em></h2>
+      <p class="loc-bridge-sub">Same-day delivery across Kathmandu — order online and we'll hand-pick your fruit fresh that morning.</p>
+    </div>
+    <div class="loc-bridge-actions">
+      <a href="/#products" class="loc-bridge-btn loc-bridge-btn--primary">Shop fresh fruits</a>
+      <a href="/info/" class="loc-bridge-btn loc-bridge-btn--ghost">Delivery info</a>
+    </div>
+  </div>
+</section>
 
-    <div class="contact-reach-text">
-      <span class="section-eyebrow" style="color:var(--amber-light);">Get in Touch</span>
-      <h2 class="contact-reach-heading">We're Here to Help</h2>
-      <p class="contact-reach-sub">Questions about an order, bulk pricing, or just want to say hello? Reach out — we respond fast.</p>
-      <div class="contact-reach-actions">
-        <button type="button" class="contact-msg-btn" onclick="openContactModal()">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
-          Send a Message
-        </button>
-        {% if settings.whatsapp_number %}
-        <a href="https://wa.me/{{ settings.whatsapp_clean }}" target="_blank" rel="noopener" class="contact-wa-btn">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-          Chat on WhatsApp
-        </a>
-        {% endif %}
-      </div>
+<!-- ── REACH OUT ──────────────────────────────────────────────────────────── -->
+<section class="reach2">
+  <div class="reach2-inner">
+    <div class="reach2-head">
+      <span class="loc-eyebrow" style="color:var(--amber);">Get in Touch</span>
+      <h2 class="loc-title">Talk to us</h2>
+      <p class="loc-lede">Order questions, bulk pricing, or just want to say hello — we answer fast.</p>
     </div>
 
-    <div class="contact-reach-info">
+    <div class="reach2-grid">
+      {% if settings.whatsapp_number %}
+      <a href="https://wa.me/{{ settings.whatsapp_clean }}" target="_blank" rel="noopener" class="reach2-card reach2-card--wa">
+        <span class="reach2-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884"/></svg></span>
+        <span class="reach2-label">WhatsApp</span>
+        <span class="reach2-meta">Chat with us now</span>
+      </a>
+      {% endif %}
+      <button type="button" class="reach2-card reach2-card--msg" onclick="openContactModal()">
+        <span class="reach2-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H7l-3 3V5z"/></svg></span>
+        <span class="reach2-label">Send a message</span>
+        <span class="reach2-meta">We reply within hours</span>
+      </button>
       {% if settings.phone_display %}
-      <div class="contact-info-item">
-        <div class="contact-info-icon">📞</div>
-        <div>
-          <div class="contact-info-label">Phone</div>
-          <div class="contact-info-value">{{ settings.phone_display }}</div>
-        </div>
-      </div>
+      <a href="tel:{{ settings.phone_display }}" class="reach2-card">
+        <span class="reach2-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L19 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>
+        <span class="reach2-label">Call us</span>
+        <span class="reach2-meta">{{ settings.phone_display }}</span>
+      </a>
       {% endif %}
       {% if settings.email %}
-      <div class="contact-info-item">
-        <div class="contact-info-icon">✉️</div>
-        <div>
-          <div class="contact-info-label">Email</div>
-          <div class="contact-info-value">{{ settings.email }}</div>
-        </div>
-      </div>
-      {% endif %}
-      {% if settings.address %}
-      <div class="contact-info-item">
-        <div class="contact-info-icon">📍</div>
-        <div>
-          <div class="contact-info-label">Head Office</div>
-          <div class="contact-info-value">{{ settings.address }}</div>
-        </div>
-      </div>
+      <a href="mailto:{{ settings.email }}" class="reach2-card">
+        <span class="reach2-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg></span>
+        <span class="reach2-label">Email</span>
+        <span class="reach2-meta">{{ settings.email }}</span>
+      </a>
       {% endif %}
     </div>
 
+    {% if settings.address %}
+    <p class="reach2-address">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      Head office · {{ settings.address }}
+    </p>
+    {% endif %}
   </div>
 </section>
 

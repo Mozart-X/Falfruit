@@ -17,6 +17,9 @@
   --muted:       #5a6b5e;
   --white:       #ffffff;
   --card-bg:     #f2f8f5;
+  --primary:     #0b4d2e;              /* brand green alias (used without fallback in base.html) */
+  --surface:     #ffffff;              /* card background (order tracking etc.) */
+  --border:      rgba(11,77,46,0.14);  /* hairline border/divider */
 
   /* Nav height at each breakpoint — logo-img CSS height + top+bottom padding.
      Used for dashboard padding-top and sidebar sticky-top so they always
