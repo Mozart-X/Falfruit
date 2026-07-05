@@ -20,6 +20,7 @@ from core.models import (
 from core.views import _normalize_phone, _clean_phone
 
 
+@override_settings(CACHES=_TEST_CACHE)
 class SiteSettingsSingletonTests(TestCase):
     def test_only_one_row_ever_exists(self):
         SiteSettings(company_name="First").save()
@@ -29,6 +30,7 @@ class SiteSettingsSingletonTests(TestCase):
         self.assertEqual(SiteSettings.load().pk, 1)
 
 
+@override_settings(CACHES=_TEST_CACHE)
 class ProductTests(TestCase):
     def test_price_properties(self):
         cat = Category.objects.create(name="Fruits", slug="fruits")
@@ -45,6 +47,7 @@ class ProductTests(TestCase):
         self.assertNotEqual(a.slug, b.slug)
 
 
+@override_settings(CACHES=_TEST_CACHE)
 class OrderCodeTests(TestCase):
     def test_order_code_is_generated_and_unique(self):
         o1 = Order.objects.create(customer_name="A", customer_phone="9800000000",
@@ -63,6 +66,7 @@ class OrderCodeTests(TestCase):
         self.assertIsNotNone(o.status_updated_at)
 
 
+@override_settings(CACHES=_TEST_CACHE)
 class PhoneNormalizationTests(TestCase):
     def test_normalize_strips_country_and_trunk_prefixes(self):
         self.assertEqual(_normalize_phone("+9779841234567"), "9841234567")
