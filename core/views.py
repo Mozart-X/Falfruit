@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import models as django_models
 from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
-    AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
+    AboutPage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage, Branch,
@@ -134,6 +134,26 @@ def _rate_check(key, limit, window):
     return True
 
 
+def _notify_order_async(order_pk):
+    """Send the order-notification email in a daemon thread so it never blocks
+    the checkout response. Re-loads the order inside the thread and closes the
+    thread's DB connection afterwards to avoid leaking connections."""
+    import threading
+
+    def _worker():
+        from django.db import connection
+        try:
+            from .utils import send_order_notification
+            order = Order.objects.get(pk=order_pk)
+            send_order_notification(order)
+        except Exception:
+            logger.exception("order notification failed for order pk=%s", order_pk)
+        finally:
+            connection.close()
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
 @require_POST
 def order_api(request):
     """
@@ -149,12 +169,12 @@ def order_api(request):
         return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
 
     try:
-        data            = json.loads(request.body)
-        items           = data.get("items", [])
-        extras          = data.get("extras", [])
-        total           = data.get("total", 0)
-        promo_id        = data.get("promo_id")
-        discount_amount = data.get("discount_amount", 0)
+        data     = json.loads(request.body)
+        items    = data.get("items", [])
+        promo_id = data.get("promo_id")
+        # NOTE: client-sent `total`, `extras`, and `discount_amount` are ignored —
+        # every amount is recomputed from the DB below so a forged payload can't
+        # create a "Rs. 1" order or a fake discount.
 
         # ── Resolve customer identity ─────────────────────────────────────────
         linked_user = None
@@ -187,42 +207,87 @@ def order_api(request):
         if len(_clean_phone(phone)) != 10:
             return JsonResponse({"error": "Phone number must be exactly 10 digits."}, status=400)
 
-        items_lines = "\n".join(
-            f"• {item.get('name','?')} ({item.get('qty','?')} {item.get('price_unit','')}) — {item.get('price_main','')}"
-            for item in items
-        )
+        # ── Recompute all money server-side — NEVER trust client-sent prices ───
+        # The client `total`, `extras` prices and `discount_amount` are ignored;
+        # everything is recalculated from authoritative DB values so a forged
+        # payload can't create a "Rs. 1" order or a fake discount.
+        from django.utils import timezone as _tz
+
+        product_subtotal = 0
+        item_lines = []
+        for item in items:
+            try:
+                pid = int(item.get("id"))
+                qty = int(item.get("qty"))
+            except (TypeError, ValueError):
+                continue
+            if qty <= 0 or qty > 999:
+                continue
+            try:
+                product = Product.objects.get(pk=pid, is_active=True)
+            except Product.DoesNotExist:
+                continue
+            product_subtotal += product.price * qty
+            item_lines.append(f"• {product.name} ({qty} {product.unit}) — Rs. {product.price}")
+
+        if not item_lines:
+            return JsonResponse({"error": "Your cart has no valid items."}, status=400)
+
+        # Add-ons — authoritative: every active PricingExtra applies.
+        active_extras = list(PricingExtra.objects.filter(is_active=True))
+        extras_subtotal = sum(e.price for e in active_extras)
         extras_lines = ""
-        if extras:
+        if active_extras:
             extras_lines = "\n\nAdd-ons:\n" + "\n".join(
-                f"• {e.get('name','?')} — Rs. {e.get('price','?')}"
-                for e in extras
+                f"• {e.name} — Rs. {e.price}" for e in active_extras
             )
+
+        subtotal = product_subtotal + extras_subtotal
+
+        # Promo — re-validate against the DB and recompute the discount.
+        discount = 0
+        applied_promo = None
+        if promo_id:
+            try:
+                promo = PromoCode.objects.get(pk=promo_id, is_active=True)
+                today = _tz.localdate()
+                valid = not (
+                    (promo.valid_from and today < promo.valid_from)
+                    or (promo.valid_until and today > promo.valid_until)
+                    or (promo.max_uses > 0 and promo.uses_count >= promo.max_uses)
+                    or (subtotal < promo.min_order_amount)
+                )
+                if valid:
+                    if promo.discount_type == "percent":
+                        discount = int(round(subtotal * float(promo.discount_value) / 100))
+                    else:
+                        discount = min(int(promo.discount_value), subtotal)
+                    applied_promo = promo
+            except (PromoCode.DoesNotExist, ValueError, TypeError):
+                pass
+
+        grand_total  = max(0, subtotal - discount)
+        items_lines  = "\n".join(item_lines)
 
         order = Order.objects.create(
             customer_name=name[:100],
             customer_phone=phone[:20],
             items_summary=f"Location: {address}\n\n{items_lines}{extras_lines}",
-            total_price=total,
+            total_price=grand_total,
             status="pending",
-            discount_amount=discount_amount,
+            discount_amount=discount,
+            promo_code=applied_promo,
             user=linked_user,
         )
-        if promo_id:
-            try:
-                promo = PromoCode.objects.get(pk=promo_id, is_active=True)
-                order.promo_code = promo
-                order.save(update_fields=["promo_code"])
-                PromoCode.objects.filter(pk=promo_id).update(
-                    uses_count=django_models.F("uses_count") + 1
-                )
-            except PromoCode.DoesNotExist:
-                pass
-        # ── Send email notification (fire-and-forget) ─────────────────────────
-        try:
-            from .utils import send_order_notification
-            send_order_notification(order)
-        except Exception:
-            logger.exception("order_api: failed to send email notification for order %s", order.order_code)
+        if applied_promo:
+            PromoCode.objects.filter(pk=applied_promo.pk).update(
+                uses_count=django_models.F("uses_count") + 1
+            )
+        # ── Send email notification off the request path ──────────────────────
+        # SMTP to Gmail is a blocking network handshake (seconds). Running it
+        # inline made the customer's "Place Order" hang until the mail sent.
+        # Fire it in a background thread so the order response returns instantly.
+        _notify_order_async(order.pk)
 
         return JsonResponse({"success": True, "order_code": order.order_code})
 
@@ -874,10 +939,27 @@ def sitemap_xml(request):
 
 
 def health_check(request):
-    """Basic health check for load balancers or uptime monitoring."""
-    from django_cleanup.apps import CleanupConfig
-    return JsonResponse({
-        "status":   "healthy",
-        "app":      "falfruit",
-        "database": "connected"
-    })
+    """Health check for load balancers / uptime monitoring.
+
+    Actually pings the database — returns HTTP 503 if it's unreachable so a
+    monitor or load balancer can detect a real outage instead of always
+    seeing 'healthy'.
+    """
+    from django.db import connection
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        db_ok = True
+    except Exception:
+        logger.exception("health_check: database ping failed")
+        db_ok = False
+
+    return JsonResponse(
+        {
+            "status":   "healthy" if db_ok else "degraded",
+            "app":      "falfruit",
+            "database": "connected" if db_ok else "error",
+        },
+        status=200 if db_ok else 503,
+    )

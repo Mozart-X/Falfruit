@@ -1,86 +1,193 @@
+"""
+Core smoke + logic tests.
+
+Rewritten to match the current data model (price is an integer field, the
+`Feature` model was removed long ago). Focused on the paths that handle money
+and identity, since those are the ones that must never silently break.
+"""
+import json
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from core.models import SiteSettings, Category, Product, Feature, HowStep, Testimonial, FooterLink
+from django.core.cache import cache
 
-# Patch Django Context copy for Python 3.14
-from django.template.context import Context, BaseContext
-def _patched_copy(self):
-    duplicate = Context()
-    duplicate.dicts = self.dicts[:]
-    duplicate.template = self.template
-    return duplicate
-Context.__copy__ = _patched_copy
+# Use an isolated in-memory cache for tests so rate-limit counters don't bleed
+# between test methods and the real dev/prod file cache is never touched.
+_TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
-class CoreModelsTestCase(TestCase):
-    def test_site_settings_singleton(self):
-        # Create a setting
-        settings_1 = SiteSettings(company_name="First")
-        settings_1.save()
-        
-        # Create another setting
-        settings_2 = SiteSettings(company_name="Second")
-        settings_2.save()
-        
-        # There should still be only 1
+from core.models import (
+    SiteSettings, Category, Product, Order, PromoCode,
+)
+from core.views import _normalize_phone, _clean_phone
+
+
+class SiteSettingsSingletonTests(TestCase):
+    def test_only_one_row_ever_exists(self):
+        SiteSettings(company_name="First").save()
+        SiteSettings(company_name="Second").save()
         self.assertEqual(SiteSettings.objects.count(), 1)
-        self.assertEqual(SiteSettings.objects.first().company_name, "Second")
-        
-        # Test classmethod load
-        loaded_settings = SiteSettings.load()
-        self.assertEqual(loaded_settings.company_name, "Second")
-        self.assertEqual(loaded_settings.pk, 1)
+        self.assertEqual(SiteSettings.load().company_name, "Second")
+        self.assertEqual(SiteSettings.load().pk, 1)
 
-    def test_product_properties(self):
+
+class ProductTests(TestCase):
+    def test_price_properties(self):
         cat = Category.objects.create(name="Fruits", slug="fruits")
-        
-        # Normal price
-        p1 = Product.objects.create(name="Apple", category=cat, price="Rs. 100/kg", description="Sweet apples")
-        self.assertEqual(p1.price_main, "Rs. 100")
-        self.assertEqual(p1.price_unit, "kg")
-        
-        # Price without slash
-        p2 = Product.objects.create(name="Banana", category=cat, price="Rs. 50", description="Yellow bananas")
-        self.assertEqual(p2.price_main, "Rs. 50")
-        self.assertEqual(p2.price_unit, "unit")
-        
-        # Multiple slashes
-        p3 = Product.objects.create(name="Mango", category=cat, price="Rs. 200/kg/box", description="Juicy mangoes")
-        self.assertEqual(p3.price_main, "Rs. 200")
-        self.assertEqual(p3.price_unit, "kg/box")
+        p = Product.objects.create(name="Apple", category=cat, price=100, unit="kg",
+                                   description="Sweet apples")
+        self.assertEqual(p.price_main, "Rs. 100")
+        self.assertEqual(p.price_unit, "kg")
 
-@override_settings(ALLOWED_HOSTS=['testserver'], STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
-class CoreViewsTestCase(TestCase):
+    def test_slug_autogenerates_and_is_unique(self):
+        cat = Category.objects.create(name="Fruits", slug="fruits")
+        a = Product.objects.create(name="Green Apple", category=cat, price=50, description="x")
+        b = Product.objects.create(name="Green Apple", category=cat, price=60, description="y")
+        self.assertTrue(a.slug)
+        self.assertNotEqual(a.slug, b.slug)
+
+
+class OrderCodeTests(TestCase):
+    def test_order_code_is_generated_and_unique(self):
+        o1 = Order.objects.create(customer_name="A", customer_phone="9800000000",
+                                  items_summary="x", total_price=100)
+        o2 = Order.objects.create(customer_name="B", customer_phone="9800000001",
+                                  items_summary="y", total_price=200)
+        self.assertTrue(o1.order_code.startswith("FF-"))
+        self.assertNotEqual(o1.order_code, o2.order_code)
+
+    def test_status_change_stamps_updated_at(self):
+        o = Order.objects.create(customer_name="A", customer_phone="9800000000",
+                                 items_summary="x", total_price=100)
+        self.assertIsNone(o.status_updated_at)
+        o.status = "confirmed"
+        o.save()
+        self.assertIsNotNone(o.status_updated_at)
+
+
+class PhoneNormalizationTests(TestCase):
+    def test_normalize_strips_country_and_trunk_prefixes(self):
+        self.assertEqual(_normalize_phone("+9779841234567"), "9841234567")
+        self.assertEqual(_normalize_phone("9779841234567"), "9841234567")
+        self.assertEqual(_normalize_phone("09841234567"), "9841234567")
+        self.assertEqual(_normalize_phone("9841234567"), "9841234567")
+
+    def test_clean_phone_removes_non_digits(self):
+        self.assertEqual(_clean_phone("+977 984-123 4567"), "9779841234567")
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class ViewTests(TestCase):
     def setUp(self):
-        self.cat1 = Category.objects.create(name="Fruits", slug="fruits")
-        self.cat2 = Category.objects.create(name="Vegetables", slug="vegetables")
-        self.p1 = Product.objects.create(name="Apple", category=self.cat1, price="Rs. 100/kg", description="Apples", is_active=True)
-        self.p2 = Product.objects.create(name="Carrot", category=self.cat2, price="Rs. 50/kg", description="Carrots", is_active=True)
-        self.p3 = Product.objects.create(name="Hidden", category=self.cat1, price="Rs. 10/kg", description="Hidden", is_active=False)
+        cache.clear()
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.veg = Category.objects.create(name="Vegetables", slug="vegetables")
+        self.apple  = Product.objects.create(name="Apple", category=self.cat, price=100, unit="kg", description="Apples", is_active=True)
+        self.carrot = Product.objects.create(name="Carrot", category=self.veg, price=50, description="Carrots", is_active=True)
+        self.hidden = Product.objects.create(name="Hidden", category=self.cat, price=10, description="Hidden", is_active=False)
 
-    def test_home_view(self):
-        response = self.client.get(reverse('home'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Apple")
-        self.assertContains(response, "Carrot")
-        self.assertNotContains(response, "Hidden")
+    def test_home_only_shows_active_products(self):
+        r = self.client.get(reverse("home"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Apple")
+        self.assertNotContains(r, "Hidden")
 
-    def test_products_api(self):
-        # All
-        response = self.client.get(reverse('products-api'))
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(len(data['products']), 2)
+    def test_products_api_filters_by_category(self):
+        r = self.client.get(reverse("products-api"), {"category": "fruits"})
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(len(data["products"]), 1)
+        self.assertEqual(data["products"][0]["name"], "Apple")
 
-        # Filter by fruits
-        response = self.client.get(reverse('products-api'), {'category': 'fruits'})
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(len(data['products']), 1)
-        self.assertEqual(data['products'][0]['name'], "Apple")
-        self.assertEqual(data['products'][0]['category'], "Fruits")
+    def test_health_check_reports_db(self):
+        r = self.client.get("/health/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["database"], "connected")
 
-        # Filter by non-existent
-        response = self.client.get(reverse('products-api'), {'category': 'meat'})
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(len(data['products']), 0)
+    def test_guest_order_requires_all_fields(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({"items": [{"name": "Apple", "qty": 1}], "total": 100}),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 400)  # missing name/phone/address
+
+    def test_guest_order_rejects_bad_phone(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"name": "Apple", "qty": 1}],
+                "total": 100, "name": "Ram", "phone": "123", "address": "KTM",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 400)
+
+    def test_guest_order_success_creates_record(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 2, "name": "Apple", "price_main": "Rs. 100", "price_unit": "kg"}],
+                "total": 999,  # forged client total — server must ignore it
+                "name": "Ram Sharma", "phone": "9841234567", "address": "Lazimpat, KTM",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["success"])
+        self.assertEqual(Order.objects.count(), 1)
+        # Server recomputed the total from the DB (2 × Rs.100 = 200), not the
+        # forged 999 the client sent.
+        self.assertEqual(int(Order.objects.first().total_price), 200)
+
+    def test_order_ignores_forged_item_price(self):
+        # An item with a bogus id can't be priced → order rejected, nothing stored.
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": 999999, "qty": 1, "name": "Ghost", "price_main": "Rs. 1"}],
+                "total": 1, "name": "Ram", "phone": "9841234567", "address": "KTM",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+
+@override_settings(CACHES=_TEST_CACHE)
+class PromoTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_percent_promo_discounts_correctly(self):
+        PromoCode.objects.create(code="SAVE10", discount_type="percent", discount_value=10,
+                                 is_active=True, min_order_amount=0)
+        r = self.client.post(
+            reverse("promo-validate-api"),
+            data=json.dumps({"code": "SAVE10", "cart_total": 1000}),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertTrue(data["valid"])
+        self.assertEqual(data["discount_amount"], 100)
+
+    def test_min_order_amount_enforced(self):
+        PromoCode.objects.create(code="BIG", discount_type="fixed", discount_value=50,
+                                 is_active=True, min_order_amount=500)
+        r = self.client.post(
+            reverse("promo-validate-api"),
+            data=json.dumps({"code": "BIG", "cart_total": 100}),
+            content_type="application/json",
+        )
+        self.assertFalse(r.json()["valid"])
+
+    def test_invalid_code_rejected(self):
+        r = self.client.post(
+            reverse("promo-validate-api"),
+            data=json.dumps({"code": "NOPE", "cart_total": 1000}),
+            content_type="application/json",
+        )
+        self.assertFalse(r.json()["valid"])

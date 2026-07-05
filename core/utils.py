@@ -32,7 +32,14 @@ def send_order_notification(order):
 
     subject = f"New Order #{order.order_code} - Rs. {order.total_price}"
 
-    admin_url = f"{settings.SITE_URL.rstrip('/')}/admin/core/order/{order.pk}/change/"
+    # Resolve the real admin change URL (the admin is mounted at /godpanel/, not
+    # /admin/). Use reverse() so this never drifts if the mount path changes.
+    from django.urls import reverse
+    try:
+        admin_path = reverse("admin:core_order_change", args=[order.pk])
+    except Exception:
+        admin_path = f"/godpanel/core/order/{order.pk}/change/"
+    admin_url = f"{settings.SITE_URL.rstrip('/')}{admin_path}"
 
     body_lines = [
         "New order received!",
