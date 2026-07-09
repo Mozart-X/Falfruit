@@ -991,6 +991,23 @@ class AboutImage(models.Model):
 
 class DeliveryInfo(models.Model):
     """Singleton — Delivery areas, timing, charges, and special instructions."""
+    intro_text      = models.TextField(
+        blank=True,
+        default="Fresh fruit doesn't like to wait — and neither should you. Order in a few "
+                "taps and we hand-pick your basket the same morning, then carry it to your "
+                "door across the valley. Here's everything about how we deliver, along with "
+                "answers to the questions we hear most.",
+        help_text="Warm intro paragraph shown at the very top of the Delivery & FAQ page. "
+                  "Leave blank to hide it.",
+    )
+    same_day_note   = models.CharField(
+        max_length=120, default="Order before 2:00 PM",
+        help_text="Small note under the 'Same Day Delivery' card.",
+    )
+    next_day_note   = models.CharField(
+        max_length=120, default="Orders placed after 2:00 PM",
+        help_text="Small note under the 'Next Day Delivery' card.",
+    )
     areas_covered   = models.TextField(
         default="Kathmandu\nLalitpur\nBhaktapur",
         help_text="Delivery coverage areas — one per line.",
@@ -1019,6 +1036,37 @@ class DeliveryInfo(models.Model):
 
     def __str__(self):
         return "Delivery Info"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+# ── CONTACT / BRANCHES PAGE ────────────────────────────────────────────────────
+
+class ContactPage(models.Model):
+    """Singleton — editable content for the Branches / Contact page."""
+    intro_text = models.TextField(
+        blank=True,
+        default="Our shops open early, when the crates are freshly unloaded and the day's "
+                "best fruit is still cool from the morning. Walk in, take your time, and let "
+                "our team help you pick the ripest of the lot — the same fruit we'd carry "
+                "home ourselves.",
+        help_text="Warm intro paragraph shown near the top of the Branches page. "
+                  "Leave blank to hide it.",
+    )
+
+    class Meta:
+        verbose_name        = "Branches Page"
+        verbose_name_plural = "Branches Page"
+
+    def __str__(self):
+        return "Branches Page"
 
     def save(self, *args, **kwargs):
         self.pk = 1
@@ -1309,14 +1357,17 @@ class ContactMessage(models.Model):
 # Without this, order/name/availability changes take up to 5 minutes to appear.
 
 def _bust_home_cache(**kwargs):
-    cache.delete(HOME_CACHE_KEY)
-    cache.delete(SITE_CTX_CACHE_KEY)
-    cache.delete(SITE_SETTINGS_CACHE_KEY)
+    # Bust the shared context caches AND the per-view page caches so any admin
+    # edit shows up on the next page load instead of waiting out the 10-min TTL.
+    cache.delete_many([
+        HOME_CACHE_KEY, SITE_CTX_CACHE_KEY, SITE_SETTINGS_CACHE_KEY,
+        "view_info", "view_about", "view_contact",
+    ])
 
 for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,
                FooterLink, Testimonial, HowStep,
-               AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage,
+               AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
                BlogPost):
     post_save.connect(_bust_home_cache, sender=_model)
     post_delete.connect(_bust_home_cache, sender=_model)

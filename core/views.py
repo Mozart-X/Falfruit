@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import models as django_models
 from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
-    AboutPage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
+    AboutPage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage, Branch,
@@ -912,7 +912,10 @@ def contact(request):
         )
         return JsonResponse({"success": True})
 
-    return render(request, "core/contact.html", {"branches": branches})
+    return render(request, "core/contact.html", {
+        "branches": branches,
+        "page": ContactPage.load(),
+    })
 
 
 # ── PRODUCTION UTILS ──────────────────────────────────────────────────────────

@@ -16,7 +16,7 @@ from .models import (
     HowStep, Testimonial, FooterLink,
     Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
-    AboutPage, AboutImage, DeliveryInfo, FAQItem, PolicyPage, PasswordResetRequest,
+    AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage,
@@ -29,9 +29,9 @@ from .models import (
 _GROUPS = [
     ("STORE",     ["Product", "Category", "PricingExtra", "Order", "PromoCode"]),
     ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
-                   "AboutPage", "DeliveryInfo", "PolicyPage"]),
+                   "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
-    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "FAQItem", "PasswordResetRequest",
+    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "PasswordResetRequest",
                    "VacancyPage", "VacancyListing", "ContactMessage"]),
     ("USERS",     ["User", "Group", "UserProfile", "WishlistItem", "DeliveryZone"]),
 ]
@@ -854,6 +854,18 @@ class AboutPageAdmin(admin.ModelAdmin):
 @admin.register(DeliveryInfo, site=falfruit_admin)
 class DeliveryInfoAdmin(admin.ModelAdmin):
     fieldsets = (
+        ("Page Intro", {
+            "description": (
+                "The warm welcome paragraph at the very top of the Delivery & FAQ page. "
+                "Heads up — the FAQ questions live under “FAQ Items”, and the "
+                "Terms / Refund / Privacy / Payment text lives under “Policies Page”."
+            ),
+            "fields": ("intro_text",),
+        }),
+        ("Delivery Schedule Cards", {
+            "description": "The two timing cards shown on the page. Edit the small note under each.",
+            "fields": ("same_day_note", "next_day_note"),
+        }),
         ("Coverage & Timing", {
             "fields": ("areas_covered", "delivery_time"),
         }),
@@ -878,6 +890,37 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not DeliveryInfo.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 11b. BRANCHES / CONTACT PAGE
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(ContactPage, site=falfruit_admin)
+class ContactPageAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Page Intro", {
+            "description": (
+                "The warm welcome paragraph near the top of the Branches page. "
+                "Heads up — the branch locations themselves are managed under "
+                "“Physical Branches”, and the WhatsApp / phone / email cards come "
+                "from Site Settings → Contact & Social Links."
+            ),
+            "fields": ("intro_text",),
+        }),
+    )
+
+    def changelist_view(self, request, extra_context=None):
+        obj = ContactPage.load()
+        return HttpResponseRedirect(
+            reverse("admin:core_contactpage_change", args=[obj.pk])
+        )
+
+    def has_add_permission(self, request):
+        return not ContactPage.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False

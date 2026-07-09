@@ -43,6 +43,18 @@
   </div>
 </header>
 
+<!-- ── GENTLE INTRO ───────────────────────────────────────────────────────── -->
+{% if delivery.intro_text %}
+<section class="pg-lead">
+  <div class="pg-lead-inner">
+    <span class="pg-lead-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-3 2-6 7-9 5 3 7 6 7 9a7 7 0 0 1-7 7z"/><path d="M11 20V9"/></svg>
+    </span>
+    <p class="pg-lead-text">{{ delivery.intro_text }}</p>
+  </div>
+</section>
+{% endif %}
+
 <!-- ── DELIVERY INFORMATION ───────────────────────────────────────────────── -->
 <section class="infop-section" id="delivery">
   <div class="infop-container">
@@ -59,7 +71,7 @@
         <span class="infop-schedule-dot infop-schedule-dot--green"></span>
         <div>
           <span class="infop-schedule-title">Same Day Delivery</span>
-          <span class="infop-schedule-note">Order before 2:00 PM</span>
+          <span class="infop-schedule-note">{{ delivery.same_day_note|default:"Order before 2:00 PM" }}</span>
         </div>
       </div>
       <div class="infop-schedule-divider"></div>
@@ -67,7 +79,7 @@
         <span class="infop-schedule-dot infop-schedule-dot--amber"></span>
         <div>
           <span class="infop-schedule-title">Next Day Delivery</span>
-          <span class="infop-schedule-note">Orders placed after 2:00 PM</span>
+          <span class="infop-schedule-note">{{ delivery.next_day_note|default:"Orders placed after 2:00 PM" }}</span>
         </div>
       </div>
     </div>

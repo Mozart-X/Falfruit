@@ -4707,3 +4707,31 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   .ct-head-facts { flex-direction: row; flex-wrap: wrap; }
   .ct-fact { font-size: 0.82rem; }
 }
+
+/* ── PG-LEAD — gentle editorial intro under the page header ────────────────── */
+.pg-lead {
+  background: linear-gradient(180deg, #f5f9f2 0%, #ffffff 100%);
+  padding: 3.4rem 5vw 2.9rem;
+  text-align: center;
+}
+.pg-lead-inner { max-width: 680px; margin: 0 auto; }
+.pg-lead-mark {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
+  margin-bottom: 1.05rem; color: var(--amber);
+}
+.pg-lead-mark::before,
+.pg-lead-mark::after {
+  content: ""; width: 40px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,149,32,0.55));
+}
+.pg-lead-mark::after { background: linear-gradient(90deg, rgba(200,149,32,0.55), transparent); }
+.pg-lead-text {
+  font-family: 'Cormorant Garamond', 'Playfair Display', serif;
+  font-size: clamp(1.32rem, 2.5vw, 1.66rem);
+  line-height: 1.62; color: var(--green); font-weight: 500; margin: 0;
+}
+.pg-lead-text strong { color: var(--amber); font-weight: 600; }
+@media (max-width: 720px) {
+  .pg-lead { padding: 2.5rem 1.4rem 2.1rem; }
+  .pg-lead-text { font-size: 1.22rem; }
+}
