@@ -84,6 +84,9 @@ DATABASES = {
 }
 if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
     DATABASES["default"].setdefault("OPTIONS", {})["timeout"] = 20
+else:
+    # Postgres/MySQL: reuse connections instead of reconnecting per request
+    DATABASES["default"].setdefault("CONN_MAX_AGE", 60)
 
 # 9. PASSWORDS
 AUTH_PASSWORD_VALIDATORS = [
@@ -130,7 +133,7 @@ SECURE_BROWSER_XSS_FILTER        = env.bool("SECURE_BROWSER_XSS_FILTER",        
 SECURE_CONTENT_TYPE_NOSNIFF      = env.bool("SECURE_CONTENT_TYPE_NOSNIFF",      default=True)
 SECURE_PROXY_SSL_HEADER          = ("HTTP_X_FORWARDED_PROTO", "https")
 X_FRAME_OPTIONS                  = "DENY"
-REFERRER_POLICY                  = "strict-origin-when-cross-origin"
+SECURE_REFERRER_POLICY           = "strict-origin-when-cross-origin"
 CSRF_TRUSTED_ORIGINS             = env.list("CSRF_TRUSTED_ORIGINS",             default=[])
 
 # 14. SITE URL
@@ -142,3 +145,27 @@ LOGIN_REDIRECT_URL  = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# 16. LOGGING
+# With DEBUG=False Django is nearly silent by default — this makes app errors
+# and warnings land in stdout/stderr where gunicorn/systemd journal them.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {
+            "format": "[{levelname}] {asctime} {name}: {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        # 4xx/5xx summaries — keep, but not per-request noise
+        "django.request": {"level": "WARNING", "propagate": True},
+        # Suppress dev-server request lines from doubling up in prod logs
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}

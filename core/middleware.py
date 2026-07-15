@@ -66,6 +66,7 @@ class SeparateAdminSessionMiddleware:
 
 from django.conf import settings
 from django.http import HttpResponsePermanentRedirect
+from django.utils.cache import patch_vary_headers
 
 
 class CanonicalHostMiddleware:
@@ -103,21 +104,21 @@ class CanonicalHostMiddleware:
 #  the server response time SEO metric.
 # ══════════════════════════════════════════════════════════════════════════════
 
-_CACHEABLE_PREFIXES = (
-    "/", "/about/", "/info/", "/contact/", "/vacancy/",
-    "/products/", "/category/",
-)
 _NO_CACHE_PREFIXES = (
     "/godpanel/", "/api/", "/login/", "/logout/", "/register/",
-    "/dashboard/", "/orders/",
+    "/dashboard/", "/orders/", "/health",
 )
 
 
 class PublicCacheHeadersMiddleware:
     """
     Sets Cache-Control on GET responses for public read-only pages.
-    - Public HTML: 5 min browser, 1 hour CDN (with stale-while-revalidate).
-    - Private/API: explicit no-store to avoid leaking cached personalised data.
+    - Public HTML: short browser cache, longer CDN cache (stale-while-revalidate).
+    - Private/API/health: explicit no-store to avoid leaking cached personalised
+      data or masking outages behind a CDN-cached /health response.
+    - Any request carrying a session cookie is treated as personalised: every
+      page renders auth-dependent chrome (nav, cart, and the contact page even
+      embeds the user's email/phone), so it must NEVER be publicly cacheable.
     """
 
     def __init__(self, get_response):
@@ -130,26 +131,40 @@ class PublicCacheHeadersMiddleware:
         if request.method != "GET" or response.status_code >= 400:
             return response
 
+        # A view that set its own Cache-Control knows best (e.g. products_api
+        # deliberately serves anonymous catalogue data with public max-age=60).
+        if "Cache-Control" in response:
+            return response
+
         path = request.path
 
-        # Never cache authenticated / API / admin surfaces
+        # Never cache authenticated / API / admin / health surfaces
         if any(path.startswith(p) for p in _NO_CACHE_PREFIXES):
             response["Cache-Control"] = "private, no-store, max-age=0"
             return response
 
-        # Skip if view already set an explicit Cache-Control
-        if "Cache-Control" in response:
+        # Uploaded media is immutable-ish (re-uploads get new filenames) — let
+        # browsers and the CDN hold onto it.
+        if path.startswith("/media/"):
+            response["Cache-Control"] = "public, max-age=86400"
             return response
 
-        # Home page has auth-dependent content (nav, cart button, data-logged-in)
-        # — browser cache only (no CDN) to avoid Cloudflare serving a logged-in
-        # version to anonymous visitors (and to prevent stale hero-video data).
+        # Personalised traffic: anyone with a session cookie sees auth-dependent
+        # HTML — keep it out of shared caches entirely.
+        if request.COOKIES.get("sessionid"):
+            response["Cache-Control"] = "private, max-age=0, must-revalidate"
+            return response
+
+        # Home page rotates hero media and has auth-dependent chrome — browser
+        # revalidation only, no CDN copy.
         if path == "/":
             response["Cache-Control"] = "private, max-age=0, must-revalidate"
             return response
 
-        # Other public HTML pages — fast from CDN, quick to refresh
+        # Anonymous public HTML — fast from CDN, quick to refresh. Vary: Cookie
+        # tells spec-respecting caches the logged-in variant differs.
         response["Cache-Control"] = (
             "public, max-age=120, s-maxage=300, stale-while-revalidate=3600"
         )
+        patch_vary_headers(response, ("Cookie",))
         return response

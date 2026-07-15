@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
-from django.db import models as django_models
+from django.db import models as django_models, IntegrityError
 from .models import (
     Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
     AboutPage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
@@ -77,17 +77,9 @@ def products_api(request):
     /api/products/?category=tropical
     Rate-limited: 60 requests per minute per IP.
     """
-    ip = (
-        request.META.get("HTTP_X_FORWARDED_FOR", "")
-        .split(",")[0]
-        .strip()
-        or request.META.get("REMOTE_ADDR", "unknown")
-    )
-    rate_key = f"rl_products_{ip}"
-    hits = cache.get(rate_key, 0)
-    if hits >= 60:
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_products_{ip}", 60, 60):
         return JsonResponse({"error": "Too many requests. Please slow down."}, status=429)
-    cache.set(rate_key, hits + 1, 60)
 
     cat_slug = request.GET.get("category", "")
     qs = Product.objects.select_related("category").filter(is_active=True)
@@ -121,8 +113,18 @@ def products_api(request):
 
 
 def _get_client_ip(request):
+    """
+    Client IP for rate limiting. X-Forwarded-For is attacker-controllable —
+    a client can prepend any number of fake IPs — so only the LAST entry
+    (appended by our own reverse proxy) is trusted. Without this, rotating a
+    forged header bypasses every rate limit (login brute-force, order spam).
+    """
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    return forwarded.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "unknown")
+    if forwarded:
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.META.get("REMOTE_ADDR", "unknown")
 
 
 def _rate_check(key, limit, window):
@@ -435,8 +437,15 @@ def login_view(request):
             if not name or not phone:
                 error = "Please enter your name and phone number."
             else:
-                PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
-                forgot_success = True
+                # Same budget (and same cache keys) as password_reset_api — the
+                # HTML form must not be a way around the API's rate limits.
+                ip       = _get_client_ip(request)
+                clean_ph = _clean_phone(phone)
+                if not _rate_check(f"rl_pwreset_{ip}", 3, 3600) or not _rate_check(f"rl_pwreset_ph_{clean_ph}", 2, 3600):
+                    error = "Too many reset requests. Please try again later."
+                else:
+                    PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
+                    forgot_success = True
 
     return render(request, "core/login.html", {
         "error":           error,
@@ -459,6 +468,13 @@ def register_view(request):
     form_data = {}
 
     if request.method == "POST":
+        # Registration spam guard — unlimited signups would let one script fill
+        # the users table (and each account can then place orders).
+        if not _rate_check(f"rl_register_{_get_client_ip(request)}", 10, 3600):
+            return render(request, "core/register.html", {
+                "error": "Too many registration attempts. Please try again later.",
+                "form_data": {},
+            })
         name         = request.POST.get("name", "").strip()
         phone_raw    = request.POST.get("phone", "").strip()
         country_code = (request.POST.get("country_code") or "+977").strip()
@@ -495,20 +511,26 @@ def register_view(request):
         elif password != password2:
             error = "Passwords do not match."
         else:
-            user = User.objects.create_user(
-                username=phone_username,
-                email=email,
-                password=password,
-                first_name=name,
-            )
-            UserProfile.objects.create(
-                user=user,
-                phone=phone_username,
-                country_code=country_code,
-                address=address,
-            )
-            login(request, user)
-            return redirect("dashboard")
+            try:
+                user = User.objects.create_user(
+                    username=phone_username,
+                    email=email,
+                    password=password,
+                    first_name=name,
+                )
+            except IntegrityError:
+                # Race with a concurrent signup for the same number — the
+                # .exists() check above passed for both requests.
+                error = "An account with this phone number already exists. Please log in."
+            else:
+                UserProfile.objects.create(
+                    user=user,
+                    phone=phone_username,
+                    country_code=country_code,
+                    address=address,
+                )
+                login(request, user)
+                return redirect("dashboard")
 
     return render(request, "core/register.html", {"error": error, "form_data": form_data})
 

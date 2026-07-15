@@ -6,6 +6,7 @@ Rewritten to match the current data model (price is an integer field, the
 and identity, since those are the ones that must never silently break.
 """
 import json
+from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.core.cache import cache
@@ -158,6 +159,46 @@ class ViewTests(TestCase):
         )
         self.assertEqual(r.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class CacheHeaderTests(TestCase):
+    """
+    PublicCacheHeadersMiddleware must never let personalised HTML (which embeds
+    the user's name/email/phone) become publicly cacheable, and must never let
+    a CDN cache /health/ (that would mask outages from uptime monitors).
+    """
+    def setUp(self):
+        cache.clear()
+
+    def test_anonymous_public_page_is_cdn_cacheable(self):
+        r = self.client.get("/info/")
+        self.assertIn("public", r["Cache-Control"])
+        self.assertIn("Cookie", r.get("Vary", ""))
+
+    def test_logged_in_page_is_never_publicly_cacheable(self):
+        User.objects.create_user(username="9841234567", password="pass1234x")
+        self.client.login(username="9841234567", password="pass1234x")
+        r = self.client.get("/info/")
+        self.assertIn("private", r["Cache-Control"])
+        self.assertNotIn("public", r["Cache-Control"])
+
+    def test_health_check_is_never_cached(self):
+        r = self.client.get("/health/")
+        self.assertIn("no-store", r["Cache-Control"])
+
+    def test_products_api_keeps_its_own_cache_header(self):
+        r = self.client.get(reverse("products-api"))
+        self.assertEqual(r["Cache-Control"], "public, max-age=60")
+
+    def test_rate_limit_ip_ignores_spoofed_forwarded_for_prefix(self):
+        from core.views import _get_client_ip
+        rf = self.client.get("/", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.9").wsgi_request
+        self.assertEqual(_get_client_ip(rf), "203.0.113.9")
 
 
 @override_settings(CACHES=_TEST_CACHE)
