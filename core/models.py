@@ -259,6 +259,23 @@ class HeroVideo(models.Model):
     def __str__(self):
         return self.label or f"Video #{self.pk}"
 
+    def clean(self):
+        # A background loop must stay small — one oversized upload makes the
+        # homepage take 10+ seconds on Nepali connections. 10MB is generous
+        # (a 720p 20-second loop compresses to 1-2MB).
+        from django.core.exceptions import ValidationError
+        try:
+            size = self.video.size if self.video else 0
+        except Exception:
+            return  # file missing on disk — don't block unrelated edits
+        if size > 10 * 1024 * 1024:
+            raise ValidationError({
+                "video": (
+                    f"This video is {size // (1024 * 1024)}MB — too heavy for a web "
+                    "background. Compress it to under 10MB (720p, ~20s loop) and re-upload."
+                )
+            })
+
 
 # ── HERO PHOTOS ──────────────────────────────────────────────────────────────
 

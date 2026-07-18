@@ -66,7 +66,22 @@ class SeparateAdminSessionMiddleware:
 
 from django.conf import settings
 from django.http import HttpResponsePermanentRedirect
+from django.middleware.gzip import GZipMiddleware
 from django.utils.cache import patch_vary_headers
+
+
+class SelectiveGZipMiddleware(GZipMiddleware):
+    """
+    GZip everything except /media/. Videos and images are already compressed —
+    re-gzipping an MP4 burns CPU on every request for ~0% size gain, strips
+    Content-Length (browsers lose download progress), and interferes with the
+    206 partial responses that video streaming depends on.
+    """
+
+    def process_response(self, request, response):
+        if request.path.startswith("/media/"):
+            return response
+        return super().process_response(request, response)
 
 
 class CanonicalHostMiddleware:

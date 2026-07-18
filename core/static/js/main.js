@@ -156,6 +156,11 @@ function showToast(message, type = "premium") {
     v.playsInline = true;
     v.setAttribute("playsinline", "");
     v.setAttribute("webkit-playsinline", "");
+    // Only the active layer (zIdx 1) fetches eagerly. The idle crossfade layer
+    // uses preload="none" — without this BOTH elements downloaded the full
+    // video on page load (double bandwidth). By the time the idle layer's
+    // play() fires at PRESTART, the file is in the HTTP cache anyway.
+    v.preload = zIdx === 1 ? "auto" : "none";
     // Set src directly — iOS Safari often ignores <source> child elements
     // on dynamically created video elements
     v.src = url;

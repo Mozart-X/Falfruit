@@ -38,7 +38,7 @@ INSTALLED_APPS = [
 # 5. MIDDLEWARE
 MIDDLEWARE = [
     "core.middleware.CanonicalHostMiddleware",         # 301-redirect non-canonical hosts (SEO)
-    "django.middleware.gzip.GZipMiddleware",
+    "core.middleware.SelectiveGZipMiddleware",         # gzip everything except /media/
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "core.middleware.SeparateAdminSessionMiddleware",  # must be before SessionMiddleware
