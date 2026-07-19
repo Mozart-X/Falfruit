@@ -731,7 +731,14 @@ class Order(models.Model):
     ]
     customer_name  = models.CharField(max_length=100)
     customer_phone = models.CharField(max_length=20)
-    items_summary  = models.TextField(help_text="Summary of items ordered")
+    delivery_address = models.TextField(
+        blank=True, default="",
+        help_text="Where to deliver. Shown as 'Location:' in the order summary.",
+    )
+    items_summary  = models.TextField(
+        blank=True, default="",
+        help_text="Summary of items ordered. Auto-generated from item rows when they exist.",
+    )
     total_price    = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     status         = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     is_active      = models.BooleanField(default=True, help_text="Checked means order is live/not archived")
@@ -794,6 +801,85 @@ class Order(models.Model):
 
     def __str__(self):
         return f"Order #{self.id} - {self.customer_name}"
+
+    def rebuild_from_items(self):
+        """
+        Regenerate items_summary and total_price from structured OrderItem rows.
+        The text format must stay exactly what the WhatsApp message and the
+        Excel export parser expect. No-op for legacy orders that only carry
+        summary text (no item rows).
+        """
+        items = list(self.items.all())
+        if not items:
+            return
+        normal = [i for i in items if not i.is_addon]
+        addons = [i for i in items if i.is_addon]
+
+        lines = []
+        for i in normal:
+            qty = f"({i.quantity} {i.unit})" if i.unit else f"({i.quantity})"
+            lines.append(f"• {i.name} {qty} — Rs. {i.unit_price}")
+
+        text = ""
+        if self.delivery_address:
+            text += f"Location: {self.delivery_address}\n\n"
+        text += "\n".join(lines)
+        if addons:
+            text += "\n\nAdd-ons:\n" + "\n".join(
+                f"• {a.name} — Rs. {a.line_total}" for a in addons
+            )
+
+        subtotal = sum(i.line_total for i in items)
+        self.items_summary = text
+        self.total_price   = max(0, subtotal - int(self.discount_amount or 0))
+        self.save(update_fields=["items_summary", "total_price"])
+
+
+class OrderItem(models.Model):
+    """
+    One structured line inside an order. Lets the admin build or edit an order
+    by picking products and quantities — the total and the summary text are
+    recomputed automatically, no manual math or text editing.
+    """
+    order      = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product    = models.ForeignKey(
+        Product, on_delete=models.SET_NULL, null=True, blank=True,
+        help_text="Pick a product to auto-fill name, unit and price on save. "
+                  "Leave empty for a custom line.",
+    )
+    name       = models.CharField(max_length=120, blank=True, default="",
+                                  help_text="Auto-filled from the product if left blank.")
+    unit       = models.CharField(max_length=30, blank=True, default="",
+                                  help_text="e.g. kg, punnet. Auto-filled from the product.")
+    unit_price = models.PositiveIntegerField(default=0,
+                                             help_text="Rs. per unit. Auto-filled from the product if 0.")
+    quantity   = models.PositiveIntegerField(default=1)
+    is_addon   = models.BooleanField(
+        default=False,
+        help_text="Tick for charges like Delivery or Packaging — listed under 'Add-ons'.",
+    )
+
+    class Meta:
+        verbose_name        = "Order Item"
+        verbose_name_plural = "Order Items"
+
+    def __str__(self):
+        return f"{self.name} × {self.quantity}"
+
+    @property
+    def line_total(self):
+        return self.unit_price * self.quantity
+
+    def save(self, *args, **kwargs):
+        # Auto-fill from the linked product so the admin only picks product + qty
+        if self.product:
+            if not self.name:
+                self.name = self.product.name
+            if not self.unit and not self.is_addon:
+                self.unit = self.product.unit
+            if not self.unit_price:
+                self.unit_price = self.product.price
+        super().save(*args, **kwargs)
 
 
 # ── PRICING EXTRAS ────────────────────────────────────────────────────────────

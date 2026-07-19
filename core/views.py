@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
 from django.db import models as django_models, IntegrityError
 from .models import (
-    Category, Product, HowStep, Testimonial, Order, FeedbackSubmission, PricingExtra,
+    Category, Product, HowStep, Testimonial, Order, OrderItem, FeedbackSubmission, PricingExtra,
     AboutPage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
@@ -216,7 +216,7 @@ def order_api(request):
         from django.utils import timezone as _tz
 
         product_subtotal = 0
-        item_lines = []
+        valid_items = []  # (product, qty)
         for item in items:
             try:
                 pid = int(item.get("id"))
@@ -230,19 +230,14 @@ def order_api(request):
             except Product.DoesNotExist:
                 continue
             product_subtotal += product.price * qty
-            item_lines.append(f"• {product.name} ({qty} {product.unit}) — Rs. {product.price}")
+            valid_items.append((product, qty))
 
-        if not item_lines:
+        if not valid_items:
             return JsonResponse({"error": "Your cart has no valid items."}, status=400)
 
         # Add-ons — authoritative: every active PricingExtra applies.
         active_extras = list(PricingExtra.objects.filter(is_active=True))
         extras_subtotal = sum(e.price for e in active_extras)
-        extras_lines = ""
-        if active_extras:
-            extras_lines = "\n\nAdd-ons:\n" + "\n".join(
-                f"• {e.name} — Rs. {e.price}" for e in active_extras
-            )
 
         subtotal = product_subtotal + extras_subtotal
 
@@ -268,19 +263,29 @@ def order_api(request):
             except (PromoCode.DoesNotExist, ValueError, TypeError):
                 pass
 
-        grand_total  = max(0, subtotal - discount)
-        items_lines  = "\n".join(item_lines)
-
         order = Order.objects.create(
             customer_name=name[:100],
             customer_phone=phone[:20],
-            items_summary=f"Location: {address}\n\n{items_lines}{extras_lines}",
-            total_price=grand_total,
+            delivery_address=address,
             status="pending",
             discount_amount=discount,
             promo_code=applied_promo,
             user=linked_user,
         )
+        OrderItem.objects.bulk_create(
+            [
+                OrderItem(order=order, product=p, name=p.name, unit=p.unit,
+                          unit_price=p.price, quantity=qty)
+                for p, qty in valid_items
+            ] + [
+                OrderItem(order=order, name=e.name, unit_price=e.price,
+                          quantity=1, is_addon=True)
+                for e in active_extras
+            ]
+        )
+        # Computes total_price (= items + add-ons − discount) and writes the
+        # WhatsApp/export summary text from the structured rows.
+        order.rebuild_from_items()
         if applied_promo:
             PromoCode.objects.filter(pk=applied_promo.pk).update(
                 uses_count=django_models.F("uses_count") + 1

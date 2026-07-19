@@ -14,7 +14,7 @@ from django.utils import timezone
 from .models import (
     SiteSettings, Category, Product,
     HowStep, Testimonial, FooterLink,
-    Branch, BranchDetail, Order, HeroVideo, HeroPhoto, FeedbackSubmission,
+    Branch, BranchDetail, Order, OrderItem, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, DeliveryZone,
@@ -689,16 +689,64 @@ def export_orders_excel(modeladmin, request, queryset):
     return response
 
 
+class OrderItemInline(admin.TabularInline):
+    model               = OrderItem
+    extra               = 1
+    autocomplete_fields = ("product",)
+    fields              = ("product", "name", "quantity", "unit", "unit_price", "line_total_display", "is_addon")
+    readonly_fields     = ("line_total_display",)
+    verbose_name        = "Item"
+    verbose_name_plural = "Items — pick a product and a quantity; name/unit/price fill in automatically on save"
+
+    def line_total_display(self, obj):
+        if obj and obj.pk:
+            return f"Rs. {obj.line_total}"
+        return "—"
+    line_total_display.short_description = "Line Total"
+
+
 @admin.register(Order, site=falfruit_admin)
 class OrderAdmin(admin.ModelAdmin):
     list_display        = ("order_code", "id", "customer_name", "customer_phone", "branch", "total_price", "order_preview", "status", "is_active", "created_at")
     list_editable       = ("status", "is_active")
     list_filter         = ("status", "is_active", "branch")
     search_fields       = ("order_code", "customer_name", "customer_phone", "items_summary")
-    readonly_fields     = ("order_code", "created_at")
+    readonly_fields     = ("order_code", "created_at", "status_updated_at")
     date_hierarchy      = "created_at"
     list_select_related = ("branch",)
     actions             = [export_orders_excel, mark_pending, mark_confirmed, mark_delivered, mark_cancelled]
+    inlines             = [OrderItemInline]
+    autocomplete_fields = ("user", "promo_code", "branch")
+
+    fieldsets = (
+        ("Customer & Delivery", {
+            "fields": ("customer_name", "customer_phone", "delivery_address", "branch"),
+        }),
+        ("Status", {
+            "fields": (("status", "is_active"),),
+        }),
+        ("Amounts", {
+            "description": "When the order has item rows below, the total and the "
+                           "summary text are recomputed automatically on save — no manual math needed.",
+            "fields": (("total_price", "discount_amount"), "promo_code"),
+        }),
+        ("Raw Items Text", {
+            "classes": ("collapse",),
+            "description": "Auto-generated from the item rows. Only edit this directly "
+                           "for old orders that have no item rows.",
+            "fields": ("items_summary",),
+        }),
+        ("Meta", {
+            "classes": ("collapse",),
+            "fields": ("order_code", "user", "created_at", "status_updated_at"),
+        }),
+    )
+
+    def save_related(self, request, form, formsets, change):
+        # Runs after the inline item rows are saved — recompute the total and
+        # regenerate the summary text from them (no-op for legacy text orders).
+        super().save_related(request, form, formsets, change)
+        form.instance.rebuild_from_items()
 
     def order_preview(self, obj):
         return Truncator(obj.items_summary).chars(60)

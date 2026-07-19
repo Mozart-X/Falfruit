@@ -16,7 +16,7 @@ from django.core.cache import cache
 _TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 from core.models import (
-    SiteSettings, Category, Product, Order, PromoCode,
+    SiteSettings, Category, Product, Order, OrderItem, PromoCode,
 )
 from core.views import _normalize_phone, _clean_phone
 
@@ -145,7 +145,13 @@ class ViewTests(TestCase):
         self.assertEqual(Order.objects.count(), 1)
         # Server recomputed the total from the DB (2 × Rs.100 = 200), not the
         # forged 999 the client sent.
-        self.assertEqual(int(Order.objects.first().total_price), 200)
+        order = Order.objects.first()
+        self.assertEqual(int(order.total_price), 200)
+        # Checkout now stores structured item rows + a real address field
+        self.assertEqual(order.items.count(), 1)
+        self.assertEqual(order.items.first().name, "Apple")
+        self.assertEqual(order.delivery_address, "Lazimpat, KTM")
+        self.assertIn("• Apple (2 kg) — Rs. 100", order.items_summary)
 
     def test_order_ignores_forged_item_price(self):
         # An item with a bogus id can't be priced → order rejected, nothing stored.
@@ -159,6 +165,47 @@ class ViewTests(TestCase):
         )
         self.assertEqual(r.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
+
+
+@override_settings(CACHES=_TEST_CACHE)
+class OrderItemTests(TestCase):
+    """Structured order items: auto-fill, rebuild of summary text and total."""
+
+    def setUp(self):
+        cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=cat, price=100,
+                                            unit="kg", description="x")
+        self.order = Order.objects.create(customer_name="Ram", customer_phone="9841234567",
+                                          delivery_address="Lazimpat, KTM")
+
+    def test_item_autofills_from_product(self):
+        item = OrderItem.objects.create(order=self.order, product=self.apple, quantity=2)
+        self.assertEqual(item.name, "Apple")
+        self.assertEqual(item.unit, "kg")
+        self.assertEqual(item.unit_price, 100)
+        self.assertEqual(item.line_total, 200)
+
+    def test_rebuild_regenerates_summary_and_total(self):
+        OrderItem.objects.create(order=self.order, product=self.apple, quantity=2)
+        OrderItem.objects.create(order=self.order, name="Delivery Charge",
+                                 unit_price=50, quantity=1, is_addon=True)
+        self.order.discount_amount = 30
+        self.order.rebuild_from_items()
+        self.order.refresh_from_db()
+        self.assertEqual(int(self.order.total_price), 220)  # 200 + 50 − 30
+        # Format must stay parseable by the Excel export
+        self.assertIn("Location: Lazimpat, KTM", self.order.items_summary)
+        self.assertIn("• Apple (2 kg) — Rs. 100", self.order.items_summary)
+        self.assertIn("Add-ons:", self.order.items_summary)
+        self.assertIn("• Delivery Charge — Rs. 50", self.order.items_summary)
+
+    def test_rebuild_is_noop_for_legacy_text_orders(self):
+        legacy = Order.objects.create(customer_name="B", customer_phone="9800000001",
+                                      items_summary="old text", total_price=500)
+        legacy.rebuild_from_items()
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.items_summary, "old text")
+        self.assertEqual(int(legacy.total_price), 500)
 
 
 @override_settings(

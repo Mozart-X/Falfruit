@@ -1272,7 +1272,7 @@ function _applyPageLimit() {
     });
     if (wrap) wrap.style.display = "block";
     if (btn)  btn.dataset.mode = "expand";
-    if (lbl)  lbl.textContent  = `Show All ${total} Products`;
+    if (lbl)  lbl.textContent  = "Show All Products";
   }
 }
 
