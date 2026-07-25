@@ -74,15 +74,25 @@
 {{ block.super }}
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&display=swap"/>
-<style>
-  html { zoom: 0.9; }
-
-  /* ── Fieldset collapse — Dracula theme is built for Django 5 (details/summary).
-     Django 4.2 uses JS collapse.js which toggles .collapsed class instead.
-     These rules restore the expected show/hide behaviour. ── */
-  fieldset.collapsed > *:not(h2) { display: none !important; }
-  fieldset.collapsed h2 { display: block !important; }
-  fieldset.collapsed .collapse-toggle { display: inline !important; }
-  .collapse-toggle { margin-left: 0.6em; font-size: 0.8rem; font-weight: 600; }
+  /* ── Sticky & Prominent Submit Row (Save Bar) ── */
+  .submit-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 1000;
+    background: #282a36 !important;
+    border-top: 2px solid #50fa7b !important;
+    box-shadow: 0 -4px 15px rgba(0,0,0,0.5);
+    padding: 12px 18px !important;
+    margin-top: 20px;
+    margin-bottom: 10px;
+  }
+  .submit-row input[type="submit"],
+  .submit-row button {
+    font-weight: 700 !important;
+    font-size: 0.88rem !important;
+    padding: 8px 18px !important;
+    border-radius: 5px !important;
+    cursor: pointer;
+  }
 </style>
 {% endblock %}

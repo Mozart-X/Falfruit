@@ -901,6 +901,8 @@ class AboutPageAdmin(admin.ModelAdmin):
 
 @admin.register(DeliveryInfo, site=falfruit_admin)
 class DeliveryInfoAdmin(admin.ModelAdmin):
+    save_on_top = True
+
     fieldsets = (
         ("Page Intro", {
             "description": (
@@ -938,6 +940,9 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not DeliveryInfo.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
