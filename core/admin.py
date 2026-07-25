@@ -901,8 +901,6 @@ class AboutPageAdmin(admin.ModelAdmin):
 
 @admin.register(DeliveryInfo, site=falfruit_admin)
 class DeliveryInfoAdmin(admin.ModelAdmin):
-    save_on_top = True
-
     fieldsets = (
         ("Page Intro", {
             "description": (
