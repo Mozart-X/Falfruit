@@ -74,6 +74,8 @@ falfruit_admin = FalfruitAdminSite(name="admin")
 
 @admin.register(SiteSettings, site=falfruit_admin)
 class SiteSettingsAdmin(admin.ModelAdmin):
+    save_on_top = True
+
     fieldsets = (
 
         # ── Warning ───────────────────────────────────────────────────────────
@@ -209,6 +211,9 @@ class SiteSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not SiteSettings.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -844,6 +849,7 @@ class AboutImageInline(admin.TabularInline):
 
 @admin.register(AboutPage, site=falfruit_admin)
 class AboutPageAdmin(admin.ModelAdmin):
+    save_on_top = True
     readonly_fields = ("hero_image_preview",)
     fieldsets = (
         ("Hero Background", {
@@ -891,6 +897,9 @@ class AboutPageAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not AboutPage.objects.exists()
 
+    def has_change_permission(self, request, obj=None):
+        return True
+
     def has_delete_permission(self, request, obj=None):
         return False
 
@@ -901,6 +910,7 @@ class AboutPageAdmin(admin.ModelAdmin):
 
 @admin.register(DeliveryInfo, site=falfruit_admin)
 class DeliveryInfoAdmin(admin.ModelAdmin):
+    save_on_top = True
     fieldsets = (
         ("Page Intro", {
             "description": (
@@ -952,6 +962,7 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
 
 @admin.register(ContactPage, site=falfruit_admin)
 class ContactPageAdmin(admin.ModelAdmin):
+    save_on_top = True
     fieldsets = (
         ("Page Intro", {
             "description": (
@@ -972,6 +983,9 @@ class ContactPageAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not ContactPage.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -999,6 +1013,7 @@ class FAQItemAdmin(admin.ModelAdmin):
 
 @admin.register(PolicyPage, site=falfruit_admin)
 class PolicyPageAdmin(admin.ModelAdmin):
+    save_on_top = True
     fieldsets = (
         ("Terms & Conditions", {"fields": ("terms_conditions",)}),
         ("Refund Policy",      {"fields": ("refund_policy",)}),
@@ -1014,6 +1029,9 @@ class PolicyPageAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not PolicyPage.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -1062,6 +1080,7 @@ class UserProfileAdmin(admin.ModelAdmin):
 
 @admin.register(VacancyPage, site=falfruit_admin)
 class VacancyPageAdmin(admin.ModelAdmin):
+    save_on_top = True
     fieldsets = (
         (None, {
             "description": "Controls the /vacancy/ page. Toggle 'Is hiring' to show or hide open roles.",
@@ -1077,6 +1096,9 @@ class VacancyPageAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not VacancyPage.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
