@@ -1,8 +1,22 @@
-Django>=4.2,<5.0
+# Falfruit — production dependencies
+# Install:  pip install -r requirements.txt
+#
+# Django 5.2 is an LTS release (security support until April 2028) and runs on
+# Python 3.10+, which covers Ubuntu 22.04's default Python. Django 4.2 LTS
+# reached end of security support in April 2026, so it must not be used.
+Django>=5.2,<6.0
 Pillow>=10.0
 django-environ>=0.11
 whitenoise>=6.6
 django-cleanup>=9.0.0
 gunicorn>=21.2
 openpyxl>=3.1.0
-psycopg2-binary==2.9.10
+
+# ── PostgreSQL (optional) ────────────────────────────────────────────────────
+# The site runs on SQLite by default, so this is NOT required. It is listed
+# separately because an exact old pin has no prebuilt wheel on newer Python
+# versions, which makes it try to compile and fail with "pg_config not found".
+# When you switch DATABASE_URL to postgres://, install it explicitly:
+#     pip install "psycopg[binary]>=3.2"      # preferred on Django 5.2+
+# or, if you prefer the older driver:
+#     pip install "psycopg2-binary>=2.9.10"
