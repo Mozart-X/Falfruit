@@ -1459,19 +1459,33 @@ class ContactMessage(models.Model):
 # Bust the home view cache instantly when categories or products change in admin.
 # Without this, order/name/availability changes take up to 5 minutes to appear.
 
-def _bust_home_cache(**kwargs):
+def _bust_home_cache(sender=None, instance=None, **kwargs):
     # Bust the shared context caches AND the per-view page caches so any admin
     # edit shows up on the next page load instead of waiting out the 10-min TTL.
-    cache.delete_many([
+    keys = [
         HOME_CACHE_KEY, SITE_CTX_CACHE_KEY, SITE_SETTINGS_CACHE_KEY,
-        "view_info", "view_about", "view_contact",
-    ])
+        "view_info", "view_about", "view_contact", "view_vacancy",
+    ]
+    # Product/category detail pages are cached per-slug — bust the edited one.
+    if isinstance(instance, Product):
+        if instance.slug:
+            keys.append(f"view_product_{instance.slug}")
+        if instance.category_id:
+            cat_slug = (
+                Category.objects.filter(pk=instance.category_id)
+                .values_list("slug", flat=True).first()
+            )
+            if cat_slug:
+                keys.append(f"view_category_{cat_slug}")
+    elif isinstance(instance, Category) and instance.slug:
+        keys.append(f"view_category_{instance.slug}")
+    cache.delete_many(keys)
 
 for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,
                FooterLink, Testimonial, HowStep,
                AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
-               BlogPost):
+               VacancyPage, VacancyListing, BlogPost):
     post_save.connect(_bust_home_cache, sender=_model)
     post_delete.connect(_bust_home_cache, sender=_model)
 

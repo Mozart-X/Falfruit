@@ -17,6 +17,7 @@ _TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemC
 
 from core.models import (
     SiteSettings, Category, Product, Order, OrderItem, PromoCode,
+    VacancyPage, VacancyListing,
 )
 from core.views import _normalize_phone, _clean_phone
 
@@ -165,6 +166,40 @@ class ViewTests(TestCase):
         )
         self.assertEqual(r.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class CacheBustingTests(TestCase):
+    """
+    Admin edits must appear on the next page load, not after the view cache
+    TTL expires. Vacancy models were missing from the cache-bust signal list,
+    so a new vacancy stayed invisible for up to 10 minutes.
+    """
+    def setUp(self):
+        cache.clear()
+
+    def test_new_vacancy_shows_immediately(self):
+        page = VacancyPage.load()
+        page.is_hiring = True
+        page.save()
+        self.client.get("/vacancy/")  # primes the view cache with zero listings
+        VacancyListing.objects.create(title="Delivery Rider", description="Deliver fruit",
+                                      how_to_apply="Call us")
+        r = self.client.get("/vacancy/")
+        self.assertContains(r, "Delivery Rider")
+
+    def test_product_edit_busts_its_detail_page(self):
+        cat = Category.objects.create(name="Fruits", slug="fruits")
+        p = Product.objects.create(name="Apple", category=cat, price=100,
+                                   unit="kg", description="Sweet")
+        self.assertContains(self.client.get(f"/products/{p.slug}/"), "Rs. 100")
+        p.price = 150
+        p.save()
+        self.assertContains(self.client.get(f"/products/{p.slug}/"), "Rs. 150")
 
 
 @override_settings(CACHES=_TEST_CACHE)
