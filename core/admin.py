@@ -9,6 +9,7 @@ from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.utils import timezone
 from .models import (
@@ -74,8 +75,6 @@ falfruit_admin = FalfruitAdminSite(name="admin")
 
 @admin.register(SiteSettings, site=falfruit_admin)
 class SiteSettingsAdmin(admin.ModelAdmin):
-    save_on_top = True
-
     fieldsets = (
 
         # ── Warning ───────────────────────────────────────────────────────────
@@ -184,7 +183,9 @@ class SiteSettingsAdmin(admin.ModelAdmin):
     readonly_fields = ("logo_preview", "footer_logo_preview", "site_warning")
 
     def site_warning(self, obj):
-        return format_html(
+        # Static trusted HTML with no interpolation — mark_safe is the right
+        # call here. format_html() with no args raises TypeError on Django 5+.
+        return mark_safe(
             '<div style="'
             'background:#b71c1c;color:#fff;padding:10px 18px;border-radius:5px;'
             'border-left:6px solid #7f0000;font-size:0.82rem;line-height:1.6;'
@@ -212,8 +213,6 @@ class SiteSettingsAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not SiteSettings.objects.exists()
 
-    def has_change_permission(self, request, obj=None):
-        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -419,7 +418,10 @@ class ProductAdmin(admin.ModelAdmin):
         except Exception:
             return "Error calculating"
         if price == 0:
-            return format_html('<span style="color:#999;">Rs. 0 — add ingredients below</span>')
+            # format_html() requires at least one arg — passing a bare string
+            # raises TypeError and 500s this page.
+            return format_html('<span style="color:#999;">{}</span>',
+                               "Rs. 0 — add ingredients below")
         return format_html(
             '<strong style="color:#2e7d32;font-size:1.05rem;">Rs. {}</strong>',
             price,
@@ -849,7 +851,6 @@ class AboutImageInline(admin.TabularInline):
 
 @admin.register(AboutPage, site=falfruit_admin)
 class AboutPageAdmin(admin.ModelAdmin):
-    save_on_top = True
     readonly_fields = ("hero_image_preview",)
     fieldsets = (
         ("Hero Background", {
@@ -897,8 +898,6 @@ class AboutPageAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not AboutPage.objects.exists()
 
-    def has_change_permission(self, request, obj=None):
-        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -910,7 +909,6 @@ class AboutPageAdmin(admin.ModelAdmin):
 
 @admin.register(DeliveryInfo, site=falfruit_admin)
 class DeliveryInfoAdmin(admin.ModelAdmin):
-    save_on_top = True
     fieldsets = (
         ("Page Intro", {
             "description": (
@@ -949,8 +947,6 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not DeliveryInfo.objects.exists()
 
-    def has_change_permission(self, request, obj=None):
-        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -962,7 +958,6 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
 
 @admin.register(ContactPage, site=falfruit_admin)
 class ContactPageAdmin(admin.ModelAdmin):
-    save_on_top = True
     fieldsets = (
         ("Page Intro", {
             "description": (
@@ -984,8 +979,6 @@ class ContactPageAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not ContactPage.objects.exists()
 
-    def has_change_permission(self, request, obj=None):
-        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -1013,7 +1006,6 @@ class FAQItemAdmin(admin.ModelAdmin):
 
 @admin.register(PolicyPage, site=falfruit_admin)
 class PolicyPageAdmin(admin.ModelAdmin):
-    save_on_top = True
     fieldsets = (
         ("Terms & Conditions", {"fields": ("terms_conditions",)}),
         ("Refund Policy",      {"fields": ("refund_policy",)}),
@@ -1030,8 +1022,6 @@ class PolicyPageAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not PolicyPage.objects.exists()
 
-    def has_change_permission(self, request, obj=None):
-        return True
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -1080,7 +1070,6 @@ class UserProfileAdmin(admin.ModelAdmin):
 
 @admin.register(VacancyPage, site=falfruit_admin)
 class VacancyPageAdmin(admin.ModelAdmin):
-    save_on_top = True
     fieldsets = (
         (None, {
             "description": "Controls the /vacancy/ page. Toggle 'Is hiring' to show or hide open roles.",
@@ -1097,8 +1086,6 @@ class VacancyPageAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return not VacancyPage.objects.exists()
 
-    def has_change_permission(self, request, obj=None):
-        return True
 
     def has_delete_permission(self, request, obj=None):
         return False

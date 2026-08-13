@@ -257,6 +257,53 @@ class StorefrontChromeTests(TestCase):
         self.assertContains(r, "No Phone Shop")
 
 
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class AdminSurfaceTests(TestCase):
+    """
+    Guards the admin against three regressions found in the surface audit:
+    duplicated save buttons (save_on_top), and two pages that 500'd because
+    format_html() was called with no arguments.
+    """
+    def setUp(self):
+        cache.clear()
+        self.admin = User.objects.create_superuser(
+            username="boss", email="boss@falfruit.test", password="pass1234x")
+        self.client.force_login(self.admin)
+        # /godpanel/ reads its own cookie (SeparateAdminSessionMiddleware)
+        self.client.cookies["admin_sid"] = self.client.cookies["sessionid"].value
+
+    def _get(self, url):
+        r = self.client.get(url, follow=True)
+        return r, r.content.decode("utf-8", "ignore")
+
+    def test_settings_pages_have_exactly_one_save_button(self):
+        # Singleton pages redirect from their changelist to the change form
+        for slug in ("sitesettings", "aboutpage", "deliveryinfo",
+                     "contactpage", "policypage", "vacancypage"):
+            with self.subTest(page=slug):
+                r, html = self._get(f"/godpanel/core/{slug}/")
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(html.count('name="_save"'), 1)
+
+    def test_site_settings_page_renders_warning_banner(self):
+        # Regression: format_html() with no args raised TypeError -> HTTP 500
+        r, html = self._get("/godpanel/core/sitesettings/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("WARNING", html)
+
+    def test_product_change_page_renders_with_zero_recipe_price(self):
+        # Regression: the zero-price branch called format_html() with no args
+        cat = Category.objects.create(name="Fruits", slug="fruits")
+        p = Product.objects.create(name="Apple", category=cat, price=100,
+                                   unit="kg", description="x", auto_price=True)
+        r, _ = self._get(f"/godpanel/core/product/{p.pk}/change/")
+        self.assertEqual(r.status_code, 200)
+
+
 @override_settings(CACHES=_TEST_CACHE)
 class OrderItemTests(TestCase):
     """Structured order items: auto-fill, rebuild of summary text and total."""
