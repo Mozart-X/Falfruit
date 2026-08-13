@@ -17,7 +17,7 @@ _TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemC
 
 from core.models import (
     SiteSettings, Category, Product, Order, OrderItem, PromoCode,
-    VacancyPage, VacancyListing,
+    VacancyPage, VacancyListing, FooterLink, Branch, DeliveryZone, UserProfile,
 )
 from core.views import _normalize_phone, _clean_phone
 
@@ -200,6 +200,61 @@ class CacheBustingTests(TestCase):
         p.price = 150
         p.save()
         self.assertContains(self.client.get(f"/products/{p.slug}/"), "Rs. 150")
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class StorefrontChromeTests(TestCase):
+    """Zone-picker popup, footer custom links, branch phone visibility."""
+
+    def setUp(self):
+        cache.clear()
+        self.zone = DeliveryZone.objects.create(name="Lazimpat", is_active=True)
+        self.user = User.objects.create_user(username="9841234567", password="pass1234x")
+        UserProfile.objects.create(user=self.user, phone="9841234567")
+
+    def test_zone_picker_renders_for_logged_in_user(self):
+        self.client.force_login(self.user)
+        r = self.client.get("/")
+        self.assertContains(r, "zone-overlay")
+        self.assertContains(r, "Lazimpat")
+
+    def test_zone_picker_absent_for_anonymous(self):
+        r = self.client.get("/")
+        self.assertNotContains(r, "zone-overlay")
+
+    def test_set_zone_api_saves_zone(self):
+        self.client.force_login(self.user)
+        r = self.client.post("/api/set-zone/",
+                             data=json.dumps({"zone_id": self.zone.pk}),
+                             content_type="application/json")
+        self.assertTrue(r.json()["success"])
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.delivery_zone_id, self.zone.pk)
+
+    def test_footer_links_render_in_all_columns(self):
+        FooterLink.objects.create(column="quick",    label="Quick Custom",   url="/q/")
+        FooterLink.objects.create(column="products", label="Product Custom", url="/p/")
+        FooterLink.objects.create(column="contact",  label="Contact Custom", url="/c/")
+        r = self.client.get("/")
+        self.assertContains(r, "Quick Custom")
+        self.assertContains(r, "Product Custom")
+        self.assertContains(r, "Contact Custom")
+
+    def test_branch_phone_hidden_when_show_phone_off(self):
+        Branch.objects.create(name="Thamel Shop", address="Thamel",
+                              phone="014411111", show_phone=False, is_active=True)
+        r = self.client.get("/contact/")
+        self.assertContains(r, "Thamel Shop")
+        self.assertNotContains(r, "014411111")
+
+    def test_branch_without_phone_is_valid(self):
+        Branch.objects.create(name="No Phone Shop", address="Patan", is_active=True)
+        r = self.client.get("/contact/")
+        self.assertContains(r, "No Phone Shop")
 
 
 @override_settings(CACHES=_TEST_CACHE)

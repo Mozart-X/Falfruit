@@ -794,6 +794,9 @@ function checkoutWhatsApp() {
 
   if (isLoggedIn) {
       if (!hasZone) {
+          // One-tap zone picker — no trip to the dashboard settings needed
+          if (openZonePicker()) return;
+          // Fallback if the picker markup is missing for any reason
           showToast("Please select your Delivery Zone in Dashboard first.", "error");
           setTimeout(() => { window.location.href = "/dashboard/"; }, 2000);
           return;
@@ -811,6 +814,56 @@ function checkoutWhatsApp() {
     if (f) f.focus();
   }, 120);
 }
+
+// ── DELIVERY ZONE PICKER (logged-in checkout without a saved zone) ────────
+function openZonePicker() {
+  var ov = document.getElementById("zone-overlay");
+  if (!ov) return false;
+  ov.classList.add("open");
+  lockBodyScroll();
+  return true;
+}
+
+function closeZonePicker() {
+  var ov = document.getElementById("zone-overlay");
+  if (ov) ov.classList.remove("open");
+  unlockBodyScroll();
+}
+
+async function selectZone(zoneId, btn) {
+  var buttons = document.querySelectorAll(".zone-btn");
+  buttons.forEach(function (b) { b.disabled = true; });
+  if (btn) btn.classList.add("zone-btn--busy");
+
+  var csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
+  var token  = csrfEl ? csrfEl.value : ((document.cookie.match('(^|;) ?csrftoken=([^;]*)(;|$)') || [])[2] || "");
+
+  try {
+    var res  = await fetch("/api/set-zone/", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": token },
+      body:    JSON.stringify({ zone_id: zoneId }),
+    });
+    var data = await res.json();
+    if (data.success) {
+      document.getElementById("app-root").dataset.hasZone = "true";
+      closeZonePicker();
+      showToast("Delivery area saved ✓");
+      // Continue the order the customer was placing
+      submitOrderDirectly();
+      return;
+    }
+    showToast(data.error || "Could not save your zone. Please try again.", "error");
+  } catch (e) {
+    showToast("Network error. Please try again.", "error");
+  }
+  buttons.forEach(function (b) { b.disabled = false; });
+  if (btn) btn.classList.remove("zone-btn--busy");
+}
+
+window.openZonePicker  = openZonePicker;
+window.closeZonePicker = closeZonePicker;
+window.selectZone      = selectZone;
 
 async function submitOrderDirectly() {
   const btn = document.querySelector(".cart-checkout-btn");

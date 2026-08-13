@@ -1576,7 +1576,8 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 2rem; margin-bottom: 1.5rem;
 }
 .footer-logo-area { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; text-decoration: none; }
-.footer-logo-img { height: 40px; width: auto; filter: brightness(0) invert(1); opacity: 0.9; }
+/* Full-colour main logo (no white-out filter) — same size as before */
+.footer-logo-img { height: 40px; width: auto; }
 .footer-logo-text {
   font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 900;
   color: white; letter-spacing: -0.5px; line-height: 1;
@@ -2016,3 +2017,38 @@ body.f11-mode .hero-left {
   .marquee-inner { animation-play-state: paused; }
   .fade-in { animation: none !important; opacity: 1 !important; }
 }
+
+/* ── DELIVERY ZONE PICKER MODAL ─────────────────────────────────────────── */
+#zone-overlay {
+  display: none; position: fixed; inset: 0; z-index: 2002;
+  background: rgba(10,30,18,0.55); backdrop-filter: blur(3px);
+  align-items: center; justify-content: center; padding: 1rem;
+}
+#zone-overlay.open { display: flex; }
+.zone-modal {
+  background: #fff; border-radius: 18px; max-width: 400px; width: 100%;
+  padding: 1.5rem 1.4rem 1.1rem; box-shadow: 0 24px 64px rgba(0,0,0,0.28);
+  animation: zoneIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes zoneIn {
+  from { transform: translateY(14px) scale(0.97); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.zone-modal-head h3 { font-family: 'Playfair Display', serif; color: var(--green); margin: 0 0 0.25rem; font-size: 1.25rem; }
+.zone-modal-head p  { color: var(--muted); font-size: 0.86rem; margin: 0 0 1rem; }
+.zone-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 46vh; overflow-y: auto; }
+.zone-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; padding: 0.7rem 0.9rem; width: 100%;
+  border: 1.5px solid rgba(11,77,46,0.14); border-radius: 12px;
+  background: #fbfaf4; cursor: pointer; font-family: inherit;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.zone-btn:hover { border-color: var(--green); background: #f2f9f4; transform: translateY(-1px); }
+.zone-btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+.zone-btn--busy { border-color: var(--green); background: #f2f9f4; }
+.zone-btn-name { font-weight: 700; color: var(--green); font-size: 0.95rem; }
+.zone-btn-desc { font-size: 0.78rem; color: var(--muted); }
+.zone-empty { color: var(--muted); font-size: 0.88rem; text-align: center; padding: 0.75rem 0; margin: 0; }
+.zone-foot { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 1rem 0 0; }
+.zone-foot a { color: var(--green); font-weight: 600; }

@@ -685,7 +685,10 @@ class FooterLink(models.Model):
 class Branch(models.Model):
     name              = models.CharField(max_length=100)
     address           = models.CharField(max_length=255)
-    phone             = models.CharField(max_length=50)
+    phone             = models.CharField(max_length=50, blank=True, default="",
+                                         help_text="Optional. Leave blank if this shop has no direct line.")
+    show_phone        = models.BooleanField(default=True,
+                                            help_text="Uncheck to hide the phone number on the website without deleting it.")
     google_maps_link  = models.URLField(blank=True, null=True, help_text="Link to Google Maps location")
     operating_hours   = models.CharField(max_length=200, default="Sun-Fri: 9AM - 7PM, Sat: 10AM - 5PM")
     is_active         = models.BooleanField(default=True)
@@ -1485,7 +1488,7 @@ for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,
                FooterLink, Testimonial, HowStep,
                AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
-               VacancyPage, VacancyListing, BlogPost):
+               VacancyPage, VacancyListing, DeliveryZone, BlogPost):
     post_save.connect(_bust_home_cache, sender=_model)
     post_delete.connect(_bust_home_cache, sender=_model)
 

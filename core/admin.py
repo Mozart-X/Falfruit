@@ -19,7 +19,7 @@ from .models import (
     AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, DeliveryZone,
     VacancyPage, VacancyListing,
-    PromoCode, WishlistItem, ContactMessage,
+    PromoCode, ContactMessage,
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -33,7 +33,7 @@ _GROUPS = [
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "PasswordResetRequest",
                    "VacancyPage", "VacancyListing", "ContactMessage"]),
-    ("USERS",     ["User", "Group", "UserProfile", "WishlistItem", "DeliveryZone"]),
+    ("USERS",     ["User", "Group", "UserProfile", "DeliveryZone"]),
 ]
 
 
@@ -460,8 +460,8 @@ class BranchDetailInline(admin.TabularInline):
 
 @admin.register(Branch, site=falfruit_admin)
 class BranchAdmin(admin.ModelAdmin):
-    list_display  = ("name", "phone", "address", "operating_hours", "is_active", "order")
-    list_editable = ("is_active", "order")
+    list_display  = ("name", "phone", "show_phone", "address", "operating_hours", "is_active", "order")
+    list_editable = ("show_phone", "is_active", "order")
     list_filter   = ("is_active",)
     search_fields = ("name", "address", "phone", "operating_hours")
     inlines       = [BranchDetailInline]
@@ -1147,22 +1147,6 @@ class PromoCodeAdmin(admin.ModelAdmin):
         ("Validity", {"fields": (("valid_from", "valid_until"),)}),
         ("Meta", {"classes": ("collapse",), "fields": ("created_at",)}),
     )
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# 18. WISHLIST ITEMS
-# ══════════════════════════════════════════════════════════════════════════════
-
-@admin.register(WishlistItem, site=falfruit_admin)
-class WishlistItemAdmin(admin.ModelAdmin):
-    list_display    = ("user", "product", "added_at")
-    list_filter     = ("added_at",)
-    search_fields   = ("user__first_name", "user__email", "product__name")
-    readonly_fields = ("user", "product", "added_at")
-    ordering        = ("-added_at",)
-
-    def has_add_permission(self, request):
-        return False
 
 
 # ══════════════════════════════════════════════════════════════════════════════

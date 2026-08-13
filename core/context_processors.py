@@ -1,5 +1,8 @@
 from django.core.cache import cache
-from .models import SiteSettings, Branch, Product, FooterLink, HeroVideo, HeroPhoto, SITE_CTX_CACHE_KEY
+from .models import (
+    SiteSettings, Branch, Product, FooterLink, HeroVideo, HeroPhoto,
+    DeliveryZone, SITE_CTX_CACHE_KEY,
+)
 
 _CTX_CACHE_KEY = SITE_CTX_CACHE_KEY
 _CTX_TTL       = 60   # Lowered to 1 minute to ensure admin changes reflect faster
@@ -23,7 +26,14 @@ def site_settings(request):
             "settings":            SiteSettings.load(),
             "branches":            list(Branch.objects.filter(is_active=True).prefetch_related("details")),
             "footer_quick":        list(FooterLink.objects.filter(column="quick")),
+            # Custom links for the other two footer columns — previously only
+            # the "quick" column was ever rendered, so links added to
+            # Products/Contact in admin silently never appeared.
+            "footer_products_links": list(FooterLink.objects.filter(column="products")),
+            "footer_contact_links":  list(FooterLink.objects.filter(column="contact")),
             "footer_nav_products": list(Product.objects.filter(is_active=True).only("name", "slug")[:4]),
+            # Active zones for the checkout zone-picker popup
+            "delivery_zones":      list(DeliveryZone.objects.filter(is_active=True)),
             "hero_videos":         list(HeroVideo.objects.filter(is_active=True).exclude(device="mobile").values_list("video", flat=True)),
             "hero_videos_mobile":  list(HeroVideo.objects.filter(is_active=True).exclude(device="desktop").values_list("video", flat=True)),
             "hero_photos":         list(HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True)),
@@ -34,7 +44,9 @@ def site_settings(request):
         # DB unavailable — return safe empty context so 404/500 pages still render
         ctx = {
             "settings": None, "branches": [], "footer_quick": [],
-            "footer_nav_products": [], "hero_videos": [], "hero_videos_mobile": [],
+            "footer_products_links": [], "footer_contact_links": [],
+            "footer_nav_products": [], "delivery_zones": [],
+            "hero_videos": [], "hero_videos_mobile": [],
             "hero_photos": [], "hero_photos_mobile": [], "hero_photo_fallback": None,
         }
         return ctx
