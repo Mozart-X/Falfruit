@@ -981,6 +981,44 @@ def sitemap_xml(request):
     return render(request, "sitemap.xml", ctx, content_type="application/xml")
 
 
+@require_POST
+def error_report_api(request):
+    """
+    Receives client-side JS errors from window.onerror / unhandledrejection.
+    Rate-limited hard because it is an unauthenticated POST endpoint.
+    """
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_errrpt_{ip}", 60, 3600):
+        return JsonResponse({"ok": False}, status=429)
+
+    # Only accept from our own origin — Cloudflare Tunnel means the Host header
+    # is authoritative here (verified against ALLOWED_HOSTS by Django already).
+    origin = request.META.get("HTTP_ORIGIN", "")
+    host   = request.get_host()
+    if origin and host not in origin:
+        return JsonResponse({"ok": False}, status=400)
+
+    try:
+        data = json.loads(request.body or "{}")
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({"ok": False}, status=400)
+
+    message = (data.get("message") or "").strip()[:500]
+    if not message:
+        return JsonResponse({"ok": False}, status=400)
+
+    from .error_capture import record_client_error
+    record_client_error(
+        message=message,
+        stack=(data.get("stack") or "")[:8000],
+        url=(data.get("url") or "")[:500],
+        user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:400],
+        ip=ip if ip and ip != "unknown" else None,
+        user_id=request.user.pk if request.user.is_authenticated else None,
+    )
+    return JsonResponse({"ok": True})
+
+
 def health_check(request):
     """Health check for load balancers / uptime monitoring.
 

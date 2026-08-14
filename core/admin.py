@@ -15,7 +15,7 @@ from django.utils import timezone
 from .models import (
     SiteSettings, Category, Product,
     HowStep, Testimonial, FooterLink,
-    Branch, BranchDetail, Order, OrderItem, HeroVideo, HeroPhoto, FeedbackSubmission,
+    Branch, BranchDetail, Order, OrderItem, ErrorLog, HeroVideo, HeroPhoto, FeedbackSubmission,
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, DeliveryZone,
@@ -33,7 +33,7 @@ _GROUPS = [
                    "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "PasswordResetRequest",
-                   "VacancyPage", "VacancyListing", "ContactMessage"]),
+                   "VacancyPage", "VacancyListing", "ContactMessage", "ErrorLog"]),
     ("USERS",     ["User", "Group", "UserProfile", "DeliveryZone"]),
 ]
 
@@ -175,8 +175,17 @@ class SiteSettingsAdmin(admin.ModelAdmin):
 
         # ── Order Notifications ───────────────────────────────────────────────
         ("Order Notification Settings", {
-            "description": "Configure email notifications for new orders.",
+            "description": "Configure email notifications for new orders. "
+                           "The Gmail Address and App Password below are also used "
+                           "by developer error notifications.",
             "fields": ("enable_order_notifications", "notification_emails", "smtp_email", "smtp_password"),
+        }),
+        # ── Error Notifications ───────────────────────────────────────────────
+        ("Error Notifications (Developer)", {
+            "description": "When enabled, the site emails these developer address(es) "
+                           "whenever the site crashes or a visitor's browser reports a JavaScript error. "
+                           "All errors are also stored under ENGAGE → Error Logs.",
+            "fields": ("enable_error_notifications", "error_notification_emails"),
         }),
     )
 
@@ -1137,6 +1146,69 @@ class PromoCodeAdmin(admin.ModelAdmin):
         ("Validity", {"fields": (("valid_from", "valid_until"),)}),
         ("Meta", {"classes": ("collapse",), "fields": ("created_at",)}),
     )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 18b. ERROR LOG
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.action(description="Mark selected errors as resolved")
+def mark_errors_resolved(modeladmin, request, queryset):
+    n = queryset.update(resolved=True)
+    modeladmin.message_user(request, f"{n} error(s) marked resolved.")
+
+
+@admin.register(ErrorLog, site=falfruit_admin)
+class ErrorLogAdmin(admin.ModelAdmin):
+    list_display    = ("level", "source", "message_preview", "count", "url_short",
+                       "resolved", "last_seen")
+    list_filter     = ("level", "source", "resolved", "last_seen")
+    search_fields   = ("message", "traceback", "url", "user_agent", "fingerprint")
+    date_hierarchy  = "last_seen"
+    readonly_fields = ("fingerprint", "level", "source", "message", "traceback_pre",
+                       "url", "user_agent", "ip_address", "user", "count",
+                       "first_seen", "last_seen", "notified_at")
+    actions         = [mark_errors_resolved]
+    ordering        = ("-last_seen",)
+
+    fieldsets = (
+        ("What happened", {
+            "fields": ("level", "source", "message", "traceback_pre"),
+        }),
+        ("Where", {
+            "fields": ("url", "user_agent", "ip_address", "user"),
+        }),
+        ("Stats", {
+            "fields": ("count", "first_seen", "last_seen", "notified_at", "fingerprint"),
+        }),
+        ("Status", {
+            "fields": ("resolved",),
+        }),
+    )
+
+    # Only the resolved flag is editable
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields
+
+    def has_add_permission(self, request):
+        return False   # created by the logging pipeline, never by hand
+
+    def message_preview(self, obj):
+        return Truncator(obj.message).chars(80)
+    message_preview.short_description = "Message"
+
+    def url_short(self, obj):
+        return Truncator(obj.url).chars(50) if obj.url else "—"
+    url_short.short_description = "URL"
+
+    def traceback_pre(self, obj):
+        return format_html(
+            '<pre style="max-height:420px; overflow:auto; white-space:pre-wrap; '
+            'background:#111; color:#eee; padding:10px; border-radius:4px; '
+            'font-size:0.78rem; line-height:1.5;">{}</pre>',
+            obj.traceback or "(no traceback captured)",
+        )
+    traceback_pre.short_description = "Traceback / stack"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

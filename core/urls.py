@@ -22,4 +22,5 @@ urlpatterns = [
     path("products/<slug:slug>/", views.product_detail,     name="product-detail"),
     path("category/<slug:slug>/", views.category_detail,    name="category-detail"),
     path("api/password-reset/",   views.password_reset_api, name="password-reset-api"),
+    path("api/error-report/",     views.error_report_api,   name="error-report-api"),
 ]

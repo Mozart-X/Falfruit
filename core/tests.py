@@ -19,6 +19,7 @@ _TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemC
 from core.models import (
     SiteSettings, Category, Product, Order, OrderItem, PromoCode,
     VacancyPage, VacancyListing, FooterLink, Branch, DeliveryZone, UserProfile,
+    ErrorLog,
 )
 from core.views import _normalize_phone, _clean_phone
 
@@ -401,6 +402,84 @@ class SeoMetaTests(TestCase):
         r = self.client.get("/robots.txt")
         self.assertEqual(r.status_code, 200)
         self.assertIn("Sitemap:", r.content.decode())
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class ErrorCaptureTests(TestCase):
+    """
+    Server-side and client-side errors both land in ErrorLog with the same
+    fingerprint dedup. A recurring error must bump `count`, not create rows.
+    """
+    def setUp(self):
+        cache.clear()
+
+    def test_python_error_lands_in_errorlog(self):
+        import logging
+        from core.error_capture import DBErrorHandler
+        handler = DBErrorHandler()
+        try:
+            raise ValueError("simulated 500 for tests")
+        except ValueError:
+            record = logging.LogRecord(
+                "django.request", logging.ERROR, __file__, 0,
+                "Internal Server Error: /boom/", None, exc_info=__import__("sys").exc_info(),
+            )
+            handler.emit(record)
+        rows = ErrorLog.objects.all()
+        self.assertEqual(rows.count(), 1)
+        self.assertEqual(rows.first().source, "server")
+        self.assertIn("ValueError", rows.first().traceback)
+
+    def test_same_error_dedups_bumps_count(self):
+        from core.error_capture import record_client_error
+        for _ in range(4):
+            record_client_error(message="Same JS error", stack="a.js:1",
+                                url="/", user_agent="ua", ip=None)
+        self.assertEqual(ErrorLog.objects.count(), 1)
+        self.assertEqual(ErrorLog.objects.first().count, 4)
+
+    def test_different_errors_get_separate_rows(self):
+        from core.error_capture import record_client_error
+        record_client_error(message="A", stack="a.js:1", url="/", user_agent="", ip=None)
+        record_client_error(message="B", stack="b.js:1", url="/", user_agent="", ip=None)
+        self.assertEqual(ErrorLog.objects.count(), 2)
+
+    def test_client_error_endpoint_rejects_wrong_origin(self):
+        r = self.client.post("/api/error-report/",
+                             data=json.dumps({"message": "x"}),
+                             content_type="application/json",
+                             HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(ErrorLog.objects.count(), 0)
+
+    def test_client_error_endpoint_accepts_same_origin(self):
+        r = self.client.post("/api/error-report/",
+                             data=json.dumps({"message": "TypeError: undefined",
+                                              "stack": "at foo (a.js:1)",
+                                              "url": "https://testserver/"}),
+                             content_type="application/json",
+                             HTTP_ORIGIN="https://testserver")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(ErrorLog.objects.filter(source="client").count(), 1)
+
+    def test_broken_smtp_does_not_break_the_request(self):
+        # A misconfigured SMTP password must never propagate up and 500 the
+        # request that raised the original error we were trying to log.
+        s = SiteSettings.load()
+        s.enable_error_notifications = True
+        s.error_notification_emails = "dev@example.test"
+        s.smtp_email    = "sender@example.test"
+        s.smtp_password = "garbage-password"
+        s.save()
+        from core.error_capture import record_client_error
+        try:
+            record_client_error(message="err", stack="", url="/", user_agent="", ip=None)
+        except Exception as e:
+            self.fail(f"log path raised: {e!r}")
 
 
 @override_settings(CACHES=_TEST_CACHE)

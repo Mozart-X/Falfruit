@@ -1,62 +1,70 @@
 """
-Verify the error-notification pipeline works end-to-end.
+Verify the end-to-end error-notification pipeline.
 
-Sends a real test email through mail_admins() using the configured Gmail
-SMTP credentials, so a success means:
-  * ADMIN_EMAILS is populated in .env
-  * SMTP_EMAIL / SMTP_PASSWORD are correct (Gmail accepted the login)
-  * Outbound port 587 to smtp.gmail.com is open
-  * The Django logging pipe reaches your inbox
+Reads the SMTP credentials + recipient list from Site Settings (same place
+the client edits them in admin), records a fake error into the ErrorLog
+table, and — if error notifications are enabled — sends the alert email.
 
-Failure prints a specific reason (missing setting, bad password, blocked
-port) so you know exactly what to fix.
+Success prints exactly which channels worked so you know both halves of
+the pipeline are healthy:
+  * ErrorLog row was written  -> the DB path works
+  * Email was sent            -> Gmail credentials are correct
 
 Usage:  python manage.py test_notifications
 """
-from django.conf import settings
-from django.core.mail import mail_admins
 from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
-    help = "Send a test alert to ADMINS and report exactly what worked or failed."
+    help = "Record a test error and (if enabled) email the notification recipients."
 
     def handle(self, *args, **opts):
+        from core.error_capture import record_client_error
+        from core.models import ErrorLog, SiteSettings
+
+        s = SiteSettings.load()
+
         issues = []
-        if not settings.ADMINS:
-            issues.append("ADMIN_EMAILS is empty in .env — no one to notify.")
-        if not settings.EMAIL_HOST_USER:
-            issues.append("SMTP_EMAIL is empty in .env — Gmail can't authenticate.")
-        if not settings.EMAIL_HOST_PASSWORD:
-            issues.append("SMTP_PASSWORD is empty in .env — needs the 16-char Gmail App Password.")
-        if issues:
-            raise CommandError("\n  - ".join(["Cannot send test:"] + issues))
+        if not s.enable_error_notifications:
+            issues.append('"Enable error notifications" is OFF in Site Settings — '
+                          'the DB row will be written but no email will be sent.')
+        if not (s.error_notification_emails or "").strip():
+            issues.append('"Error notification emails" is empty in Site Settings.')
+        if not s.smtp_email:
+            issues.append('"Gmail Address" is empty in Site Settings.')
+        if not s.smtp_password:
+            issues.append('"Gmail App Password" is empty in Site Settings.')
 
-        recipients = ", ".join(email for _, email in settings.ADMINS)
-        self.stdout.write(f"Sending test alert to: {recipients}")
-        self.stdout.write(f"Via SMTP user:        {settings.EMAIL_HOST_USER}")
+        before = ErrorLog.objects.count()
+        record_client_error(
+            message="Falfruit test notification — you can safely resolve this row.",
+            stack="test_notifications command invoked manually",
+            url="https://falfruitnepal.com/(diagnostic)",
+            user_agent="manage.py test_notifications",
+            ip=None,
+        )
+        after = ErrorLog.objects.count()
+        row = ErrorLog.objects.order_by("-last_seen").first()
 
-        try:
-            mail_admins(
-                subject="Falfruit — error notification test",
-                message=(
-                    "If you got this, error alerts are working.\n\n"
-                    "When a real 500 hits the site, an email like this will "
-                    "arrive with the full traceback and request info attached.\n\n"
-                    "You can safely archive/delete this test."
-                ),
-            )
-        except Exception as e:
+        if after > before:
+            self.stdout.write(self.style.SUCCESS(
+                f"[OK] Error stored in DB (row #{row.pk}, fingerprint {row.fingerprint})."))
+        else:
+            self.stdout.write(self.style.WARNING(
+                "[OK] Existing test row was reused and its count bumped — DB path works."))
+
+        for w in issues:
+            self.stdout.write(self.style.WARNING(f"[!!] {w}"))
+
+        if row.notified_at:
+            self.stdout.write(self.style.SUCCESS(
+                f"[OK] Email dispatched to: {s.error_notification_emails.strip()}"))
+            self.stdout.write("     Check the inbox (and Spam) within a minute.")
+        elif not issues:
             raise CommandError(
-                f"SMTP send failed: {type(e).__name__}: {e}\n"
-                "Common causes:\n"
-                "  * Wrong app password (must be the 16-char one, no spaces)\n"
-                "  * 2FA not enabled on the Google account (app passwords require it)\n"
-                "  * Outbound 587 blocked by the network / firewall\n"
-                "  * Gmail account has 'Less secure app access' turned off "
-                "(app passwords should work regardless)"
+                "Everything looked configured but no email was sent. "
+                "Most likely: wrong 16-char Gmail App Password, or outbound port 587 blocked."
             )
-
-        self.stdout.write(self.style.SUCCESS(
-            "Sent. Check the inbox (and Spam) within a minute."
-        ))
+        else:
+            self.stdout.write(
+                "\nEmail was NOT sent. Fix the [!!] items above and re-run.")

@@ -195,6 +195,17 @@ class SiteSettings(models.Model):
         help_text="16-character app password from Google (not your regular password)."
     )
 
+    # ── ERROR NOTIFICATIONS ──────────────────────────────────────────────────
+    enable_error_notifications = models.BooleanField(
+        default=False,
+        help_text="Email the developer when the site crashes or a customer's browser reports a JavaScript error.",
+    )
+    error_notification_emails = models.TextField(
+        blank=True, default="",
+        help_text="Comma-separated developer email(s) that should receive error alerts. "
+                  "Uses the same Gmail address/password above.",
+    )
+
     class Meta:
         verbose_name        = "Site Settings"
         verbose_name_plural = "Site Settings"
@@ -1458,6 +1469,60 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f"{self.name} — {self.subject[:50]}"
+
+
+# ── ERROR LOG ─────────────────────────────────────────────────────────────────
+
+class ErrorLog(models.Model):
+    """
+    One row per unique error (dedup by fingerprint). A recurring error bumps
+    `count` and `last_seen` instead of piling up new rows, so the admin list
+    stays readable.
+
+    Populated by two channels:
+      * core.error_capture.DBErrorHandler — any Python ERROR log record
+        (Django 500s, view exceptions, background-thread failures)
+      * /api/error-report/ — window.onerror / unhandledrejection posted from
+        the visitor's browser
+    """
+    LEVEL_CHOICES = [
+        ("ERROR",   "Error"),
+        ("WARNING", "Warning"),
+        ("INFO",    "Info"),
+    ]
+    SOURCE_CHOICES = [
+        ("server", "Server (Python)"),
+        ("client", "Client (browser JS)"),
+    ]
+
+    level        = models.CharField(max_length=10, choices=LEVEL_CHOICES, default="ERROR", db_index=True)
+    source       = models.CharField(max_length=10, choices=SOURCE_CHOICES, default="server", db_index=True)
+    fingerprint  = models.CharField(max_length=32, unique=True, db_index=True)
+    message      = models.TextField(help_text="Short summary — the first line of the exception or JS error.")
+    traceback    = models.TextField(blank=True, default="",
+                                    help_text="Full Python traceback or JS stack, if any.")
+    url          = models.URLField(max_length=500, blank=True, default="",
+                                    help_text="Where the error was triggered (request URL or page URL).")
+    user_agent   = models.CharField(max_length=400, blank=True, default="")
+    ip_address   = models.GenericIPAddressField(null=True, blank=True)
+    user         = models.ForeignKey("auth.User", on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="triggered_errors")
+    count        = models.PositiveIntegerField(default=1,
+                                                help_text="How many times this exact error has been seen.")
+    first_seen   = models.DateTimeField(auto_now_add=True)
+    last_seen    = models.DateTimeField(auto_now_add=True, db_index=True)
+    notified_at  = models.DateTimeField(null=True, blank=True,
+                                        help_text="Last time an email was sent for this fingerprint.")
+    resolved     = models.BooleanField(default=False, db_index=True,
+                                       help_text="Tick when a fix is deployed — hides this from the default list.")
+
+    class Meta:
+        ordering            = ["-last_seen"]
+        verbose_name        = "Error Log"
+        verbose_name_plural = "Error Logs"
+
+    def __str__(self):
+        return f"[{self.level}] {self.message[:80]}"
 
 
 # ── CACHE INVALIDATION ────────────────────────────────────────────────────────

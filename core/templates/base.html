@@ -70,6 +70,36 @@
   <link rel="manifest" href="{% static 'manifest.json' %}"/>
   <meta name="theme-color" content="#1a6b1f"/>
 
+  <!-- Client-side error reporter — hooks before anything else so it catches
+       loading errors too. Rate-limited server-side; failures never re-report. -->
+  <script>
+  (function(){
+    var reported = 0, MAX = 8;   // per page-load, so a stuck loop can't flood
+    function send(msg, stack) {
+      if (reported++ >= MAX) return;
+      try {
+        var body = JSON.stringify({message: msg, stack: stack || "", url: location.href});
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon("/api/error-report/", new Blob([body], {type:"application/json"}));
+        } else {
+          fetch("/api/error-report/", {method:"POST", headers:{"Content-Type":"application/json"}, body: body, keepalive: true}).catch(function(){});
+        }
+      } catch(_) {}
+    }
+    window.addEventListener("error", function(e){
+      var m = e && e.message ? e.message : "Unknown error";
+      var s = e && e.error && e.error.stack ? e.error.stack : (e && e.filename ? (e.filename+":"+e.lineno+":"+e.colno) : "");
+      send(m, s);
+    });
+    window.addEventListener("unhandledrejection", function(e){
+      var r = e && e.reason;
+      var m = (r && (r.message || r.toString())) || "Unhandled promise rejection";
+      var s = (r && r.stack) || "";
+      send(String(m), String(s));
+    });
+  })();
+  </script>
+
   <!-- Device tier detection — runs before CSS so classes are available immediately -->
   <script>
   (function(){
