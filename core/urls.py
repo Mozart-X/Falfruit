@@ -10,6 +10,8 @@ urlpatterns = [
     path("login/",                views.login_view,         name="login"),
     path("logout/",               views.logout_view,        name="logout"),
     path("register/",             views.register_view,      name="register"),
+    path("forgot-password/",        views.forgot_password,        name="forgot-password"),
+    path("forgot-password/verify/", views.forgot_password_verify, name="forgot-password-verify"),
     path("dashboard/",            views.dashboard_view,     name="dashboard"),
     path("api/products/",         views.products_api,       name="products-api"),
     path("api/order/",            views.order_api,          name="order-api"),
@@ -21,6 +23,5 @@ urlpatterns = [
     path("vacancy/",              views.vacancy,            name="vacancy"),
     path("products/<slug:slug>/", views.product_detail,     name="product-detail"),
     path("category/<slug:slug>/", views.category_detail,    name="category-detail"),
-    path("api/password-reset/",   views.password_reset_api, name="password-reset-api"),
     path("api/error-report/",     views.error_report_api,   name="error-report-api"),
 ]

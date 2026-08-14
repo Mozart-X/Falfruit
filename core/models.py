@@ -1471,6 +1471,96 @@ class ContactMessage(models.Model):
         return f"{self.name} — {self.subject[:50]}"
 
 
+# ── SMS SETTINGS + OTP ────────────────────────────────────────────────────────
+
+class SmsSettings(models.Model):
+    """
+    Singleton — SMS gateway configuration for OTP delivery.
+
+    Ships with a "Log only" provider so the whole forgot-password flow can be
+    exercised end-to-end without a real SMS credit: the OTP is written to the
+    ErrorLog table (level=INFO) instead of sent. Swap to Sparrow/Generic and
+    fill in the token when the real API is ready.
+    """
+    PROVIDER_CHOICES = [
+        ("log_only", "Log only (no token yet / dry run)"),
+        ("sparrow",  "Sparrow SMS (Nepal)"),
+        ("generic",  "Generic HTTP gateway"),
+    ]
+    METHOD_CHOICES = [("GET", "GET"), ("POST", "POST")]
+
+    enabled       = models.BooleanField(default=True,
+        help_text="Master switch — turn off to fall back to email-only OTP.")
+    provider      = models.CharField(max_length=20, choices=PROVIDER_CHOICES, default="log_only")
+
+    api_url       = models.URLField(blank=True, default="",
+        help_text="Gateway endpoint URL. Sparrow default: https://api.sparrowsms.com/v2/sms/")
+    api_token     = models.CharField(max_length=200, blank=True, default="",
+        help_text="Paste the provider API token here. Empty = won't send.")
+    sender_id     = models.CharField(max_length=32, blank=True, default="Demo",
+        help_text='Approved sender / "from" identity.')
+
+    http_method   = models.CharField(max_length=4, choices=METHOD_CHOICES, default="POST")
+    token_param   = models.CharField(max_length=32, default="token")
+    sender_param  = models.CharField(max_length=32, default="from")
+    to_param      = models.CharField(max_length=32, default="to")
+    message_param = models.CharField(max_length=32, default="text")
+    extra_params  = models.TextField(blank=True, default="",
+        help_text="Optional extra gateway parameters, one per line: key=value")
+
+    message_template = models.CharField(
+        max_length=160,
+        default="Your Falfruit code is {code}. Valid for 10 minutes.",
+        help_text="Use {code} where the OTP should appear.",
+    )
+    daily_send_limit = models.PositiveIntegerField(default=200,
+        help_text="Safety cap on messages sent per rolling 24h across all users.")
+
+    class Meta:
+        verbose_name        = "SMS Settings"
+        verbose_name_plural = "SMS Settings"
+
+    def __str__(self):
+        return "SMS Settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class Otp(models.Model):
+    """One-time password for the forgot-password flow (SMS or email)."""
+    CHANNEL_CHOICES = [("sms", "SMS"), ("email", "Email")]
+
+    user       = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="otps")
+    channel    = models.CharField(max_length=5, choices=CHANNEL_CHOICES)
+    # Where we sent it (masked in UI; useful in support tickets)
+    destination = models.CharField(max_length=254)
+    code       = models.CharField(max_length=8)
+    attempts   = models.PositiveSmallIntegerField(default=0)
+    used       = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering            = ["-created_at"]
+        verbose_name        = "One-Time Password"
+        verbose_name_plural = "One-Time Passwords"
+
+    def __str__(self):
+        return f"OTP for {self.user_id} via {self.channel} ({'used' if self.used else 'pending'})"
+
+    @property
+    def is_expired(self):
+        from django.utils import timezone
+        return timezone.now() >= self.expires_at
+
+
 # ── ERROR LOG ─────────────────────────────────────────────────────────────────
 
 class ErrorLog(models.Model):

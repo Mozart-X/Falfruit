@@ -237,12 +237,8 @@
       <!-- ── RESET PASSWORD ──────────────────────────────────────────────────── -->
       <div class="dash-panel" id="panel-reset" data-panel="reset" style="display:none;">
         <h2 class="dash-panel-title">Reset Password</h2>
-        <p class="dash-note">Forgot your password? Our team will contact you on WhatsApp to verify your identity and set a new one.</p>
-        <form method="post" style="margin-top:1.4rem;">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="forgot_password"/>
-          <button type="submit" class="dash-save-btn dash-save-btn--outline">Request Reset via WhatsApp</button>
-        </form>
+        <p class="dash-note">Reset by receiving a one-time code on your phone or email.</p>
+        <a href="/forgot-password/" class="dash-save-btn dash-save-btn--outline" style="display:inline-block;text-decoration:none;text-align:center;">Send Reset Code</a>
       </div>
 
     </main>

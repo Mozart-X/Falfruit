@@ -16,6 +16,7 @@ from .models import (
     SiteSettings, Category, Product,
     HowStep, Testimonial, FooterLink,
     Branch, BranchDetail, Order, OrderItem, ErrorLog, HeroVideo, HeroPhoto, FeedbackSubmission,
+    SmsSettings, Otp,
     PricingExtra, RecipeIngredient, PriceAdjustment,
     AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
     UserProfile, DeliveryZone,
@@ -33,7 +34,8 @@ _GROUPS = [
                    "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "PasswordResetRequest",
-                   "VacancyPage", "VacancyListing", "ContactMessage", "ErrorLog"]),
+                   "SmsSettings", "Otp", "VacancyPage", "VacancyListing",
+                   "ContactMessage", "ErrorLog"]),
     ("USERS",     ["User", "Group", "UserProfile", "DeliveryZone"]),
 ]
 
@@ -1146,6 +1148,69 @@ class PromoCodeAdmin(admin.ModelAdmin):
         ("Validity", {"fields": (("valid_from", "valid_until"),)}),
         ("Meta", {"classes": ("collapse",), "fields": ("created_at",)}),
     )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 18a. SMS SETTINGS + OTP
+# ══════════════════════════════════════════════════════════════════════════════
+
+@admin.register(SmsSettings, site=falfruit_admin)
+class SmsSettingsAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Switch", {
+            "fields": ("enabled",),
+            "description": "Master switch for OTP delivery over SMS. Turn off "
+                           "to fall back to email-only reset codes.",
+        }),
+        ("Gateway", {
+            "description": "Provider = 'Log only' writes each SMS to Error Logs "
+                           "(as INFO) instead of sending — perfect for testing "
+                           "the forgot-password flow before wiring the real API.",
+            "fields": ("provider", "api_url", "api_token", "sender_id"),
+        }),
+        ("Request shape (Generic HTTP gateway)", {
+            "classes": ("collapse",),
+            "description": "Only used when Provider is 'Generic HTTP gateway'. "
+                           "Sparrow SMS uses fixed parameter names.",
+            "fields": ("http_method", "token_param", "sender_param",
+                       "to_param", "message_param", "extra_params"),
+        }),
+        ("Message & safety", {
+            "fields": ("message_template", "daily_send_limit"),
+        }),
+    )
+
+    def changelist_view(self, request, extra_context=None):
+        obj = SmsSettings.load()
+        return HttpResponseRedirect(reverse("admin:core_smssettings_change", args=[obj.pk]))
+
+    def has_add_permission(self, request):
+        return not SmsSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Otp, site=falfruit_admin)
+class OtpAdmin(admin.ModelAdmin):
+    list_display    = ("user", "channel", "destination_masked", "used", "attempts",
+                       "created_at", "expires_at")
+    list_filter     = ("channel", "used", "created_at")
+    search_fields   = ("user__username", "user__email", "destination")
+    readonly_fields = ("user", "channel", "destination", "code", "attempts",
+                       "used", "created_at", "expires_at")
+    ordering        = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def destination_masked(self, obj):
+        d = obj.destination or ""
+        if obj.channel == "sms":
+            return "***" + d[-4:] if len(d) >= 4 else "***"
+        name, _, dom = d.partition("@")
+        return (name[:2] + "***@" + dom) if dom else "***"
+    destination_masked.short_description = "Sent to"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

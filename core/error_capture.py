@@ -116,12 +116,24 @@ def _record_error(*, level, source, message, tb_text, url="", user_agent="", ip=
     if not (recipients and settings.smtp_email and settings.smtp_password):
         return obj
 
-    try:
-        _send_error_email(settings, recipients, obj)
-        ErrorLog.objects.filter(pk=obj.pk).update(notified_at=now)
-    except Exception:
-        # Never let a mail failure propagate — we'd be logging while logging.
-        pass
+    # Send email in a background thread so a slow SMTP handshake (Gmail is
+    # typically 2-5s) never delays the request that raised the original error.
+    ErrorLog.objects.filter(pk=obj.pk).update(notified_at=now)
+    import threading
+    def _worker(pk, s, rcpts):
+        from django.db import connection
+        try:
+            _send_error_email(s, rcpts, ErrorLog.objects.get(pk=pk))
+        except Exception:
+            # Never let a mail failure propagate — we'd be logging while logging.
+            # Roll back the notified_at stamp so the next occurrence retries.
+            try:
+                ErrorLog.objects.filter(pk=pk).update(notified_at=None)
+            except Exception:
+                pass
+        finally:
+            connection.close()
+    threading.Thread(target=_worker, args=(obj.pk, settings, recipients), daemon=True).start()
     return obj
 
 

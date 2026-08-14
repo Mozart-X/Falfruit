@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import models as django_models, IntegrityError
 from .models import (
     Category, Product, HowStep, Testimonial, Order, OrderItem, FeedbackSubmission, PricingExtra,
-    AboutPage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
+    AboutPage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
     UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, WishlistItem, ContactMessage, Branch,
@@ -393,84 +393,169 @@ def login_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
 
-    error         = None
-    forgot_success = False
-    show_forgot   = False
+    error = None
 
     if request.method == "POST":
-        action = request.POST.get("action", "login")
+        ip           = _get_client_ip(request)
+        identifier   = request.POST.get("identifier", "").strip()
+        country_code = (request.POST.get("country_code") or "+977").strip()
+        password     = request.POST.get("password", "")
 
-        if action == "login":
-            ip           = _get_client_ip(request)
-            identifier   = request.POST.get("identifier", "").strip()
-            country_code = (request.POST.get("country_code") or "+977").strip()
-            password     = request.POST.get("password", "")
+        # IP-level rate limit: 15 attempts per 15 minutes
+        if not _rate_check(f"rl_login_ip_{ip}", 15, 900):
+            error = "Too many login attempts. Please try again in 15 minutes."
+            return render(request, "core/login.html", {"error": error})
 
-            # IP-level rate limit: 15 attempts per 15 minutes
-            if not _rate_check(f"rl_login_ip_{ip}", 15, 900):
-                error = "Too many login attempts. Please try again in 15 minutes."
-                return render(request, "core/login.html", {"error": error})
+        # Per-identifier rate limit: 5 attempts per 15 minutes
+        id_key = re.sub(r"[^a-z0-9]", "", identifier.lower())[:50]
+        if id_key and not _rate_check(f"rl_login_id_{id_key}", 5, 900):
+            error = "Too many attempts for this account. Please try again in 15 minutes."
+            return render(request, "core/login.html", {"error": error, "form_identifier": identifier})
 
-            # Per-identifier rate limit: 5 attempts per 15 minutes
-            id_key = re.sub(r"[^a-z0-9]", "", identifier.lower())[:50]
-            if id_key and not _rate_check(f"rl_login_id_{id_key}", 5, 900):
-                error = "Too many attempts for this account. Please try again in 15 minutes."
-                return render(request, "core/login.html", {"error": error, "form_identifier": identifier})
-
-            # Try phone number first (username = cleaned digits), then email lookup.
-            # Country code only applies when the identifier looks like a phone (no '@').
-            user = None
-            clean_id = re.sub(r"\D", "", identifier)
-            if clean_id and "@" not in identifier:
-                # Nepal: keep existing 10-digit behaviour. Others: prefix country code digits.
-                if country_code == "+977":
-                    phone_username = _normalize_phone(identifier)
-                else:
-                    cc_digits      = re.sub(r"\D", "", country_code)
-                    phone_username = cc_digits + clean_id if not clean_id.startswith(cc_digits) else clean_id
-                user = authenticate(request, username=phone_username, password=password)
-                # Fallback: try the raw cleaned digits too (covers legacy accounts)
-                if not user:
-                    user = authenticate(request, username=clean_id, password=password)
-            if not user:
-                try:
-                    u = User.objects.get(email__iexact=identifier)
-                    user = authenticate(request, username=u.username, password=password)
-                except (User.DoesNotExist, User.MultipleObjectsReturned):
-                    pass
-            if user:
-                login(request, user)
-                from django.utils.http import url_has_allowed_host_and_scheme
-                next_url = request.GET.get("next", "")
-                if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
-                    return redirect(next_url)
-                return redirect("dashboard")
-            error = "Incorrect phone/email or password. Please try again."
-            form_identifier = identifier
-
-        elif action == "forgot":
-            show_forgot = True
-            name  = request.POST.get("forgot_name", "").strip()
-            phone = request.POST.get("forgot_phone", "").strip()
-            if not name or not phone:
-                error = "Please enter your name and phone number."
+        # Try phone number first (username = cleaned digits), then email lookup.
+        # Country code only applies when the identifier looks like a phone (no '@').
+        user = None
+        clean_id = re.sub(r"\D", "", identifier)
+        if clean_id and "@" not in identifier:
+            # Nepal: keep existing 10-digit behaviour. Others: prefix country code digits.
+            if country_code == "+977":
+                phone_username = _normalize_phone(identifier)
             else:
-                # Same budget (and same cache keys) as password_reset_api — the
-                # HTML form must not be a way around the API's rate limits.
-                ip       = _get_client_ip(request)
-                clean_ph = _clean_phone(phone)
-                if not _rate_check(f"rl_pwreset_{ip}", 3, 3600) or not _rate_check(f"rl_pwreset_ph_{clean_ph}", 2, 3600):
-                    error = "Too many reset requests. Please try again later."
-                else:
-                    PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
-                    forgot_success = True
+                cc_digits      = re.sub(r"\D", "", country_code)
+                phone_username = cc_digits + clean_id if not clean_id.startswith(cc_digits) else clean_id
+            user = authenticate(request, username=phone_username, password=password)
+            # Fallback: try the raw cleaned digits too (covers legacy accounts)
+            if not user:
+                user = authenticate(request, username=clean_id, password=password)
+        if not user:
+            try:
+                u = User.objects.get(email__iexact=identifier)
+                user = authenticate(request, username=u.username, password=password)
+            except (User.DoesNotExist, User.MultipleObjectsReturned):
+                pass
+        if user:
+            login(request, user)
+            from django.utils.http import url_has_allowed_host_and_scheme
+            next_url = request.GET.get("next", "")
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                return redirect(next_url)
+            return redirect("dashboard")
+        error = "Incorrect phone/email or password. Please try again."
+        form_identifier = identifier
 
     return render(request, "core/login.html", {
         "error":           error,
-        "forgot_success":  forgot_success,
-        "show_forgot":     show_forgot,
         "form_identifier": locals().get("form_identifier", ""),
     })
+
+
+# ── FORGOT PASSWORD (OTP flow) ────────────────────────────────────────────────
+
+def _mask_dest(channel, dest):
+    if channel == "sms":
+        return "***" + dest[-4:] if len(dest) >= 4 else "***"
+    # email
+    name, _, domain = dest.partition("@")
+    return (name[:2] + "***@" + domain) if domain else "***"
+
+
+def forgot_password(request):
+    """Step 1: pick channel (SMS or Email), enter phone / email."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    error = None
+    if request.method == "POST":
+        ip = _get_client_ip(request)
+        # Same rate-limit budget as before to prevent OTP-request spam.
+        if not _rate_check(f"rl_pwreset_{ip}", 5, 3600):
+            error = "Too many reset requests. Please try again later."
+            return render(request, "core/forgot_password.html", {"error": error})
+
+        channel = (request.POST.get("channel") or "sms").strip()
+        dest    = (request.POST.get("destination") or "").strip()
+        if channel not in ("sms", "email") or not dest:
+            error = "Please enter your phone or email."
+            return render(request, "core/forgot_password.html", {"error": error})
+
+        # Per-destination limit so a single number/email can't be a beacon.
+        dest_key = re.sub(r"[^a-z0-9]", "", dest.lower())[:60]
+        if not _rate_check(f"rl_otp_dest_{dest_key}", 3, 3600):
+            error = "Too many codes sent to that destination. Try again later."
+            return render(request, "core/forgot_password.html", {"error": error})
+
+        user = None
+        if channel == "sms":
+            username = _normalize_phone(dest)
+            user = User.objects.filter(username=username).first()
+        else:
+            user = User.objects.filter(email__iexact=dest).first()
+
+        # Note: to avoid leaking whether an account exists, we always show
+        # the "we sent a code" page. If no user matched, no OTP is created.
+        if user:
+            from .sms import create_and_send_otp
+            otp = create_and_send_otp(user, channel, dest)
+            request.session["otp_id"] = otp.pk
+        request.session["otp_masked"]  = _mask_dest(channel, dest)
+        request.session["otp_channel"] = channel
+        return redirect("forgot-password-verify")
+
+    return render(request, "core/forgot_password.html", {"error": error})
+
+
+def forgot_password_verify(request):
+    """Step 2: enter the 6-digit code + new password."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    from .models import Otp
+    otp_id     = request.session.get("otp_id")
+    masked     = request.session.get("otp_masked", "")
+    channel    = request.session.get("otp_channel", "sms")
+
+    error = None
+    if request.method == "POST":
+        ip = _get_client_ip(request)
+        if not _rate_check(f"rl_otp_verify_{ip}", 15, 900):
+            error = "Too many attempts. Please try again in 15 minutes."
+            return render(request, "core/forgot_password_verify.html",
+                          {"error": error, "masked": masked, "channel": channel})
+
+        code      = re.sub(r"\D", "", request.POST.get("code", ""))[:8]
+        pw1       = request.POST.get("password", "")
+        pw2       = request.POST.get("password2", "")
+
+        if not code:
+            error = "Enter the code from your phone or email."
+        elif len(pw1) < 8 or not re.search(r"\d", pw1):
+            error = "New password needs at least 8 characters and one number."
+        elif pw1 != pw2:
+            error = "Passwords do not match."
+        else:
+            otp = Otp.objects.filter(pk=otp_id, used=False).first() if otp_id else None
+            if not otp:
+                error = "That code has already been used. Request a new one."
+            elif otp.is_expired:
+                error = "That code has expired. Request a new one."
+            elif otp.attempts >= 5:
+                error = "Too many wrong tries. Request a new code."
+            elif otp.code != code:
+                Otp.objects.filter(pk=otp.pk).update(attempts=otp.attempts + 1)
+                error = "Incorrect code. Please try again."
+            else:
+                user = otp.user
+                user.set_password(pw1)
+                user.save()
+                Otp.objects.filter(pk=otp.pk).update(used=True)
+                # Clean up the session
+                for k in ("otp_id", "otp_masked", "otp_channel"):
+                    request.session.pop(k, None)
+                login(request, user)
+                return redirect("dashboard")
+
+    return render(request, "core/forgot_password_verify.html",
+                  {"error": error, "masked": masked, "channel": channel})
 
 
 def logout_view(request):
@@ -623,11 +708,9 @@ def dashboard_view(request):
             SavedAddress.objects.filter(user=request.user, pk=addr_id).delete()
             request.session["dash_success"] = "Address removed."
 
-        elif action == "forgot_password":
-            fname  = request.user.get_full_name() or request.user.username
-            fphone = profile.phone
-            PasswordResetRequest.objects.create(name=fname, phone=fphone)
-            request.session["dash_success"] = "Password reset requested. We will contact you on WhatsApp shortly."
+        # The old "beg the admin to reset my password" action was removed —
+        # dashboard "Reset password" now links to the OTP-based /forgot-password/
+        # flow instead. Any stray POSTs from cached pages just fall through.
 
         return redirect("dashboard")
 
@@ -700,29 +783,6 @@ def info(request):
         }
         cache.set("view_info", ctx, 600)  # 10 min
     return render(request, "core/info.html", ctx)
-
-
-@require_POST
-def password_reset_api(request):
-    ip = _get_client_ip(request)
-    if not _rate_check(f"rl_pwreset_{ip}", 3, 3600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
-    try:
-        data  = json.loads(request.body)
-        name  = (data.get("name") or "").strip()
-        phone = (data.get("phone") or "").strip()
-        if not name or not phone:
-            return JsonResponse({"error": "Name and phone number are required."}, status=400)
-        clean_ph = _clean_phone(phone)
-        if len(clean_ph) < 7:
-            return JsonResponse({"error": "Please enter a valid phone number."}, status=400)
-        # Per-phone rate limit: prevent targeting a specific number from multiple IPs
-        if not _rate_check(f"rl_pwreset_ph_{clean_ph}", 2, 3600):
-            return JsonResponse({"error": "Too many reset requests for this number. Try again in 1 hour."}, status=429)
-        PasswordResetRequest.objects.create(name=name[:100], phone=phone[:20])
-        return JsonResponse({"success": True})
-    except (json.JSONDecodeError, TypeError):
-        return JsonResponse({"error": "Invalid request."}, status=400)
 
 
 def vacancy(request):

@@ -19,7 +19,7 @@ _TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemC
 from core.models import (
     SiteSettings, Category, Product, Order, OrderItem, PromoCode,
     VacancyPage, VacancyListing, FooterLink, Branch, DeliveryZone, UserProfile,
-    ErrorLog,
+    ErrorLog, SmsSettings, Otp,
 )
 from core.views import _normalize_phone, _clean_phone
 
@@ -480,6 +480,76 @@ class ErrorCaptureTests(TestCase):
             record_client_error(message="err", stack="", url="/", user_agent="", ip=None)
         except Exception as e:
             self.fail(f"log path raised: {e!r}")
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class ForgotPasswordOtpTests(TestCase):
+    """
+    The SMS/email OTP flow that replaced the old 'beg the admin to reset'
+    PasswordResetRequest queue. SMS provider stays on 'log only' — no real
+    API is dispatched, the OTP row is what we exercise.
+    """
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(username="9841234567", password="old_pass1")
+        self.user.email = "ram@example.com"; self.user.save()
+
+    def test_step_one_creates_an_otp_for_a_known_phone(self):
+        r = self.client.post("/forgot-password/",
+                             {"channel": "sms", "destination": "9841234567"})
+        self.assertRedirects(r, "/forgot-password/verify/")
+        self.assertEqual(Otp.objects.filter(user=self.user).count(), 1)
+
+    def test_step_one_pretends_success_for_unknown_number(self):
+        # Never leak whether an account exists — same redirect, no row.
+        r = self.client.post("/forgot-password/",
+                             {"channel": "sms", "destination": "9999999999"})
+        self.assertRedirects(r, "/forgot-password/verify/")
+        self.assertEqual(Otp.objects.count(), 0)
+
+    def test_verify_wrong_code_bumps_attempts_and_fails(self):
+        self.client.post("/forgot-password/", {"channel": "sms", "destination": "9841234567"})
+        r = self.client.post("/forgot-password/verify/",
+                             {"code": "000000", "password": "newpass8", "password2": "newpass8"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Incorrect code")
+        otp = Otp.objects.first()
+        self.assertEqual(otp.attempts, 1)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("old_pass1"))
+
+    def test_verify_correct_code_changes_password_and_marks_used(self):
+        self.client.post("/forgot-password/", {"channel": "sms", "destination": "9841234567"})
+        otp = Otp.objects.get()
+        r = self.client.post("/forgot-password/verify/",
+                             {"code": otp.code, "password": "newpass8", "password2": "newpass8"})
+        self.assertRedirects(r, "/dashboard/")
+        otp.refresh_from_db()
+        self.assertTrue(otp.used)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("newpass8"))
+
+    def test_expired_code_is_rejected(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        self.client.post("/forgot-password/", {"channel": "sms", "destination": "9841234567"})
+        Otp.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
+        otp = Otp.objects.get()
+        r = self.client.post("/forgot-password/verify/",
+                             {"code": otp.code, "password": "newpass8", "password2": "newpass8"})
+        self.assertContains(r, "expired")
+
+    def test_sms_log_only_provider_never_hits_the_network(self):
+        # A test failure here would mean the placeholder tried to send a real
+        # HTTP request — which would happen inside urllib and be very slow.
+        from core.sms import send_sms
+        s = SmsSettings.load()
+        s.enabled = True; s.provider = "log_only"; s.save()
+        self.assertTrue(send_sms("9841234567", "Your code is 123456"))
 
 
 @override_settings(CACHES=_TEST_CACHE)

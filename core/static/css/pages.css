@@ -2180,9 +2180,8 @@
 .auth-phone-row { display: flex; gap: 0.55rem; align-items: stretch; }
 .auth-cc-select {
   flex: 0 0 auto;
-  min-width: 148px;
-  max-width: 164px;
-  padding: 0.7rem 0.55rem;
+  width: 92px;              /* just enough for the +XXX prefix */
+  padding: 0.7rem 0.4rem;
   border: 1px solid rgba(11,77,46,0.22);
   border-radius: 10px;
   background: #fff;
@@ -4752,3 +4751,25 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 .pg-lead-text p:last-child {
   margin-bottom: 0;
 }
+
+/* ── Auth: channel tabs + link separator ────────────────────────────────── */
+.auth-channel-tabs {
+  display: flex; gap: 0.5rem;
+  padding: 0.28rem;
+  border: 1px solid rgba(11,77,46,0.14);
+  border-radius: 12px;
+  background: #f6faf5;
+}
+.auth-channel-tab {
+  flex: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+  padding: 0.55rem 0.7rem; border-radius: 9px;
+  font-size: 0.9rem; font-weight: 600; color: var(--muted);
+  transition: background 0.18s, color 0.18s;
+}
+.auth-channel-tab input { position: absolute; opacity: 0; pointer-events: none; }
+.auth-channel-tab:has(input:checked) {
+  background: #fff; color: var(--green);
+  box-shadow: 0 1px 3px rgba(11,77,46,0.09);
+}
+.auth-sep { color: rgba(11,77,46,0.35); margin: 0 0.35rem; }

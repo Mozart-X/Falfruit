@@ -25,103 +25,50 @@
       <span class="auth-brand-name">{{ settings.company_name }}</span>
     </a>
 
-    <!-- Login panel -->
-    <div id="login-panel" {% if show_forgot %}style="display:none"{% endif %}>
-      <h1 class="auth-title">Welcome back</h1>
-      <p class="auth-sub">Sign in to track orders and manage your account.</p>
+    <h1 class="auth-title">Welcome back</h1>
 
-      {% if error and not show_forgot %}
-      <div class="auth-error">{{ error }}</div>
-      {% endif %}
+    {% if error %}<div class="auth-error">{{ error }}</div>{% endif %}
 
-      <form method="post" novalidate>
-        {% csrf_token %}
-        <input type="hidden" name="action" value="login"/>
+    <form method="post" novalidate>
+      {% csrf_token %}
 
-        <div class="auth-field">
-          <label for="id_identifier">Phone or Email</label>
-          <div style="display:flex;gap:0.5rem;">
-            <select id="id_country_code" name="country_code"
-                    style="flex:0 0 42%;padding:0.6rem 0.4rem;border:1px solid rgba(11,77,46,0.25);border-radius:8px;background:#fff;font-size:0.88rem;">
-              {% include "core/_country_codes.html" %}
-            </select>
-            <input type="text" id="id_identifier" name="identifier"
-                   placeholder="Phone or email" style="flex:1;"
-                   value="{{ form_identifier }}"
-                   required autofocus autocomplete="username"/>
-          </div>
-          <span class="auth-hint" style="font-size:0.78rem;color:var(--muted);">Country code is ignored when signing in with email.</span>
+      <div class="auth-field">
+        <label for="id_identifier">Phone or Email</label>
+        <div class="auth-phone-row">
+          <select id="id_country_code" name="country_code" class="auth-cc-select">
+            {% include "core/_country_codes.html" %}
+          </select>
+          <input type="text" id="id_identifier" name="identifier"
+                 placeholder="Phone or email" class="auth-phone-input"
+                 value="{{ form_identifier }}"
+                 required autofocus autocomplete="username"/>
         </div>
-
-        <div class="auth-field">
-          <label for="id_password">Password</label>
-          <div class="auth-pw-wrap">
-            <input type="password" id="id_password" name="password"
-                   placeholder="Your password"
-                   required autocomplete="current-password"/>
-            <button type="button" class="auth-pw-toggle"
-                    onclick="togglePw('id_password',this)" aria-label="Show password">👁</button>
-          </div>
-        </div>
-
-        <button type="submit" class="auth-submit-btn">Sign In</button>
-      </form>
-
-      <div class="auth-links">
-        <button class="auth-link-btn" onclick="showForgot()">Forgot password?</button>
-        <a href="/register/" class="auth-link">New here? Create account</a>
       </div>
-    </div>
 
-    <!-- Forgot Password panel -->
-    <div id="forgot-panel" {% if not show_forgot %}style="display:none"{% endif %}>
-      <h1 class="auth-title">Reset Password</h1>
-      <p class="auth-sub">Enter your name and phone. We'll send a new password via WhatsApp.</p>
-
-      {% if forgot_success %}
-      <div class="auth-success">
-        ✅ Request submitted. We'll contact you on WhatsApp shortly.
-      </div>
-      {% elif error and show_forgot %}
-      <div class="auth-error">{{ error }}</div>
-      {% endif %}
-
-      {% if not forgot_success %}
-      <form method="post" novalidate>
-        {% csrf_token %}
-        <input type="hidden" name="action" value="forgot"/>
-
-        <div class="auth-field">
-          <label for="id_forgot_name">Your Name</label>
-          <input type="text" id="id_forgot_name" name="forgot_name"
-                 placeholder="e.g. Ram Sharma" required autocomplete="name"/>
+      <div class="auth-field">
+        <label for="id_password">Password</label>
+        <div class="auth-pw-wrap">
+          <input type="password" id="id_password" name="password"
+                 placeholder="Your password"
+                 required autocomplete="current-password"/>
+          <button type="button" class="auth-pw-toggle"
+                  onclick="togglePw('id_password',this)" aria-label="Show password">👁</button>
         </div>
-        <div class="auth-field">
-          <label for="id_forgot_phone">Phone Number</label>
-          <input type="tel" id="id_forgot_phone" name="forgot_phone"
-                 placeholder="e.g. 9841234567" required inputmode="numeric" autocomplete="tel"/>
-        </div>
-        <button type="submit" class="auth-submit-btn">Send Reset Request</button>
-      </form>
-      {% endif %}
-
-      <div class="auth-links">
-        <button class="auth-link-btn" onclick="showLogin()">← Back to Login</button>
       </div>
+
+      <button type="submit" class="auth-submit-btn">Sign In</button>
+    </form>
+
+    <div class="auth-links">
+      <a href="/forgot-password/" class="auth-link">Forgot password?</a>
+      <span class="auth-sep">·</span>
+      <a href="/register/" class="auth-link">Create account</a>
     </div>
 
   </div>
 </section>
 
 <script>
-function showForgot() {
-  document.getElementById('login-panel').style.display  = 'none';
-  document.getElementById('forgot-panel').style.display = '';
-}
-function showLogin() {
-  document.getElementById('forgot-panel').style.display = 'none';
-  document.getElementById('login-panel').style.display  = '';
-}
 function togglePw(id, btn) {
   var inp = document.getElementById(id);
   inp.type = inp.type === 'password' ? 'text' : 'password';
