@@ -146,12 +146,37 @@ LOGOUT_REDIRECT_URL = "/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# 16. LOGGING
+# 16. EMAIL — Gmail SMTP used for both order notifications (from admin) and
+# error alerts (below). Reuse the same 16-char Gmail App Password already
+# used by the order-notification path. Left blank in local dev.
+EMAIL_BACKEND       = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST          = "smtp.gmail.com"
+EMAIL_PORT          = 587
+EMAIL_USE_TLS       = True
+EMAIL_HOST_USER     = env("SMTP_EMAIL",    default="")
+EMAIL_HOST_PASSWORD = env("SMTP_PASSWORD", default="")
+# Gmail rejects mail whose From does not match the authenticated user, so the
+# server / error emails come from the same address.
+DEFAULT_FROM_EMAIL  = env("SMTP_EMAIL", default="root@falfruit.local")
+SERVER_EMAIL        = env("SMTP_EMAIL", default="root@falfruit.local")
+
+# Developer(s) who should get error alerts when the site 500s. Comma-separated.
+ADMINS = [
+    ("Falfruit dev", e.strip())
+    for e in env("ADMIN_EMAILS", default="").split(",")
+    if e.strip()
+]
+
+# 17. LOGGING
 # With DEBUG=False Django is nearly silent by default — this makes app errors
-# and warnings land in stdout/stderr where gunicorn/systemd journal them.
+# and warnings land in stdout/stderr where gunicorn/systemd journal them, and
+# also emails any 5xx / uncaught exception to ADMINS when SMTP is configured.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+    },
     "formatters": {
         "simple": {
             "format": "[{levelname}] {asctime} {name}: {message}",
@@ -160,11 +185,24 @@ LOGGING = {
     },
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+        # Email ADMINS when a request handler raises or a view logs at ERROR+.
+        # `include_html=True` attaches the full traceback + request debug page.
+        # `require_debug_false` prevents emails in local dev (DEBUG=True).
+        "mail_admins": {
+            "level":       "ERROR",
+            "filters":     ["require_debug_false"],
+            "class":       "django.utils.log.AdminEmailHandler",
+            "include_html": True,
+        },
     },
     "root": {"handlers": ["console"], "level": "INFO"},
     "loggers": {
-        # 4xx/5xx summaries — keep, but not per-request noise
-        "django.request": {"level": "WARNING", "propagate": True},
+        # 5xx summaries + tracebacks — journal them, and email admins on ERROR.
+        "django.request": {
+            "handlers": ["console", "mail_admins"],
+            "level":    "WARNING",
+            "propagate": False,
+        },
         # Suppress dev-server request lines from doubling up in prod logs
         "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
