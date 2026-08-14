@@ -2,24 +2,11 @@
 {% load static %}
 
 {% block meta %}
-<title>{% firstof category.meta_title category.name %} — Fresh {{ category.name }} Delivery in Kathmandu | {{ settings.company_name }}</title>
-<meta name="description" content="{% if category.meta_description %}{{ category.meta_description }}{% else %}Buy fresh {{ category.name|lower }} online in Kathmandu. {{ category.description|truncatechars:120 }} Same-day delivery by {{ settings.company_name }} Nepal.{% endif %}"/>
-<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/category/{{ category.slug }}/"/>
-
-<!-- Open Graph -->
-<meta property="og:type"        content="website">
-<meta property="og:locale"      content="en_NP">
-<meta property="og:site_name"   content="{{ settings.company_name }}">
-<meta property="og:url"         content="{{ request.scheme }}://{{ request.get_host }}/category/{{ category.slug }}/">
-<meta property="og:title"       content="{% firstof category.meta_title category.name %} — {{ settings.company_name }}">
-<meta property="og:description" content="{% if category.meta_description %}{{ category.meta_description }}{% else %}Fresh {{ category.name|lower }} delivered daily in Kathmandu by {{ settings.company_name }}.{% endif %}">
-{% if category.hero_image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ category.hero_image.url }}">{% endif %}
-
-<!-- Twitter Card -->
-<meta name="twitter:card"        content="summary_large_image">
-<meta name="twitter:title"       content="{% firstof category.meta_title category.name %} — {{ settings.company_name }}">
-<meta name="twitter:description" content="{% if category.meta_description %}{{ category.meta_description }}{% else %}Fresh {{ category.name|lower }} delivered daily in Kathmandu.{% endif %}">
-{% if category.hero_image %}<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{{ category.hero_image.url }}">{% endif %}
+<title>{% firstof category.meta_title category.name %} — Fresh Delivery in Kathmandu</title>
+<meta name="description" content="{% if category.meta_description %}{{ category.meta_description|truncatechars:160 }}{% else %}Buy fresh {{ category.name|lower }} online in Kathmandu. {{ category.description|truncatechars:70 }} Same-day delivery by {{ settings.company_name }} Nepal.{% endif %}"/>
+{% with c_url="/category/"|add:category.slug|add:"/" og_t=category.meta_title|default:category.name og_d=category.meta_description|default:category.description %}
+{% include "core/_seo_meta.html" with page_path=c_url og_title=og_t og_description=og_d|truncatechars:150 og_image=category.hero_image %}
+{% endwith %}
 
 <!-- JSON-LD: CollectionPage + BreadcrumbList -->
 <script type="application/ld+json">

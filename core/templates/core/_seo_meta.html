@@ -1,0 +1,54 @@
+{% comment %}
+Shared canonical + Open Graph + Twitter Card tags.
+
+These live in base.html's {% block meta %}, so any page that overrides that
+block to set its own <title> silently loses them — which is how /about/,
+/info/, /contact/ and /vacancy/ ended up with no link preview at all when
+shared on WhatsApp or Facebook. Include this from those pages instead of
+repeating the tags.
+
+Usage:
+  {% include "core/_seo_meta.html" with page_path="/about/" og_title="..." og_description="..." %}
+
+Optional:
+  og_image  an ImageField/FileField (NOT field.url — an empty field raises
+            ValueError when .url is read). Falls back to the site logo.
+  og_type   defaults to "website"
+{% endcomment %}
+{% load static %}
+{% spaceless %}
+{% with base=request.scheme|add:"://"|add:request.get_host %}
+<link rel="canonical" href="{{ base }}{{ page_path|default:request.path }}"/>
+
+<meta property="og:type"        content="{{ og_type|default:'website' }}">
+<meta property="og:locale"      content="en_NP">
+<meta property="og:site_name"   content="{{ settings.company_name }}">
+<meta property="og:url"         content="{{ base }}{{ page_path|default:request.path }}">
+{% comment %}
+Never emit an empty og:title/og:description — a blank one is worse than the
+site default, because it renders as a preview card with no text at all.
+{% endcomment %}
+{% with title=og_title|default:settings.meta_title description=og_description|default:settings.meta_description %}
+<meta property="og:title"       content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+
+<meta name="twitter:card"        content="summary_large_image">
+<meta name="twitter:title"       content="{{ title }}">
+<meta name="twitter:description" content="{{ description }}">
+{% endwith %}
+
+{% comment %} Page image -> admin logo -> bundled app icon, so there is always one. {% endcomment %}
+{% if og_image %}
+{% with img=og_image.url %}
+<meta property="og:image"  content="{{ base }}{{ img }}">
+<meta name="twitter:image" content="{{ base }}{{ img }}">
+{% endwith %}
+{% elif settings.logo %}
+<meta property="og:image"  content="{{ base }}{{ settings.logo.url }}">
+<meta name="twitter:image" content="{{ base }}{{ settings.logo.url }}">
+{% else %}
+<meta property="og:image"  content="{{ base }}{% static 'img/android-chrome-512x512.png' %}">
+<meta name="twitter:image" content="{{ base }}{% static 'img/android-chrome-512x512.png' %}">
+{% endif %}
+{% endwith %}
+{% endspaceless %}

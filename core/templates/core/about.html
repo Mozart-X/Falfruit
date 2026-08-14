@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block meta %}
-<title>About Falfruit Nepal — Farm-Fresh Fruits Delivered in Kathmandu</title>
+<title>About Falfruit Nepal — Farm-Fresh Fruit in Kathmandu</title>
 <meta name="description" content="Falfruit Nepal sources premium fresh fruits directly from Himalayan farms and delivers daily across Kathmandu. No middlemen — farm to your door."/>
-<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/about/"/>
+{% include "core/_seo_meta.html" with page_path="/about/" og_title="About Falfruit Nepal — farm to your door" og_description="We source premium fruit directly from Himalayan farms and deliver daily across Kathmandu. No middlemen." og_image=about.hero_image %}
 {% if about.hero_image %}<link rel="preload" as="image" href="{{ about.hero_image.url }}" fetchpriority="high"/>{% endif %}
 {% endblock %}
 

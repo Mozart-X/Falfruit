@@ -8,22 +8,10 @@
   <title>{{ settings.meta_title }}</title>
   <meta name="description" content="{{ settings.meta_description }}"/>
   {% if settings.meta_keywords %}<meta name="keywords" content="{{ settings.meta_keywords }}"/>{% endif %}
-  <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}"/>
-
-  <!-- Open Graph -->
-  <meta property="og:type"        content="website">
-  <meta property="og:locale"      content="en_NP">
-  <meta property="og:site_name"   content="{{ settings.company_name }}">
-  <meta property="og:url"         content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
-  <meta property="og:title"       content="{{ settings.meta_title }}">
-  <meta property="og:description" content="{{ settings.meta_description }}">
-  {% if settings.logo %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ settings.logo.url }}">{% endif %}
-
-  <!-- Twitter Card -->
-  <meta name="twitter:card"        content="summary_large_image">
-  <meta name="twitter:title"       content="{{ settings.meta_title }}">
-  <meta name="twitter:description" content="{{ settings.meta_description }}">
-  {% if settings.logo %}<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{{ settings.logo.url }}">{% endif %}
+  {# Canonical + Open Graph + Twitter tags — see core/_seo_meta.html. #}
+  {# A page that overrides the meta block must include that file itself, #}
+  {# otherwise it renders with no link preview when shared. #}
+  {% include "core/_seo_meta.html" %}
 
   <!-- JSON-LD: LocalBusiness structured data -->
   <script type="application/ld+json">

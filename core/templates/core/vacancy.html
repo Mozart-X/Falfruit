@@ -2,8 +2,9 @@
 {% load static %}
 
 {% block meta %}
-<title>Careers — {{ settings.company_name }}</title>
-<meta name="description" content="Join the {{ settings.company_name }} team. {% if page.is_hiring %}We have open positions available.{% else %}Check back for future openings.{% endif %}"/>
+<title>Careers at {{ settings.company_name }} — Jobs in Kathmandu</title>
+<meta name="description" content="Join the {{ settings.company_name }} team in Kathmandu. {% if page.is_hiring %}We have open positions available — see the current roles and how to apply.{% else %}No open roles right now — check back for future openings.{% endif %}"/>
+{% include "core/_seo_meta.html" with page_path="/vacancy/" og_title="Careers at Falfruit Nepal" og_description="Join our team in Kathmandu. See current openings and how to apply." %}
 {% endblock %}
 
 {% block content %}

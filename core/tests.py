@@ -6,6 +6,7 @@ Rewritten to match the current data model (price is an integer field, the
 and identity, since those are the ones that must never silently break.
 """
 import json
+import re
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -302,6 +303,66 @@ class AdminSurfaceTests(TestCase):
                                    unit="kg", description="x", auto_price=True)
         r, _ = self._get(f"/godpanel/core/product/{p.pk}/change/")
         self.assertEqual(r.status_code, 200)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class SeoMetaTests(TestCase):
+    """
+    Every public page must carry a canonical URL and Open Graph tags.
+
+    Regression: base.html bundles canonical/OG/Twitter inside {% block meta %},
+    so any page overriding that block to set its own <title> silently dropped
+    them — /about/, /info/, /contact/ and /vacancy/ had no link preview at all
+    when shared on WhatsApp or Facebook.
+    """
+    def setUp(self):
+        cache.clear()
+        cat = Category.objects.create(name="Fruits", slug="fruits")
+        Product.objects.create(name="Apple", category=cat, price=100,
+                               unit="kg", description="Sweet apples", is_active=True)
+
+    def test_public_pages_have_canonical_and_open_graph(self):
+        for url in ("/", "/about/", "/info/", "/contact/", "/vacancy/",
+                    "/products/apple/", "/category/fruits/"):
+            with self.subTest(page=url):
+                r = self.client.get(url)
+                self.assertEqual(r.status_code, 200)
+                html = r.content.decode("utf-8", "ignore")
+                self.assertRegex(html, r'<link rel="canonical" href="https?://[^"]+"')
+                self.assertRegex(html, r'property="og:title"\s+content="[^"]+"')
+                self.assertRegex(html, r'property="og:description"\s+content="[^"]+"')
+                self.assertRegex(html, r'property="og:image"\s+content="https?://[^"]+"')
+
+    def test_pages_have_exactly_one_h1(self):
+        for url in ("/", "/about/", "/info/", "/contact/", "/vacancy/"):
+            with self.subTest(page=url):
+                html = self.client.get(url).content.decode("utf-8", "ignore")
+                self.assertEqual(len(re.findall(r"<h1[\s>]", html)), 1)
+
+    def test_titles_are_unique_across_pages(self):
+        titles = {}
+        for url in ("/", "/about/", "/info/", "/contact/", "/vacancy/"):
+            html = self.client.get(url).content.decode("utf-8", "ignore")
+            t = re.search(r"<title[^>]*>(.*?)</title>", html, re.S).group(1).strip()
+            self.assertNotIn(t, titles, f"{url} duplicates the title of {titles.get(t)}")
+            titles[t] = url
+
+    def test_category_page_survives_missing_hero_image(self):
+        # Regression: passing category.hero_image.url into the shared SEO
+        # include raised ValueError when no image was uploaded -> HTTP 500.
+        self.assertEqual(self.client.get("/category/fruits/").status_code, 200)
+
+    def test_sitemap_and_robots_are_served(self):
+        r = self.client.get("/sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("/products/apple/", r.content.decode())
+        r = self.client.get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Sitemap:", r.content.decode())
 
 
 @override_settings(CACHES=_TEST_CACHE)

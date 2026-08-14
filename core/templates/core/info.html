@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block meta %}
-<title>Delivery & FAQ — Fresh Fruit Delivery Kathmandu | Falfruit Nepal</title>
+<title>Delivery &amp; FAQ — Fruit Delivery in Kathmandu | Falfruit</title>
 <meta name="description" content="How does Falfruit Nepal deliver fresh fruits in Kathmandu? Same-day delivery, charges, areas covered, FAQs and policies. Order fresh fruits online."/>
-<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/info/"/>
+{% include "core/_seo_meta.html" with page_path="/info/" og_title="Fresh fruit delivered to your door in Kathmandu" og_description="Same-day delivery, coverage areas, charges, returns and answers to the questions we hear most." %}
 {% if faqs %}
 <script type="application/ld+json">
 {
