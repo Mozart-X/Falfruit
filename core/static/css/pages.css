@@ -4735,3 +4735,20 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   .pg-lead { padding: 2.5rem 1.4rem 2.1rem; }
   .pg-lead-text { font-size: 1.22rem; }
 }
+
+/* ── Admin-entered rich text ──────────────────────────────────────────────
+   These blocks render TextField content through |linebreaks, which wraps each
+   paragraph in <p>. Reset the browser's default margins so the text keeps the
+   shape it was typed in (blank line = new paragraph) without doubled gaps. */
+.vacancy-intro p,
+.vacancy-desc p,
+.vacancy-apply-text p,
+.pg-lead-text p {
+  margin: 0 0 0.75em;
+}
+.vacancy-intro p:last-child,
+.vacancy-desc p:last-child,
+.vacancy-apply-text p:last-child,
+.pg-lead-text p:last-child {
+  margin-bottom: 0;
+}

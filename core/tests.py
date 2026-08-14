@@ -252,6 +252,23 @@ class StorefrontChromeTests(TestCase):
         self.assertContains(r, "Thamel Shop")
         self.assertNotContains(r, "014411111")
 
+    def test_vacancy_text_keeps_the_shape_it_was_typed_in(self):
+        # Rendered raw, a pasted job description collapsed into one run-on
+        # block: every newline the admin typed was swallowed by HTML.
+        page = VacancyPage.load()
+        page.is_hiring = True
+        page.save()
+        VacancyListing.objects.create(
+            title="Rider", location="Kathmandu", is_active=True,
+            description="Intro line.\n\nDuties:\n- One\n- Two",
+            how_to_apply="Call us.\nOr WhatsApp.",
+        )
+        html = self.client.get("/vacancy/").content.decode("utf-8", "ignore")
+        self.assertIn("<br>", html)            # single newline -> line break
+        self.assertIn("<p>Duties:", html)      # blank line -> new paragraph
+        # <p> may not be nested inside <p>; browsers silently break the layout
+        self.assertNotRegex(html, r"<p[^>]*>[^<]*<p")
+
     def test_branch_without_phone_is_valid(self):
         Branch.objects.create(name="No Phone Shop", address="Patan", is_active=True)
         r = self.client.get("/contact/")
@@ -295,6 +312,27 @@ class AdminSurfaceTests(TestCase):
         r, html = self._get("/godpanel/core/sitesettings/")
         self.assertEqual(r.status_code, 200)
         self.assertIn("WARNING", html)
+
+    def test_no_raw_html_in_admin_descriptions_or_help_text(self):
+        """
+        Django renders admin fieldset descriptions and field help_text as RAW
+        HTML. A literal tag in that text becomes a real element — the Delivery
+        Information page said "paste a Google Maps <iframe> ..." which created
+        an unclosed <iframe> that swallowed the rest of the document, so the
+        Save button never rendered in the browser (it was present in the HTML
+        source, which is why it looked fine server-side). Keep tags escaped.
+        """
+        from core.admin import falfruit_admin
+        tag = re.compile(r"<\s*[a-zA-Z/!]")
+        problems = []
+        for model, model_admin in falfruit_admin._registry.items():
+            for name, opts in (getattr(model_admin, "fieldsets", None) or ()):
+                if tag.search(str(opts.get("description") or "")):
+                    problems.append(f"{model.__name__} fieldset {name!r} description")
+            for field in model._meta.get_fields():
+                if tag.search(str(getattr(field, "help_text", "") or "")):
+                    problems.append(f"{model.__name__}.{field.name} help_text")
+        self.assertEqual(problems, [], f"Unescaped HTML in admin text: {problems}")
 
     def test_product_change_page_renders_with_zero_recipe_price(self):
         # Regression: the zero-price branch called format_html() with no args

@@ -16,7 +16,7 @@
     <div class="section-label">Work With Us</div>
     <h1 class="vacancy-title">Careers at {{ settings.company_name }}</h1>
     {% if page.intro_text %}
-      <p class="vacancy-intro">{{ page.intro_text }}</p>
+      <div class="vacancy-intro">{{ page.intro_text|linebreaks }}</div>
     {% endif %}
   </div>
 
@@ -38,10 +38,10 @@
               </div>
             </div>
           </div>
-          <p class="vacancy-desc">{{ role.description }}</p>
+          <div class="vacancy-desc">{{ role.description|linebreaks }}</div>
           <div class="vacancy-apply">
             <div class="vacancy-apply-label">How to apply</div>
-            <p class="vacancy-apply-text">{{ role.how_to_apply }}</p>
+            <div class="vacancy-apply-text">{{ role.how_to_apply|linebreaks }}</div>
           </div>
         </div>
         {% endfor %}
