@@ -445,6 +445,23 @@ class CacheHeaderTests(TestCase):
         rf = self.client.get("/", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.9").wsgi_request
         self.assertEqual(_get_client_ip(rf), "203.0.113.9")
 
+    def test_cloudflare_connecting_ip_wins(self):
+        # Behind Cloudflare Tunnel every request arrives from localhost, so
+        # without CF-Connecting-IP all visitors share one rate-limit bucket.
+        from core.views import _get_client_ip
+        rf = self.client.get(
+            "/",
+            HTTP_CF_CONNECTING_IP="203.0.113.50",
+            HTTP_X_FORWARDED_FOR="203.0.113.50, 172.71.0.1",
+            REMOTE_ADDR="127.0.0.1",
+        ).wsgi_request
+        self.assertEqual(_get_client_ip(rf), "203.0.113.50")
+
+    def test_falls_back_to_remote_addr_without_proxy_headers(self):
+        from core.views import _get_client_ip
+        rf = self.client.get("/", REMOTE_ADDR="198.51.100.7").wsgi_request
+        self.assertEqual(_get_client_ip(rf), "198.51.100.7")
+
 
 @override_settings(CACHES=_TEST_CACHE)
 class PromoTests(TestCase):

@@ -114,11 +114,24 @@ def products_api(request):
 
 def _get_client_ip(request):
     """
-    Client IP for rate limiting. X-Forwarded-For is attacker-controllable —
-    a client can prepend any number of fake IPs — so only the LAST entry
-    (appended by our own reverse proxy) is trusted. Without this, rotating a
-    forged header bypasses every rate limit (login brute-force, order spam).
+    Client IP used for rate limiting.
+
+    Cloudflare (Tunnel or proxied DNS) sets CF-Connecting-IP to the real
+    visitor and overwrites any value the visitor sent, so it is both accurate
+    and unspoofable *as long as the app is only reachable through Cloudflare* —
+    which a Tunnel guarantees, since it opens no public port on the origin.
+    This matters because cloudflared connects over localhost: without it every
+    visitor looks like 127.0.0.1 and shares one rate-limit bucket, so a handful
+    of orders would lock out the whole site.
+
+    Falling back: X-Forwarded-For is attacker-controllable (a client can
+    prepend fake IPs), so only the LAST entry — appended by our own proxy — is
+    trusted, then REMOTE_ADDR for a direct connection.
     """
+    cf_ip = request.META.get("HTTP_CF_CONNECTING_IP", "").strip()
+    if cf_ip:
+        return cf_ip
+
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if forwarded:
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
