@@ -11,6 +11,7 @@ whitenoise>=6.6
 django-cleanup>=9.0.0
 gunicorn>=21.2
 openpyxl>=3.1.0
+requests>=2.31          # SMS gateways + the smoke crawler (manage.py crawl_smoke)
 
 # ── PostgreSQL (optional) ────────────────────────────────────────────────────
 # The site runs on SQLite by default, so this is NOT required. It is listed
