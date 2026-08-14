@@ -933,7 +933,10 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
         }),
         ("Map Embed (optional)", {
             "classes": ("collapse",),
-            "description": "Paste a Google Maps <iframe> embed code here. Leave blank to hide the map.",
+            # NOTE: admin fieldset descriptions are rendered as raw HTML. A literal
+            # <iframe> here becomes a real, unclosed iframe element that swallows the
+            # rest of the page — including the Save button. Keep tags escaped.
+            "description": "Paste a Google Maps &lt;iframe&gt; embed code here. Leave blank to hide the map.",
             "fields": ("map_embed",),
         }),
     )

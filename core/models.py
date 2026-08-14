@@ -1120,7 +1120,9 @@ class DeliveryInfo(models.Model):
     )
     map_embed       = models.TextField(
         blank=True, default="",
-        help_text="Optional: paste an <iframe> embed code from Google Maps. Leave blank to hide.",
+        # help_text is rendered as raw HTML in the admin — keep tags escaped, or
+        # the browser builds a real unclosed <iframe> that eats the Save button.
+        help_text="Optional: paste an &lt;iframe&gt; embed code from Google Maps. Leave blank to hide.",
     )
     delivery_time   = models.CharField(
         max_length=120,
