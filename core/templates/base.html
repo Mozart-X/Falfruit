@@ -160,13 +160,8 @@
       <li><a href="/contact/">Branches</a></li>
       <li><a href="/info/">Delivery &amp; FAQ</a></li>
       {% if user.is_authenticated %}
-        <li class="nav-dropdown">
-          <a href="/dashboard/" class="nav-account nav-dropdown-toggle nav-cta" onclick="toggleNavDropdown(event)">👤 {{ user.first_name|default:user.username }} <span class="nav-dropdown-caret">▾</span></a>
-          <ul class="nav-dropdown-menu">
-            <li><a href="/dashboard/">Dashboard</a></li>
-            <li><a href="/logout/">Logout</a></li>
-          </ul>
-        </li>
+        {# Straight link to the dashboard — logout lives INSIDE the dashboard #}
+        <li><a href="/dashboard/" class="nav-account nav-cta">👤 {{ user.first_name|default:user.username }}</a></li>
       {% else %}
         <li><a href="/login/" class="nav-cta">Login</a></li>
       {% endif %}
@@ -470,30 +465,6 @@
       return m ? m[2] : '';
     }
   </script>
-  <script src="{% static 'js/main.js' %}?v=7.0.7"></script>
-  <script>
-  function toggleNavDropdown(e) {
-    e.preventDefault();
-    e.stopPropagation(); // prevent the outside-click handler closing it immediately
-    var li = e.currentTarget.closest('.nav-dropdown');
-    var isOpen = li.classList.contains('active');
-    // Close any other open dropdowns first
-    document.querySelectorAll('.nav-dropdown.active').forEach(function(d) {
-      if (d !== li) d.classList.remove('active');
-    });
-    li.classList.toggle('active', !isOpen);
-    // Desktop only: close when clicking anywhere outside this dropdown
-    if (!document.querySelector('nav ul').classList.contains('mobile-open')) {
-      if (!isOpen) {
-        document.addEventListener('click', function closeDD(ev) {
-          if (!li.contains(ev.target)) {
-            li.classList.remove('active');
-            document.removeEventListener('click', closeDD);
-          }
-        });
-      }
-    }
-  }
-  </script>
+  <script src="{% static 'js/main.js' %}?v=7.0.8"></script>
 </body>
 </html>

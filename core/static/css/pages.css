@@ -589,10 +589,9 @@
 }
 .about-chip__name { letter-spacing: 0.002em; }
 
-@media (prefers-reduced-motion: reduce) {
-  .about-marquee__track { animation: none; }
-  .about-marquee__track-wrap { overflow-x: auto; }
-}
+/* .about-marquee is a slow brand chip strip — kept animating regardless of
+   reduced-motion for the same reason as the homepage marquee. Hover still
+   pauses it (see line 541) for readability. */
 
 /* ── VISUAL / GALLERY BLOCK ──────────────────────────────────────────────── */
 .about-visual-section { background: var(--cream); }
@@ -2362,18 +2361,20 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 }
 .dash-meta { color: rgba(255,255,255,0.72); font-size: 0.88rem; }
 .dash-logout-btn {
-  background: rgba(255,255,255,0.15);
-  border: 1px solid rgba(255,255,255,0.3);
-  color: #fff;
+  background: transparent;
+  border: 1.5px solid #f8b4b4;                /* soft red outline */
+  color: #f8b4b4;                              /* soft red text on dark topbar */
   font-size: 0.84rem;
   font-weight: 600;
   padding: 0.5rem 1.2rem;
   border-radius: 999px;
   text-decoration: none;
-  transition: background 0.2s;
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
   white-space: nowrap;
 }
-.dash-logout-btn:hover { background: rgba(255,255,255,0.25); }
+.dash-logout-btn:hover {
+  background: #e53e3e; border-color: #e53e3e; color: #fff;
+}
 
 /* ── Layout ──────────────────────────────────────────────────────────────── */
 .dash-layout {

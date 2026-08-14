@@ -136,6 +136,27 @@ class Command(BaseCommand):
             self._scan_cart_drawer(anon, base, r, kind)
             self._scan_forgot_flow(anon, base, r, kind, opts.get("user"))
             self._scan_form_validation(anon, base, r, kind)
+            self._scan_animations(anon, base, r, kind)
+            self._scan_orphan_save_buttons(anon, base, r, kind)
+            # Verify the about-page marquee is actively animating (its own
+            # class, separate from the homepage marquee — was paused by
+            # prefers-reduced-motion until this commit).
+            if self._goto(anon, base + "/about/"):
+                anon.wait_for_timeout(800)
+                stuck = anon.evaluate("""async () => {
+                  const inner = document.querySelector('.about-marquee__track');
+                  if (!inner) return {missing: true};
+                  const t1 = getComputedStyle(inner).transform;
+                  await new Promise(r => setTimeout(r, 600));
+                  const t2 = getComputedStyle(inner).transform;
+                  return {stuck: t1 === t2, play: getComputedStyle(inner).animationPlayState};
+                }""")
+                if stuck.get("missing"):
+                    r.WARN(f"[/about/] no .about-marquee__track element found ({kind})")
+                elif stuck.get("stuck"):
+                    r.FAIL(f"[/about/] .about-marquee__track NOT sliding (play={stuck['play']}, {kind})")
+                else:
+                    r.OK(f"[/about/] .about-marquee__track is actively sliding ({kind})")
         anon.close()
 
         if "reduce-motion" in kind:
@@ -147,6 +168,19 @@ class Command(BaseCommand):
             if self._login_customer(upage, base, opts["user"], opts["user_pass"], r):
                 self._scan_generic(upage, base + "/dashboard/", r, kind, name="/dashboard/")
                 self._scan_cart_flow(upage, base, r, kind)
+                self._scan_dashboard_panels(upage, base, r, kind)
+                # Also verify orphan-save-btn on the dashboard (each panel).
+                if self._goto(upage, base + "/dashboard/"):
+                    upage.wait_for_timeout(400)
+                    self._scan_orphan_save_buttons(upage, base, r, f"{kind} dashboard-orders")
+                    # Open profile + password panels to check their forms too.
+                    for panel in ("profile", "password", "reset"):
+                        try:
+                            upage.locator(f'.dash-nav-item[data-nav="{panel}"]').click(timeout=2000)
+                            upage.wait_for_timeout(200)
+                            self._scan_orphan_save_buttons(upage, base, r, f"{kind} dashboard-{panel}")
+                        except Exception:
+                            pass
             upage.close()
 
         # ── ADMIN SWEEP ──────────────────────────────────────────────
@@ -620,6 +654,103 @@ class Command(BaseCommand):
         elif err > 0:
             r.OK(f"[/register/] empty submit shows error ({kind})")
         # (Don't smash the login form here — we're rate-limit sensitive.)
+
+    def _scan_animations(self, page, base, r, kind):
+        """
+        Generic animation-liveness check. For every DOM element with a running
+        CSS animation, read its transform, wait, read again — same value means
+        the animation is paused. Catches every "brand marquee stopped sliding"
+        style regression class in one sweep, not just the two named marquees.
+        """
+        if not self._goto(page, base + "/"):
+            return
+        page.wait_for_timeout(600)
+        stuck = page.evaluate("""async () => {
+          const running = [...document.querySelectorAll('*')].filter(el => {
+            const cs = getComputedStyle(el);
+            return cs.animationName && cs.animationName !== 'none'
+                   && cs.animationPlayState === 'running'
+                   && cs.animationIterationCount === 'infinite';
+          });
+          const before = running.map(el => ({el, t: getComputedStyle(el).transform}));
+          await new Promise(r => setTimeout(r, 500));
+          return before.filter(b => getComputedStyle(b.el).transform === b.t)
+                       .map(b => ({tag: b.el.tagName.toLowerCase(),
+                                   cls: (b.el.className || '').toString().slice(0,60)}));
+        }""")
+        for s in stuck:
+            r.FAIL(f"[animation] {s['tag']}.{s['cls'].split(' ')[0]} shows animation-play-state:running but transform is stuck ({kind})")
+        if not stuck:
+            r.OK(f"[animation] every infinite-animation element is actively moving ({kind})")
+
+    def _scan_orphan_save_buttons(self, page, base, r, kind):
+        """
+        A visible button/submit labelled Save / Update / Submit / Send that is
+        NOT inside a <form> and has no onclick handler is almost certainly dead.
+        Catches the class of bug "there is a save button that does nothing".
+        """
+        orphans = page.evaluate("""() => {
+          const words = /^(save|update|submit|send|apply|confirm|change)/i;
+          const out = [];
+          document.querySelectorAll('button, input[type=submit]').forEach(el => {
+            if (el.offsetParent === null) return;                       // hidden
+            const b = el.getBoundingClientRect();
+            if (b.width === 0 || b.height === 0) return;
+            const txt = (el.textContent || el.value || '').trim();
+            if (!words.test(txt)) return;
+            if (el.closest('form')) return;                             // inside a form
+            if (el.getAttribute('onclick')) return;                     // has inline handler
+            out.push({tag: el.tagName.toLowerCase(), txt: txt.slice(0, 30)});
+          });
+          return out;
+        }""")
+        for o in orphans:
+            r.FAIL(f"[orphan-btn] visible {o['tag']} '{o['txt']}' isn't inside a <form> and has no onclick — dead button ({kind})")
+
+    def _scan_dashboard_panels(self, page, base, r, kind):
+        """
+        Click every side-nav tab on the customer dashboard, verify the
+        matching panel becomes visible and no other stays visible. Catches
+        the class where a tab silently stops switching after JS refactor.
+        """
+        if not self._goto(page, base + "/dashboard/"):
+            return
+        page.wait_for_timeout(400)
+        tabs = page.locator('.dash-nav-item[data-nav]').element_handles()
+        seen = set()
+        broken = []
+        for t in tabs:
+            data = t.get_attribute("data-nav")
+            if not data or data in seen:
+                continue
+            seen.add(data)
+            try:
+                t.click(timeout=3000)
+                page.wait_for_timeout(200)
+            except Exception as e:
+                broken.append(f"{data}: click failed {str(e)[:60]}")
+                continue
+            visible = page.evaluate("""(target) => {
+              const panels = [...document.querySelectorAll('.dash-panel[data-panel]')];
+              const wanted = panels.find(p => p.dataset.panel === target);
+              if (!wanted) return {missing: true};
+              const wantedShown = getComputedStyle(wanted).display !== 'none';
+              const othersShown = panels
+                .filter(p => p.dataset.panel !== target)
+                .filter(p => getComputedStyle(p).display !== 'none')
+                .map(p => p.dataset.panel);
+              return {wantedShown, othersShown};
+            }""", data)
+            if visible.get("missing"):
+                broken.append(f"{data}: no panel with data-panel='{data}'")
+            elif not visible.get("wantedShown"):
+                broken.append(f"{data}: clicked but panel stayed hidden")
+            elif visible.get("othersShown"):
+                broken.append(f"{data}: other panels stayed open: {visible['othersShown']}")
+        for b in broken:
+            r.FAIL(f"[dashboard tabs] {b} ({kind})")
+        if seen and not broken:
+            r.OK(f"[dashboard tabs] {len(seen)} tabs each show their own panel exclusively ({kind})")
 
     def _scan_cart_flow(self, page, base, r, kind):
         # Land on home page as the logged-in customer, verify the zone popup
