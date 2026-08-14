@@ -142,36 +142,103 @@ _IFRAME_RE     = re.compile(r"<iframe\b", re.I)
 _TITLE_RE      = re.compile(r"<title[^>]*>([^<]*)</title>", re.I | re.S)
 _H1_RE         = re.compile(r"<h1\b", re.I)
 _SAVE_BTN_RE   = re.compile(r'name="_save"')
-_SUBMIT_ROW_RE = re.compile(r'class="submit-row', re.I)
+_HREF_HASH_RE  = re.compile(r'href="#([^"]+)"')
+_ID_RE         = re.compile(r'\bid="([^"]+)"')
+
+# Warn if a page takes longer than this to render, since it's a smoke test on a
+# local server without any real network — slow here means slow on the VPS too.
+_SLOW_MS_THRESHOLD = 1500
+
+# Paths that must never render successfully to an anonymous visitor: they
+# should either 302 to /login/ or 404. If any of these return 200 anon, the
+# view is silently leaking a private page.
+_AUTH_REQUIRED_PATHS = (
+    "/dashboard/",           # customer account
+    "/godpanel/core/",       # admin proper
+    "/godpanel/auth/",       # admin user management
+)
 
 
-def _sanity(url, body, is_html):
+def _sanity(url, body, is_html, status, ms, role, headers):
     """Cheap DOM heuristics that catch the class of bug we've been fixing."""
     warns = []
+
+    # ── size/speed check runs on every response (HTML or not) ────────────────
+    if status and 200 <= status < 400 and ms > _SLOW_MS_THRESHOLD:
+        warns.append(f"slow response: {ms}ms")
+
+    # ── private-page cache-control: never let a CDN cache authenticated HTML.
+    # This is the exact bug we fixed for /contact/ leaking hidden-input email.
+    if role != "anon" and "html" in (headers.get("Content-Type") or "").lower():
+        cc = (headers.get("Cache-Control") or "").lower()
+        if cc and "public" in cc and "no-store" not in cc:
+            warns.append("private page has public Cache-Control (CDN could leak it)")
+
+    # ── auth-leak: private URL must NOT render 200 to anonymous ──────────────
+    if role == "anon" and status and 200 <= status < 300:
+        for prefix in _AUTH_REQUIRED_PATHS:
+            # login pages under those prefixes are the one exception
+            if url.split("?")[0].endswith(prefix) or ("/godpanel/login/" in url):
+                continue
+            path = urlparse(url).path
+            if path.startswith(prefix):
+                warns.append("auth-required page returned 200 to anonymous")
+                break
+
     if not is_html:
         return warns
 
-    # Too many iframes = something's very wrong (help-text iframe swallowed the
-    # doc, or an admin field is escaping into content).
+    # ── too many iframes = help-text HTML escape or content-injection ───────
     if len(_IFRAME_RE.findall(body)) > 2:
         warns.append("many <iframe> tags in response — help-text escape?")
 
-    # Every real page ought to have a <title>
+    # ── every real page needs a <title> ──────────────────────────────────────
     if url.startswith("/") and "<html" in body.lower() and not _TITLE_RE.search(body):
         warns.append("no <title> tag")
 
-    # Every rendered page ought to have exactly one <h1>. Admin login has none.
+    # ── exactly one <h1>, except admin (whose login has none) ────────────────
     if "<html" in body.lower():
         n = len(_H1_RE.findall(body))
         if n > 1 and "godpanel" not in url:
             warns.append(f"{n} <h1> tags (should be 1)")
 
-    # Admin object-edit pages (…/<pk>/change/) must render a Save button.
-    # Skip Django's own /password_change/ etc. which use a different submit shape.
+    # ── admin object-edit pages need the Save button ─────────────────────────
     if re.search(r"/godpanel/[^/]+/[^/]+/[^/]+/change/?$", url) and not _SAVE_BTN_RE.search(body):
         warns.append("admin change page has no Save button")
 
+    # ── broken internal fragment links: href="#foo" but no id="foo" here ────
+    hashes = set(_HREF_HASH_RE.findall(body)) - {"", "top", "content-start"}
+    if hashes:
+        ids = set(_ID_RE.findall(body))
+        # Templates use hash links to jump to the products grid on the home page
+        # etc.; those IDs are in the HTML the browser assembled from the current
+        # response, so we only flag anchors that also aren't in this page.
+        broken = hashes - ids
+        if broken:
+            warns.append(f"internal anchor(s) with no matching id: {', '.join(sorted(broken)[:5])}")
+
     return warns
+
+
+def _extract_assets(body, base_url):
+    """Return every same-origin CSS/JS/image href referenced in a document."""
+    ex = _LinkExtractor()
+    try:
+        ex.feed(body)
+    except Exception:
+        return []
+    out = []
+    for kind, href in ex.links:
+        if kind != "asset" or not href or SKIP_URL_MATCH.search(href):
+            continue
+        u = _absolute(base_url, href)
+        # Skip data:/blob:/# etc — same_origin doesn't like those
+        if not u.startswith(("http://", "https://")):
+            continue
+        if _same_origin(u, base_url):
+            out.append(u)
+    # Dedup preserving order
+    return list(dict.fromkeys(out))
 
 
 # ── the command ──────────────────────────────────────────────────────────────
@@ -266,6 +333,19 @@ class Command(BaseCommand):
         if follow:
             results += self._crawl(follow, anon, user, admin_s, opts["threads"])
 
+        # ── Phase 2b: verify every CSS/JS/image referenced from any HTML page.
+        # Catches: bumped a version query string but forgot collectstatic, hero
+        # image path typo, an SVG icon 404 (browser network tab noise). One
+        # HEAD request per unique asset URL, shared across roles.
+        asset_urls = set()
+        for r in results:
+            body = getattr(r, "_body", "")
+            if body:
+                for u in _extract_assets(body, base + "/"):
+                    asset_urls.add(u)
+        asset_results = self._crawl_assets(sorted(asset_urls), anon, opts["threads"])
+        results += asset_results
+
         # ── Phase 3: form fuzz (opt-in) ───────────────────────────────────────
         if opts["fuzz_forms"]:
             form_probes = self._collect_form_probes(results, base)
@@ -348,6 +428,32 @@ class Command(BaseCommand):
                 res = f.result()
                 if res is not None:
                     out.append(res)
+        return out
+
+    def _crawl_assets(self, urls, sess, threads):
+        """HEAD every referenced same-origin asset once. Broken means 404 or 5xx."""
+        out = []
+        def _head(url):
+            res = Result(role="asset", method="HEAD", url=url)
+            t0 = time.time()
+            try:
+                r = sess.head(url, allow_redirects=True, timeout=8)
+            except requests.RequestException as e:
+                res.error = f"{type(e).__name__}: {e}"
+                res.ms = int((time.time() - t0) * 1000)
+                return res
+            res.status = r.status_code
+            res.ms     = int((time.time() - t0) * 1000)
+            res.size   = int(r.headers.get("Content-Length") or 0)
+            if r.status_code == 404:
+                res.error = "asset 404 — page references a static/media path that isn't served"
+            elif r.status_code >= 500:
+                res.error = f"asset HTTP {r.status_code}"
+            return res
+        with ThreadPoolExecutor(max_workers=threads) as ex:
+            futures = [ex.submit(_head, u) for u in urls]
+            for f in as_completed(futures):
+                out.append(f.result())
         return out
 
     def _collect_form_probes(self, results, base):
@@ -455,7 +561,7 @@ def _fetch(sess, method, url):
     res.size    = len(r.content)
     body        = r.text if "text/html" in (r.headers.get("Content-Type") or "") else ""
     res._body   = body
-    res.warnings = _sanity(real_url, body, bool(body))
+    res.warnings = _sanity(real_url, body, bool(body), r.status_code, res.ms, res.role, r.headers)
     if r.status_code >= 500:
         res.error = f"HTTP {r.status_code}"
     elif r.status_code == 404 and method == "GET":
@@ -546,12 +652,20 @@ def _row(r, maxms):
 
 
 def _write_report(path, results, errors, base, seconds):
+    # Assets are hidden from the main table unless one broke — 100+ rows of "img
+    # 200" is noise. They still count toward pass/fail totals and the asset tile.
+    assets    = [r for r in results if r.role == "asset"]
+    non_asset = [r for r in results if r.role != "asset"]
+    broken_assets = [a for a in assets if a.error or (a.status and a.status >= 400)]
+    displayed = non_asset + broken_assets
+
     total  = len(results)
     passed = sum(1 for r in results if not r.error and r.status and r.status < 400 and not r.warnings)
     warned = sum(1 for r in results if r.warnings and not r.error and (not r.status or r.status < 500))
     failed = sum(1 for r in results if r.error or (r.status and r.status >= 500))
-    maxms  = max((r.ms for r in results), default=1)
-    results.sort(key=lambda r: (0 if r.error or r.status >= 500 else 1 if r.warnings else 2, -r.ms))
+    maxms  = max((r.ms for r in displayed), default=1)
+    displayed.sort(key=lambda r: (0 if r.error or r.status >= 500 else 1 if r.warnings else 2, -r.ms))
+    results = displayed  # what actually renders in the table
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     rows = "\n".join(_row(r, maxms) for r in results) or '<tr><td class="empty" colspan="6">no requests</td></tr>'
@@ -580,6 +694,9 @@ def _write_report(path, results, errors, base, seconds):
   <div class="stat"><div class="n warn">{warned}</div><div class="l">Warnings</div></div>
   <div class="stat"><div class="n err">{failed}</div><div class="l">Failed</div></div>
   <div class="stat"><div class="n">{maxms} ms</div><div class="l">Slowest</div></div>
+  <div class="stat"><div class="n">{len(assets)}</div><div class="l">Assets checked</div>
+    <div style="color:var(--muted);font-size:.72rem;margin-top:.15rem;">
+      {len(broken_assets)} broken</div></div>
 </div>
 <main>
   <section>
