@@ -81,15 +81,19 @@ function showToast(message, type = "premium") {
   var threshold = hero ? hero.offsetHeight - 60 : 0;
 
   function checkNav() {
-    // Only mark the nav as "past the hero" when we have a real hero
-    // measurement to compare against. Before the hero image finishes laying
-    // out, hero.offsetHeight can momentarily be 0, which makes threshold=-60
-    // and window.scrollY >= threshold trivially true — the white ".scrolled"
-    // nav briefly paints over the top of the page before pageshow recomputes
-    // it. Samsung Internet fires a phantom scroll during URL-bar animation
-    // which triggers exactly that flash on almost every home-page load.
-    var atOrPastHero = threshold > 60 && window.scrollY >= threshold;
-    navbar.classList.toggle("scrolled", atOrPastHero || (!hero && window.scrollY > 0));
+    // Pages WITHOUT a full-height hero (contact, info, vacancy, dashboard,
+    // login, register, forgot-password, order tracking): the page starts
+    // with light content flush under the nav — the transparent-nav look
+    // is unreadable there, so always force .scrolled.
+    // Pages WITH a hero: only flip .scrolled when a REAL measured hero has
+    // been scrolled past. Guarding on threshold > 60 stops Samsung Internet's
+    // phantom scroll from flashing the solid nav while hero.offsetHeight is
+    // still 0 during first layout.
+    if (!hero) {
+      navbar.classList.add("scrolled");
+      return;
+    }
+    navbar.classList.toggle("scrolled", threshold > 60 && window.scrollY >= threshold);
   }
 
   function updateThreshold() {

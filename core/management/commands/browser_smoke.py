@@ -81,10 +81,29 @@ class Command(BaseCommand):
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            for kind, size in (("desktop", {"width": 1280, "height": 800}),
-                               ("mobile",  {"width":  375, "height": 812})):
+            # Two mobile presets because iOS Safari behaves differently to
+            # Android Chrome enough that clients notice — iPhone SE is the
+            # smallest common iPhone (many still in use), iPhone 14 Pro is
+            # the tall/narrow default. Both explicitly opt OUT of reduced-
+            # motion so we can tell whether animations ACTUALLY play — a
+            # user with iOS "Reduce Motion" enabled is a separate concern
+            # and this scanner catches the "animation is broken" case, not
+            # the "user asked for stillness" one.
+            presets = (
+                ("desktop",    {"width": 1280, "height": 800},
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36"),
+                ("iphone-se",  {"width":  375, "height": 667},
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
+                ("iphone-pro", {"width":  393, "height": 852},
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
+            )
+            for kind, size, ua in presets:
                 print(f"\n====== {kind.upper()}  {size['width']}x{size['height']} ======")
-                ctx = browser.new_context(viewport=size, ignore_https_errors=True)
+                ctx = browser.new_context(
+                    viewport=size, ignore_https_errors=True,
+                    reduced_motion="no-preference",   # test that animations really play
+                    user_agent=ua,
+                )
 
                 # Wire up console + network capture on every new page.
                 self._install_page_hooks(ctx, r, kind)
@@ -189,6 +208,78 @@ class Command(BaseCommand):
             r.FAIL(f"[{name}] horizontal scroll ({overflow['sw']}px > {overflow['cw']}px); widest: {top}")
         else:
             r.OK(f"[{name}] loaded, title OK, no horizontal scroll ({kind})")
+
+        # ── Nav visibility invariant: the navbar must render CONTRAST against
+        # whatever's under it at page load. On pages with no dark hero, a
+        # transparent nav paints white text on the page's own white background,
+        # which is what happens when scroll.js forgets to add .scrolled. Bug
+        # the user reported today after the F11 fix.
+        nav_state = page.evaluate("""() => {
+          const nav = document.getElementById('navbar');
+          if (!nav) return null;
+          const cs = getComputedStyle(nav);
+          // Sample the first solid pixel directly UNDER the nav bar. If
+          // that background is light AND the nav has no background of its
+          // own, users can't read the nav.
+          const rect = nav.getBoundingClientRect();
+          let underEl = document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.bottom + 8
+          );
+          const underCS = underEl ? getComputedStyle(underEl) : null;
+          function toRgb(s) {
+            const m = (s||'').match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/);
+            return m ? {r:+m[1], g:+m[2], b:+m[3], a: m[4]?+m[4]:1} : null;
+          }
+          // Walk up looking for a solid background colour. Anything with a
+          // background-IMAGE (hero photo/video), or an <img>/<video> ancestor,
+          // or a dark overlay counts as "not a plain white background" — in
+          // those cases we can't reliably know contrast from color alone, so
+          // don't flag. The bug we're catching is the plain-page case where
+          // the nav paints white text on the page's own white body.
+          function walkBg(el) {
+            for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+              const s = getComputedStyle(n);
+              if (s.backgroundImage && s.backgroundImage !== 'none') return {hasImage: true};
+              if (['IMG','VIDEO','PICTURE'].includes(n.tagName)) return {hasImage: true};
+              // an <img> child positioned as a hero background (e.g. .page-hero-bg-img)
+              if (n.querySelector && n.querySelector(':scope > img, :scope > video')) return {hasImage: true};
+              const c = toRgb(s.backgroundColor);
+              if (c && c.a > 0.05) return c;
+            }
+            return {r:255, g:255, b:255, a:1};
+          }
+          const navBg   = toRgb(cs.backgroundColor);
+          const under   = underEl ? walkBg(underEl) : {r:255,g:255,b:255,a:1};
+          const isTransparent = !navBg || navBg.a < 0.05;
+          if (under.hasImage) return {ok: true, reason: 'hero image/video under nav'};
+          const brightness = (under.r * 0.299 + under.g * 0.587 + under.b * 0.114);
+          return {isTransparent, brightness: Math.round(brightness)};
+        }""")
+        if nav_state and not nav_state.get("ok") and nav_state.get("isTransparent") and nav_state.get("brightness", 0) > 200:
+            r.FAIL(f"[{name}] nav is transparent over light bg (brightness={nav_state['brightness']}) — nav text invisible ({kind})")
+
+        # ── On mobile viewports, the hamburger must be visible AND clickable.
+        if kind != "desktop":
+            hb = page.evaluate("""() => {
+              const el = document.querySelector('.hamburger');
+              if (!el) return null;
+              const cs = getComputedStyle(el);
+              const b = el.getBoundingClientRect();
+              return {
+                display: cs.display,
+                visibility: cs.visibility,
+                w: Math.round(b.width), h: Math.round(b.height),
+                spans: [...el.querySelectorAll('span')].map(s => {
+                  const c = getComputedStyle(s).backgroundColor;
+                  return c;
+                }),
+              };
+            }""")
+            if not hb:
+                r.WARN(f"[{name}] no .hamburger element on mobile ({kind})")
+            elif hb["display"] == "none" or hb["w"] == 0 or hb["h"] == 0:
+                r.FAIL(f"[{name}] hamburger not shown on mobile (display={hb['display']}, {hb['w']}x{hb['h']}) ({kind})")
 
         # ── SEO invariants (skip pages that ask crawlers NOT to index them:
         # login, register, forgot-password, dashboard, admin all opt-out).
@@ -331,7 +422,22 @@ class Command(BaseCommand):
           };
         }""")
         if m["marqueeH"] > 0 and m["marqueeDisplay"] != "none":
-            r.OK(f"[/] marquee visible ({m['marqueeH']}px, {kind})")
+            # Confirm the marquee is actually MOVING, not just present. Read
+            # the inner transform, wait ~600ms, read it again. Same value
+            # means animation is paused (reduced-motion, tier-low, or a
+            # broken keyframes ref).
+            move = page.evaluate("""async () => {
+              const inner = document.querySelector('.marquee-inner');
+              if (!inner) return null;
+              const t1 = getComputedStyle(inner).transform;
+              await new Promise(r => setTimeout(r, 600));
+              const t2 = getComputedStyle(inner).transform;
+              return {t1, t2, playState: getComputedStyle(inner).animationPlayState};
+            }""")
+            if move and move["t1"] == move["t2"]:
+                r.FAIL(f"[/] marquee visible but NOT sliding (transform stuck at {move['t1'][:40]}, play={move['playState']}, {kind})")
+            else:
+                r.OK(f"[/] marquee visible + sliding ({m['marqueeH']}px, {kind})")
         else:
             r.FAIL(f"[/] marquee hidden (display={m['marqueeDisplay']}, h={m['marqueeH']}, f11={m['f11']}, {kind})")
         if m["heroH"] > 0:
