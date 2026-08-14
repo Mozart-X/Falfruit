@@ -2246,6 +2246,8 @@
   margin-top: 1.5rem;
 }
 .auth-link {
+  /* min-height + padding = comfortable 24px+ mobile tap target (WCAG 2.5.5). */
+  display: inline-block; min-height: 24px; padding: 4px 8px; line-height: 24px;
   color: var(--amber);
   font-size: 0.88rem;
   font-weight: 600;
@@ -4762,12 +4764,18 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 }
 .auth-channel-tab {
   flex: 1; cursor: pointer;
+  position: relative;                 /* contain the visually-hidden radio */
   display: flex; align-items: center; justify-content: center; gap: 0.35rem;
   padding: 0.55rem 0.7rem; border-radius: 9px;
   font-size: 0.9rem; font-weight: 600; color: var(--muted);
   transition: background 0.18s, color 0.18s;
 }
-.auth-channel-tab input { position: absolute; opacity: 0; pointer-events: none; }
+/* Visually-hidden radio, keyboard-focusable, no viewport overflow */
+.auth-channel-tab input {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  pointer-events: none;
+}
 .auth-channel-tab:has(input:checked) {
   background: #fff; color: var(--green);
   box-shadow: 0 1px 3px rgba(11,77,46,0.09);

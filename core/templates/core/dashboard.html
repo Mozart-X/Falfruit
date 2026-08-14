@@ -16,7 +16,7 @@
       <div class="dash-user-mini">
         <div class="dash-avatar">{{ user.first_name|first|upper }}{{ user.last_name|first|upper|default:user.username|first|upper }}</div>
         <div>
-          <div class="dash-name">{{ user.get_full_name|default:user.username }}</div>
+          <h1 class="dash-name">{{ user.get_full_name|default:user.username }}</h1>
           <div class="dash-meta">{{ profile.phone }}{% if user.email %} · {{ user.email }}{% endif %}</div>
         </div>
       </div>

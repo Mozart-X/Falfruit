@@ -1,0 +1,619 @@
+"""
+Deep browser scan: real Chromium walks every important page as anon, user,
+and admin — desktop and mobile — clicks the flows that matter, and prints
+every finding to stdout with [OK]/[WARN]/[FAIL] prefixes.
+
+No manual analysis loop. Run it, read the output, fix what shows up.
+
+Usage:
+    # dev server in one terminal
+    python manage.py runserver 8009
+
+    # in another
+    python manage.py browser_smoke \\
+        --url http://127.0.0.1:8009 \\
+        --user 9800000001 --user-pass smokepass1 \\
+        --admin smokeadmin --admin-pass 'SmokeAdm1n!'
+
+Exit code = number of FAILs, so a CI step can gate on it.
+"""
+import io
+import re
+import sys
+import time
+from django.core.management.base import BaseCommand, CommandError
+
+# Windows console defaults to cp1252 and crashes on box-drawing / arrows /
+# em-dashes that Playwright and our messages love to print. Force UTF-8.
+try:
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True)
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace", line_buffering=True)
+except Exception:
+    pass
+
+
+class R:
+    """Colour + counter for the printed findings."""
+    def __init__(self):
+        self.ok = 0; self.warn = 0; self.fail = 0
+    def _p(self, tag, msg): print(f"{tag}  {msg}"); sys.stdout.flush()
+    def OK(self, msg):   self.ok   += 1; self._p("[OK]  ", msg)
+    def WARN(self, msg): self.warn += 1; self._p("[WARN]", msg)
+    def FAIL(self, msg): self.fail += 1; self._p("[FAIL]", msg)
+    def total(self):     return self.ok + self.warn + self.fail
+
+
+class Command(BaseCommand):
+    help = "Real-browser smoke scan (Playwright headless Chromium)."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--url", default="http://127.0.0.1:8009")
+        parser.add_argument("--user", help="Customer username (phone).")
+        parser.add_argument("--user-pass")
+        parser.add_argument("--admin")
+        parser.add_argument("--admin-pass")
+        parser.add_argument("--screens", default="smoke_screens",
+                            help="Directory for per-page screenshots.")
+
+    def handle(self, *args, **opts):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            raise CommandError("Playwright not installed. Run: pip install playwright && playwright install chromium")
+
+        # Clear rate-limit cache keys before we start hammering the login form
+        # from two viewports — otherwise the second pass hits the 5/15min cap.
+        from django.core.cache import cache
+        cache.clear()
+
+        import os
+        # Playwright runs an event loop under the hood, and Django's async-safety
+        # guard treats every ORM call from inside that loop as a policy violation.
+        # This command is a dev-time smoke test, not a production request handler,
+        # so opt in to the escape hatch before we do any ORM work.
+        os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+
+        os.makedirs(opts["screens"], exist_ok=True)
+        self.screens_dir = opts["screens"]
+
+        base = opts["url"].rstrip("/")
+        r = R()
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for kind, size in (("desktop", {"width": 1280, "height": 800}),
+                               ("mobile",  {"width":  375, "height": 812})):
+                print(f"\n====== {kind.upper()}  {size['width']}x{size['height']} ======")
+                ctx = browser.new_context(viewport=size, ignore_https_errors=True)
+
+                # Wire up console + network capture on every new page.
+                self._install_page_hooks(ctx, r, kind)
+
+                # ── ANONYMOUS SWEEP ──────────────────────────────────────────
+                anon = ctx.new_page()
+                self._scan_home(anon, base, r, kind)
+                for path in ("/about/", "/info/", "/contact/", "/vacancy/",
+                             "/login/", "/register/", "/forgot-password/"):
+                    self._scan_generic(anon, base + path, r, kind, name=path)
+                self._scan_register_layout(anon, base, r)
+                self._scan_filter_tabs(anon, base, r, kind)
+                self._scan_cart_drawer(anon, base, r, kind)
+                self._scan_forgot_flow(anon, base, r, kind, opts.get("user"))
+                self._scan_form_validation(anon, base, r, kind)
+                anon.close()
+
+                # ── LOGGED-IN CUSTOMER ───────────────────────────────────────
+                if opts.get("user") and opts.get("user_pass"):
+                    upage = ctx.new_page()
+                    if self._login_customer(upage, base, opts["user"], opts["user_pass"], r):
+                        self._scan_generic(upage, base + "/dashboard/", r, kind, name="/dashboard/")
+                        self._scan_cart_flow(upage, base, r, kind)
+                    upage.close()
+
+                # ── ADMIN SWEEP ──────────────────────────────────────────────
+                if opts.get("admin") and opts.get("admin_pass"):
+                    apage = ctx.new_page()
+                    if self._login_admin(apage, base, opts["admin"], opts["admin_pass"], r):
+                        self._scan_admin(apage, base, r, kind)
+                    apage.close()
+
+                ctx.close()
+            browser.close()
+
+        print(f"\n====== SUMMARY  {r.ok} OK  {r.warn} WARN  {r.fail} FAIL  ({r.total()} checks) ======")
+        sys.exit(min(r.fail, 250))
+
+    # ── page hooks (console + network) ───────────────────────────────────────
+    def _install_page_hooks(self, ctx, r, viewport_kind):
+        # Every page opened in this context automatically gets these listeners.
+        def on_page(page):
+            page.on("pageerror", lambda e:
+                    r.FAIL(f"[JS EXCEPTION on {page.url or '(pre-nav)'}] {str(e).splitlines()[0][:200]}"))
+            page.on("console", lambda msg:
+                    r.WARN(f"[console.{msg.type} @ {page.url or '(pre-nav)'}] {msg.text[:200]}")
+                    if msg.type == "error" and "favicon" not in (msg.text or "").lower() else None)
+            page.on("response", lambda resp: (
+                    r.FAIL(f"[HTTP {resp.status} on {resp.url}] linked from {page.url}")
+                    if resp.status >= 500
+                    else r.WARN(f"[HTTP 404 on {resp.url}] linked from {page.url}")
+                    if resp.status == 404
+                    else None))
+        ctx.on("page", on_page)
+
+    # ── scans ────────────────────────────────────────────────────────────────
+    def _goto(self, page, url):
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=15000)
+            return True
+        except Exception as e:
+            return False
+
+    def _scan_generic(self, page, url, r, kind, name):
+        if not self._goto(page, url):
+            r.FAIL(f"[{name}] page didn't load")
+            return
+        page.wait_for_timeout(400)
+        title = page.title() or ""
+        if not title:
+            r.WARN(f"[{name}] empty <title>")
+        h1_count = page.locator("h1").count()
+        # /login/ and /register/ have h1s; /godpanel/login/ doesn't. Anonymous
+        # public pages must have exactly 1.
+        if "/godpanel" not in url and h1_count != 1:
+            r.WARN(f"[{name}] {h1_count} <h1> tags (expected 1)")
+        # horizontal scroll = layout leaking out of the viewport
+        overflow = page.evaluate("""() => {
+          const sw = document.documentElement.scrollWidth;
+          const cw = document.documentElement.clientWidth;
+          if (sw <= cw) return null;
+          // Walk the DOM and report the widest offenders past the viewport edge.
+          const culprits = [];
+          document.querySelectorAll('*').forEach(el => {
+            const b = el.getBoundingClientRect();
+            if (b.right > cw + 1) {
+              culprits.push({
+                tag: el.tagName.toLowerCase(),
+                cls: (el.className && String(el.className).slice(0, 60)) || '',
+                id:  el.id || '',
+                right: Math.round(b.right),
+                width: Math.round(b.width),
+              });
+            }
+          });
+          culprits.sort((a, b) => b.right - a.right);
+          return {sw, cw, top: culprits.slice(0, 3)};
+        }""")
+        if overflow:
+            top = ", ".join(f"<{c['tag']}{'.'+c['cls'].split(' ')[0] if c['cls'] else ''}{'#'+c['id'] if c['id'] else ''} right={c['right']}>"
+                            for c in overflow["top"])
+            r.FAIL(f"[{name}] horizontal scroll ({overflow['sw']}px > {overflow['cw']}px); widest: {top}")
+        else:
+            r.OK(f"[{name}] loaded, title OK, no horizontal scroll ({kind})")
+
+        # ── SEO invariants (skip pages that ask crawlers NOT to index them:
+        # login, register, forgot-password, dashboard, admin all opt-out).
+        indexable = page.evaluate("""() => {
+          const m = document.querySelector('meta[name="robots"]');
+          const c = (m && m.content || '').toLowerCase();
+          return !(c.includes('noindex') || c.includes('nofollow'));
+        }""")
+        if indexable and "/godpanel" not in url:
+            seo = page.evaluate("""() => {
+              const q = s => document.querySelector(s);
+              return {
+                desc: (q('meta[name="description"]')||{}).content || '',
+                ogT:  (q('meta[property="og:title"]')||{}).content || '',
+                ogI:  (q('meta[property="og:image"]')||{}).content || '',
+                can:  (q('link[rel="canonical"]')||{}).href       || '',
+              };
+            }""")
+            if not seo["desc"]:  r.WARN(f"[{name}] no meta description")
+            if not seo["can"]:   r.WARN(f"[{name}] no canonical link")
+            if not seo["ogT"]:   r.WARN(f"[{name}] no og:title")
+            if not seo["ogI"]:   r.WARN(f"[{name}] no og:image")
+
+        # ── a11y quick pass: inputs without any accessible name.
+        # Skips: hidden/csrf/submit/button/reset/image, inputs already wrapped
+        # in a <label> or targeted by one, and inputs inside HIDDEN modals
+        # (those are pointer-events:none until opened — flagging them creates
+        # noise for every page that embeds the cart drawer / feedback modal).
+        bad_inputs = page.evaluate("""() => {
+          const skips = ('hidden submit button reset image').split(' ');
+          const isVisible = el => {
+            for (let n = el; n && n !== document.body; n = n.parentElement) {
+              const cs = getComputedStyle(n);
+              if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+              // treat closed inline-style modals (display:none via style="") as hidden
+              if (n.style && n.style.display === 'none') return false;
+            }
+            return true;
+          };
+          const out = [];
+          document.querySelectorAll('input,textarea,select').forEach(el => {
+            if (skips.includes(el.type)) return;
+            if (!isVisible(el)) return;
+            if (el.getAttribute('aria-label')) return;
+            if (el.getAttribute('aria-labelledby')) return;
+            if (el.closest('label')) return;
+            const id = el.id;
+            if (id && document.querySelector(`label[for="${id}"]`)) return;
+            // A placeholder is not a label per WCAG, but it's better than nothing —
+            // don't flag if there's at least a placeholder to hint at purpose.
+            if (el.getAttribute('placeholder')) return;
+            out.push({
+              tag: el.tagName.toLowerCase(),
+              type: el.type || '',
+              name: el.name || '',
+              id:   el.id || '',
+            });
+          });
+          return out;
+        }""")
+        if bad_inputs:
+            preview = ", ".join(
+                f"{b['tag']}[{'name='+b['name'] if b['name'] else 'id='+b['id']}]"
+                for b in bad_inputs[:3]
+            )
+            r.WARN(f"[{name}] {len(bad_inputs)} form field(s) with no accessible label: {preview}")
+
+        # ── Mobile tap-target check: WCAG 2.5.5 asks for >=24x24 (level AA).
+        # WCAG explicitly exempts "Inline: The target is in a sentence or block
+        # of text" — so an <a> in flowing paragraph text is fine. We only flag:
+        #   * buttons and submit/button inputs
+        #   * anchors that are role=button or have a `btn-`-style class
+        #   * anchors inside a nav / navigation list (menu-shaped)
+        # An in-content link with no button styling is skipped.
+        if kind == "mobile":
+            tiny = page.evaluate("""() => {
+              const BTN_CLASS = /(^|\\s)(btn-|dash-|auth-submit|cart-|reach2-|loc-btn|discovery-|filter-tab|nav-cta)/;
+              const isNavContext = el => {
+                for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+                  if (n.tagName === 'NAV') return true;
+                  if (['UL','OL'].includes(n.tagName) && n.classList.length === 0 && n.parentElement && n.parentElement.tagName === 'NAV') return true;
+                  const cls = String(n.className || '');
+                  if (/(^|\\s)(auth-links|footer-col|dash-nav|reach2-grid|loc-actions|filter-tabs)/.test(cls)) return true;
+                }
+                return false;
+              };
+              const out = [];
+              document.querySelectorAll('button, input[type=submit], input[type=button], [role=button]').forEach(el => {
+                const b = el.getBoundingClientRect();
+                if (b.width === 0 || b.height === 0 || el.offsetParent === null) return;
+                if (b.width < 24 || b.height < 24) {
+                  out.push({tag: el.tagName.toLowerCase(), w: Math.round(b.width), h: Math.round(b.height),
+                            txt: (el.textContent||'').trim().slice(0, 24)});
+                }
+              });
+              document.querySelectorAll('a').forEach(el => {
+                const b = el.getBoundingClientRect();
+                if (b.width === 0 || b.height === 0 || el.offsetParent === null) return;
+                if (b.width >= 24 && b.height >= 24) return;
+                // Only flag anchors that visually behave as buttons / menu items
+                const looksLikeButton = BTN_CLASS.test(el.className || '') || el.getAttribute('role') === 'button';
+                if (!looksLikeButton && !isNavContext(el)) return;
+                out.push({tag: 'a', w: Math.round(b.width), h: Math.round(b.height),
+                          txt: (el.textContent||'').trim().slice(0, 24)});
+              });
+              return out;
+            }""")
+            if tiny:
+                pv = "; ".join(f"{t['tag']} {t['w']}x{t['h']}px \"{t['txt']}\"" for t in tiny[:3])
+                r.WARN(f"[{name}] {len(tiny)} tiny tap target(s): {pv}")
+
+        # ── Screenshot for the record ────────────────────────────────────────
+        safe = re.sub(r"[^a-z0-9]+", "_", name.strip("/").lower()) or "home"
+        try:
+            page.screenshot(path=f"{self.screens_dir}/{safe}__{kind}.png", full_page=False)
+        except Exception:
+            pass
+
+    def _scan_home(self, page, base, r, kind):
+        if not self._goto(page, base + "/"):
+            r.FAIL("[/] home didn't load")
+            return
+        page.wait_for_timeout(1500)  # let hero + slideshow settle
+
+        m = page.evaluate("""() => {
+          const marquee = document.querySelector('.marquee-strip');
+          const hero    = document.getElementById('hero');
+          const cart    = document.getElementById('cart-bubble');
+          const wa      = document.getElementById('wa-fab');
+          const cards   = document.querySelectorAll('.product-card');
+          return {
+            marqueeH: marquee ? Math.round(marquee.getBoundingClientRect().height) : 0,
+            marqueeDisplay: marquee ? getComputedStyle(marquee).display : 'missing',
+            heroH: hero ? Math.round(hero.getBoundingClientRect().height) : 0,
+            heroBg: hero ? getComputedStyle(hero).backgroundColor : 'missing',
+            cartVisible: cart ? getComputedStyle(cart).display !== 'none' : false,
+            waVisible:   wa   ? getComputedStyle(wa).display   !== 'none' : false,
+            cards: cards.length,
+            f11: document.body.classList.contains('f11-mode'),
+          };
+        }""")
+        if m["marqueeH"] > 0 and m["marqueeDisplay"] != "none":
+            r.OK(f"[/] marquee visible ({m['marqueeH']}px, {kind})")
+        else:
+            r.FAIL(f"[/] marquee hidden (display={m['marqueeDisplay']}, h={m['marqueeH']}, f11={m['f11']}, {kind})")
+        if m["heroH"] > 0:
+            r.OK(f"[/] hero rendered ({m['heroH']}px, bg={m['heroBg']}, {kind})")
+        else:
+            r.FAIL(f"[/] hero not rendered ({kind})")
+        r.OK(f"[/] {m['cards']} product cards in DOM  cart={m['cartVisible']}  wa={m['waVisible']}")
+        if m["f11"]:
+            r.FAIL(f"[/] body.f11-mode set without real fullscreen — marquee will be hidden")
+
+        # Scroll product grid into view, then verify visible product images actually
+        # load. Lazy imgs that never became visible are excluded.
+        page.evaluate("() => document.getElementById('products')?.scrollIntoView({block:'start'})")
+        page.wait_for_timeout(1200)
+        img_report = page.evaluate("""() => {
+          const vh = innerHeight;
+          const imgs = [...document.querySelectorAll('.product-card img')];
+          const inView = imgs.filter(i => {
+            const b = i.getBoundingClientRect();
+            return b.bottom > -20 && b.top < vh + 20;
+          });
+          const loaded = inView.filter(i => i.complete && i.naturalWidth > 0);
+          const broken = inView.filter(i => i.complete && i.naturalWidth === 0);
+          return {
+            inView: inView.length,
+            loaded: loaded.length,
+            broken: broken.length,
+            firstBroken: broken[0]?.getAttribute('src') || null,
+          };
+        }""")
+        if img_report["broken"] > 0:
+            r.FAIL(f"[/] {img_report['broken']} product image(s) broken in viewport; first: {img_report['firstBroken']}")
+        elif img_report["loaded"] > 0:
+            r.OK(f"[/] {img_report['loaded']} product images loaded cleanly in viewport ({kind})")
+        else:
+            r.WARN(f"[/] no visible product images could be checked ({kind})")
+
+    def _scan_register_layout(self, page, base, r):
+        if not self._goto(page, base + "/register/"):
+            return
+        page.wait_for_timeout(400)
+        m = page.evaluate("""() => {
+          const cc  = document.querySelector('.auth-cc-select');
+          const inp = document.querySelector('.auth-phone-input');
+          return cc && inp ? {
+            ccW: Math.round(cc.getBoundingClientRect().width),
+            inpW: Math.round(inp.getBoundingClientRect().width),
+          } : null;
+        }""")
+        if not m:
+            r.WARN("[/register/] country/phone inputs not found")
+        elif m["ccW"] >= m["inpW"]:
+            r.FAIL(f"[/register/] country select ({m['ccW']}px) wider/equal to phone input ({m['inpW']}px)")
+        else:
+            r.OK(f"[/register/] country ({m['ccW']}px) narrower than phone input ({m['inpW']}px) ")
+
+    def _scan_filter_tabs(self, page, base, r, kind):
+        """Click each product filter tab and verify the visible card count changes."""
+        if not self._goto(page, base + "/"):
+            return
+        page.wait_for_timeout(800)
+        page.evaluate("() => document.getElementById('products')?.scrollIntoView({block:'start'})")
+        page.wait_for_timeout(400)
+        tabs = page.locator(".filter-tab").element_handles()
+        if len(tabs) < 2:
+            r.WARN(f"[/ filters] only {len(tabs)} filter tab(s) — expected >= 2")
+            return
+        counts = []
+        for tab in tabs:
+            try:
+                tab.click()
+                page.wait_for_timeout(300)
+                visible = page.evaluate("""() => [...document.querySelectorAll('.product-card')]
+                    .filter(c => c.style.display !== 'none').length""")
+                counts.append(visible)
+            except Exception:
+                counts.append(None)
+        distinct = len({c for c in counts if c is not None})
+        if None in counts:
+            r.WARN(f"[/ filters] {counts.count(None)}/{len(counts)} tabs errored on click ({kind})")
+        elif distinct <= 1:
+            r.WARN(f"[/ filters] all tabs show the same card count {counts} — filtering may be broken ({kind})")
+        else:
+            r.OK(f"[/ filters] {len(counts)} tabs cycle card counts {counts} ({kind})")
+
+    def _scan_cart_drawer(self, page, base, r, kind):
+        """Cart bubble opens the drawer; close button closes it."""
+        if not self._goto(page, base + "/"):
+            return
+        page.wait_for_timeout(600)
+        try:
+            page.click("#cart-bubble", timeout=3000)
+            page.wait_for_timeout(300)
+        except Exception as e:
+            r.WARN(f"[/ cart-drawer] couldn't click bubble: {str(e)[:120]}")
+            return
+        state = page.evaluate("""() => {
+          const d = document.getElementById('cart-drawer');
+          if (!d) return null;
+          const cs = getComputedStyle(d);
+          return {display: cs.display, opacity: cs.opacity, cls: d.className};
+        }""")
+        if state and state["display"] != "none" and float(state.get("opacity", "1")) > 0.5:
+            r.OK(f"[/ cart-drawer] opens on bubble click ({kind})")
+        else:
+            r.FAIL(f"[/ cart-drawer] bubble click did not open drawer: {state} ({kind})")
+
+    def _scan_forgot_flow(self, page, base, r, kind, phone_username):
+        """End-to-end forgot-password: request OTP, read code from DB, submit reset."""
+        if not phone_username:
+            return  # need a real user account to reset
+        if not self._goto(page, base + "/forgot-password/"):
+            r.FAIL(f"[/forgot-password/] didn't load ({kind})")
+            return
+        try:
+            page.check("input[name=channel][value=sms]")
+            page.fill("input[name=destination]", phone_username)
+            page.click("button.auth-submit-btn")
+            page.wait_for_url(base + "/forgot-password/verify/", timeout=8000)
+        except Exception as e:
+            r.FAIL(f"[/forgot-password/] step 1 failed: {str(e).splitlines()[0][:160]} ({kind})")
+            return
+        # Read the freshly-created OTP straight from the DB, then finish the flow.
+        from core.models import Otp
+        otp = Otp.objects.filter(user__username=phone_username).order_by("-created_at").first()
+        if not otp:
+            r.FAIL(f"[/forgot-password/] no Otp row was created for {phone_username} ({kind})")
+            return
+        new_pw = "resetpass9"
+        try:
+            page.fill("input[name=code]",      otp.code)
+            page.fill("input[name=password]",  new_pw)
+            page.fill("input[name=password2]", new_pw)
+            page.click("button.auth-submit-btn")
+            page.wait_for_url(base + "/dashboard/", timeout=8000)
+        except Exception as e:
+            landed = page.url
+            err = ""
+            try:
+                el = page.locator(".auth-error").first
+                if el.count(): err = el.inner_text(timeout=500).strip()[:100]
+            except Exception:
+                pass
+            r.FAIL(f"[/forgot-password/verify/] failed at {landed}"
+                   f"{' — ' + err if err else ''} ({str(e).splitlines()[0][:100]}) ({kind})")
+            return
+        # Reset the user's password BACK so subsequent runs still work.
+        from django.contrib.auth.models import User
+        u = User.objects.get(username=phone_username)
+        u.set_password("smokepass1"); u.save()
+        r.OK(f"[/forgot-password/] full OTP flow succeeded, password rotated + restored ({kind})")
+
+    def _scan_form_validation(self, page, base, r, kind):
+        """Submit login and register with junk — expect 4xx handling, not 500."""
+        # Register: submit empty form, expect an inline error message.
+        if not self._goto(page, base + "/register/"):
+            return
+        try:
+            page.click("button.auth-submit-btn")
+            page.wait_for_timeout(500)
+        except Exception:
+            return
+        err = page.locator(".auth-error").count()
+        if err == 0 and page.url.endswith("/register/"):
+            r.WARN(f"[/register/] empty submit stayed on page but showed no visible error ({kind})")
+        elif err > 0:
+            r.OK(f"[/register/] empty submit shows error ({kind})")
+        # (Don't smash the login form here — we're rate-limit sensitive.)
+
+    def _scan_cart_flow(self, page, base, r, kind):
+        # Land on home page as the logged-in customer, verify the zone popup
+        # is present in DOM (it is; visible when checkout is invoked), and
+        # smoke-test adding one item to the cart.
+        if not self._goto(page, base + "/"):
+            return
+        page.wait_for_timeout(1200)
+        page.evaluate("() => document.getElementById('products')?.scrollIntoView({block:'start'})")
+        page.wait_for_timeout(600)
+        try:
+            page.locator(".btn-add-cart").first.click(timeout=4000)
+        except Exception as e:
+            r.WARN(f"[/ cart] couldn't click Add to Cart: {e}")
+            return
+        page.wait_for_timeout(400)
+        count = page.evaluate("() => Number(document.getElementById('cart-count')?.textContent || 0)")
+        if count >= 1:
+            r.OK(f"[/ cart] Add to Cart bumped counter to {count} ({kind})")
+        else:
+            r.FAIL(f"[/ cart] counter didn't move after Add to Cart click ({kind})")
+
+    # ── auth ─────────────────────────────────────────────────────────────────
+    def _login_customer(self, page, base, username, password, r):
+        if not self._goto(page, base + "/login/"):
+            r.FAIL("customer login page didn't load")
+            return False
+        try:
+            page.fill("#id_identifier", username)
+            page.fill("#id_password",   password)
+            page.click("button.auth-submit-btn")
+            page.wait_for_url(base + "/dashboard/", timeout=15000)
+            r.OK("customer login succeeded")
+            return True
+        except Exception as e:
+            landed = page.url or "(no url)"
+            err_text = ""
+            try:
+                el = page.locator(".auth-error").first
+                if el.count():
+                    err_text = el.inner_text(timeout=500).strip()[:120]
+            except Exception:
+                pass
+            r.FAIL(f"customer login failed at {landed}"
+                   f"{' — page error: ' + err_text if err_text else ''}"
+                   f" ({str(e).splitlines()[0][:120]})")
+            return False
+
+    def _login_admin(self, page, base, username, password, r):
+        if not self._goto(page, base + "/godpanel/login/"):
+            r.FAIL("admin login page didn't load")
+            return False
+        try:
+            page.fill("input[name=username]", username)
+            page.fill("input[name=password]", password)
+            page.click("input[type=submit]")
+            page.wait_for_load_state("domcontentloaded", timeout=8000)
+            if "/godpanel/login" in page.url:
+                r.FAIL("admin login rejected the credentials")
+                return False
+            r.OK("admin login succeeded")
+            return True
+        except Exception as e:
+            r.FAIL(f"admin login failed: {str(e).splitlines()[0][:200]}")
+            return False
+
+    def _scan_admin(self, page, base, r, kind):
+        # Singleton settings pages that we know had the iframe-eating-Save bug.
+        for slug, label in [
+            ("sitesettings",  "Site Settings"),
+            ("aboutpage",     "About Page"),
+            ("deliveryinfo",  "Delivery Info"),
+            ("contactpage",   "Contact Page"),
+            ("policypage",    "Policies Page"),
+            ("vacancypage",   "Vacancy Page"),
+            ("smssettings",   "SMS Settings"),
+        ]:
+            url = f"{base}/godpanel/core/{slug}/1/change/"
+            if not self._goto(page, url):
+                r.FAIL(f"[admin {label}] didn't load")
+                continue
+            page.wait_for_timeout(400)
+            m = page.evaluate("""() => {
+              const btn = document.querySelector('input[name="_save"]');
+              if (!btn) return {found: false};
+              const rect = btn.getBoundingClientRect();
+              const cs = getComputedStyle(btn);
+              return {
+                found: true,
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+                display: cs.display,
+                visibility: cs.visibility,
+                inDocFlow: rect.width > 0 && rect.height > 0,
+              };
+            }""")
+            if not m["found"]:
+                r.FAIL(f"[admin {label}] no Save button element in DOM")
+            elif not m["inDocFlow"]:
+                r.FAIL(f"[admin {label}] Save button has 0 size (display={m['display']}, vis={m['visibility']})")
+            else:
+                r.OK(f"[admin {label}] Save button visible ({m['width']}×{m['height']}px, {kind})")
+
+        # One product change form as a sanity check on non-singleton pages.
+        pid = page.evaluate("""async (base) => {
+          const r = await fetch(base + '/godpanel/core/product/');
+          const html = await r.text();
+          const m = html.match(/\\/godpanel\\/core\\/product\\/(\\d+)\\/change\\//);
+          return m ? Number(m[1]) : null;
+        }""", base)
+        if pid:
+            if self._goto(page, f"{base}/godpanel/core/product/{pid}/change/"):
+                has = page.locator('input[name="_save"]').count()
+                if has:
+                    r.OK(f"[admin Product #{pid}] Save button present ({kind})")
+                else:
+                    r.FAIL(f"[admin Product #{pid}] Save button missing")

@@ -58,3 +58,5 @@ baina_patra_template.pdf
 fonts/
 _archive_stale_templates/
 smoke_report.html
+smoke_screens/
+smoke_report.html

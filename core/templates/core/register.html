@@ -43,7 +43,7 @@
       <div class="auth-field">
         <label for="id_phone">Phone Number</label>
         <div class="auth-phone-row">
-          <select id="id_country_code" name="country_code" class="auth-cc-select">
+          <select id="id_country_code" name="country_code" class="auth-cc-select" aria-label="Country dial code">
             {% include "core/_country_codes.html" %}
           </select>
           <input type="tel" id="id_phone" name="phone" placeholder="9841234567"
