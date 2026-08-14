@@ -1514,10 +1514,18 @@ window.submitFeedback     = submitFeedback;
     var subRatio = window.innerWidth <= 768 ? 0.45 : 0.36;
     var subH = (h * subRatio) / zoom;
     subHeroes.forEach(function(el) { el.style.height = subH + 'px'; });
-    document.body.classList.toggle('f11-mode', h >= screen.height - 5);
+    // Fullscreen mode uses the actual Fullscreen API — the previous heuristic
+    // (innerHeight >= screen.height - 5) misfired constantly (mobile Chrome in
+    // landscape, PWAs, kiosks, any monitor near the browser height) and hid
+    // the homepage marquee. F11 fires fullscreenchange in Chrome & Firefox, so
+    // the API catches it too.
+    var isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    document.body.classList.toggle('f11-mode', isFull);
   }
   updateHero();
   window.addEventListener('resize', updateHero);
+  document.addEventListener('fullscreenchange', updateHero);
+  document.addEventListener('webkitfullscreenchange', updateHero);
 })();
 
 })();
