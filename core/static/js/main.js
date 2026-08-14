@@ -81,7 +81,15 @@ function showToast(message, type = "premium") {
   var threshold = hero ? hero.offsetHeight - 60 : 0;
 
   function checkNav() {
-    navbar.classList.toggle("scrolled", window.scrollY >= threshold);
+    // Only mark the nav as "past the hero" when we have a real hero
+    // measurement to compare against. Before the hero image finishes laying
+    // out, hero.offsetHeight can momentarily be 0, which makes threshold=-60
+    // and window.scrollY >= threshold trivially true — the white ".scrolled"
+    // nav briefly paints over the top of the page before pageshow recomputes
+    // it. Samsung Internet fires a phantom scroll during URL-bar animation
+    // which triggers exactly that flash on almost every home-page load.
+    var atOrPastHero = threshold > 60 && window.scrollY >= threshold;
+    navbar.classList.toggle("scrolled", atOrPastHero || (!hero && window.scrollY > 0));
   }
 
   function updateThreshold() {
@@ -1506,7 +1514,15 @@ window.submitFeedback     = submitFeedback;
 (function() {
   var hero = document.getElementById('hero');
   var subHeroes = document.querySelectorAll('.page-hero--info, .page-hero--contact');
-  function updateHero() {
+  // Track the width the last size was computed against. Mobile browsers
+  // (Samsung Internet, Chrome mobile, iOS Safari) fire "resize" every time
+  // the URL bar hides on scroll-up or reappears on scroll-down — but the
+  // width is unchanged. Recomputing the hero pixel height on every one of
+  // those fires made background-size:cover re-crop the image, which looked
+  // like the hero was zooming in and out as you scrolled. Track width and
+  // ignore height-only "resizes".
+  var lastWidth = window.innerWidth;
+  function applySize() {
     var h = window.innerHeight;
     var zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
     if (hero) hero.style.height = (h / zoom) + 'px';
@@ -1514,18 +1530,30 @@ window.submitFeedback     = submitFeedback;
     var subRatio = window.innerWidth <= 768 ? 0.45 : 0.36;
     var subH = (h * subRatio) / zoom;
     subHeroes.forEach(function(el) { el.style.height = subH + 'px'; });
-    // Fullscreen mode uses the actual Fullscreen API — the previous heuristic
-    // (innerHeight >= screen.height - 5) misfired constantly (mobile Chrome in
-    // landscape, PWAs, kiosks, any monitor near the browser height) and hid
-    // the homepage marquee. F11 fires fullscreenchange in Chrome & Firefox, so
-    // the API catches it too.
+  }
+  function updateFullscreenClass() {
+    // F11 fires fullscreenchange in Chrome and Firefox, so the Fullscreen
+    // API catches both real fullscreen and F11. The old height-based
+    // heuristic misfired constantly and hid the homepage marquee.
     var isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
     document.body.classList.toggle('f11-mode', isFull);
   }
-  updateHero();
-  window.addEventListener('resize', updateHero);
-  document.addEventListener('fullscreenchange', updateHero);
-  document.addEventListener('webkitfullscreenchange', updateHero);
+  applySize();
+  updateFullscreenClass();
+  window.addEventListener('resize', function() {
+    if (window.innerWidth !== lastWidth) {
+      lastWidth = window.innerWidth;
+      applySize();
+    }
+    // fullscreen check is cheap and safe on every resize
+    updateFullscreenClass();
+  });
+  window.addEventListener('orientationchange', function() {
+    lastWidth = window.innerWidth;
+    applySize();
+  });
+  document.addEventListener('fullscreenchange', updateFullscreenClass);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenClass);
 })();
 
 })();
