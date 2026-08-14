@@ -2015,13 +2015,19 @@ body.f11-mode .hero-left {
   .discovery-arrow-ph { transform: scale(1.1); }
 }
 
-/* Respect OS reduced-motion preference — skip smooth scroll & hero animations */
+/* Respect OS reduced-motion preference — skip smooth scroll & hero animations.
+   The homepage marquee is intentionally kept animating: it's a slow, non-
+   flashing 12s brand strip and the whole point of the element is to draw
+   the eye. WCAG SC 2.2.2 is satisfied because the marquee pauses on hover
+   (below). Chrome DevTools device mode ships with this preference set on
+   some profiles, which is why the marquee looked frozen under F12. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .hero-left::before { animation: none !important; }
-  .marquee-inner { animation-play-state: paused; }
   .fade-in { animation: none !important; opacity: 1 !important; }
 }
+/* Pause the marquee under a mouse so a user can read a passing item. */
+.marquee-strip:hover .marquee-inner { animation-play-state: paused; }
 
 /* ── DELIVERY ZONE PICKER MODAL ─────────────────────────────────────────── */
 #zone-overlay {

@@ -99,48 +99,62 @@ class Command(BaseCommand):
             )
             for kind, size, ua in presets:
                 print(f"\n====== {kind.upper()}  {size['width']}x{size['height']} ======")
-                ctx = browser.new_context(
-                    viewport=size, ignore_https_errors=True,
-                    reduced_motion="no-preference",   # test that animations really play
-                    user_agent=ua,
-                )
-
-                # Wire up console + network capture on every new page.
-                self._install_page_hooks(ctx, r, kind)
-
-                # ── ANONYMOUS SWEEP ──────────────────────────────────────────
-                anon = ctx.new_page()
-                self._scan_home(anon, base, r, kind)
-                for path in ("/about/", "/info/", "/contact/", "/vacancy/",
-                             "/login/", "/register/", "/forgot-password/"):
-                    self._scan_generic(anon, base + path, r, kind, name=path)
-                self._scan_register_layout(anon, base, r)
-                self._scan_filter_tabs(anon, base, r, kind)
-                self._scan_cart_drawer(anon, base, r, kind)
-                self._scan_forgot_flow(anon, base, r, kind, opts.get("user"))
-                self._scan_form_validation(anon, base, r, kind)
-                anon.close()
-
-                # ── LOGGED-IN CUSTOMER ───────────────────────────────────────
-                if opts.get("user") and opts.get("user_pass"):
-                    upage = ctx.new_page()
-                    if self._login_customer(upage, base, opts["user"], opts["user_pass"], r):
-                        self._scan_generic(upage, base + "/dashboard/", r, kind, name="/dashboard/")
-                        self._scan_cart_flow(upage, base, r, kind)
-                    upage.close()
-
-                # ── ADMIN SWEEP ──────────────────────────────────────────────
-                if opts.get("admin") and opts.get("admin_pass"):
-                    apage = ctx.new_page()
-                    if self._login_admin(apage, base, opts["admin"], opts["admin_pass"], r):
-                        self._scan_admin(apage, base, r, kind)
-                    apage.close()
-
-                ctx.close()
+                # For each mobile viewport also run under `reduce` so we catch
+                # the exact case reported ("marquee freezes in F12 phone mode
+                # / on iPhones with Reduce Motion") — the main marquee is now
+                # explicitly kept animating regardless of that preference.
+                motions = ("no-preference",) if kind == "desktop" else ("no-preference", "reduce")
+                for motion in motions:
+                    tag = kind if motion == "no-preference" else f"{kind}+reduce-motion"
+                    ctx = browser.new_context(
+                        viewport=size, ignore_https_errors=True,
+                        reduced_motion=motion,
+                        user_agent=ua,
+                    )
+                    self._run_one_pass(browser, ctx, base, r, tag, opts)
+                    ctx.close()
             browser.close()
 
         print(f"\n====== SUMMARY  {r.ok} OK  {r.warn} WARN  {r.fail} FAIL  ({r.total()} checks) ======")
         sys.exit(min(r.fail, 250))
+
+    def _run_one_pass(self, browser, ctx, base, r, kind, opts):
+        # Wire up console + network capture on every new page.
+        self._install_page_hooks(ctx, r, kind)
+
+        # ── ANONYMOUS SWEEP ──────────────────────────────────────────
+        anon = ctx.new_page()
+        self._scan_home(anon, base, r, kind)
+        # +reduce-motion passes only need to verify the motion invariants —
+        # no point re-running the full 40-check crawl in every mode.
+        if "reduce-motion" not in kind:
+            for path in ("/about/", "/info/", "/contact/", "/vacancy/",
+                         "/login/", "/register/", "/forgot-password/"):
+                self._scan_generic(anon, base + path, r, kind, name=path)
+            self._scan_register_layout(anon, base, r)
+            self._scan_filter_tabs(anon, base, r, kind)
+            self._scan_cart_drawer(anon, base, r, kind)
+            self._scan_forgot_flow(anon, base, r, kind, opts.get("user"))
+            self._scan_form_validation(anon, base, r, kind)
+        anon.close()
+
+        if "reduce-motion" in kind:
+            return   # skip logged-in/admin sweeps for the motion-only variant
+
+        # ── LOGGED-IN CUSTOMER ───────────────────────────────────────
+        if opts.get("user") and opts.get("user_pass"):
+            upage = ctx.new_page()
+            if self._login_customer(upage, base, opts["user"], opts["user_pass"], r):
+                self._scan_generic(upage, base + "/dashboard/", r, kind, name="/dashboard/")
+                self._scan_cart_flow(upage, base, r, kind)
+            upage.close()
+
+        # ── ADMIN SWEEP ──────────────────────────────────────────────
+        if opts.get("admin") and opts.get("admin_pass"):
+            apage = ctx.new_page()
+            if self._login_admin(apage, base, opts["admin"], opts["admin_pass"], r):
+                self._scan_admin(apage, base, r, kind)
+            apage.close()
 
     # ── page hooks (console + network) ───────────────────────────────────────
     def _install_page_hooks(self, ctx, r, viewport_kind):
