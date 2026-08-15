@@ -41,6 +41,31 @@ def _normalize_phone(val):
     return digits
 
 
+def phone_to_username(country_code, raw_phone):
+    """
+    SINGLE SOURCE OF TRUTH for turning a country code + a typed number into an
+    account key. Register, login, checkout and account-claim all call this, so
+    the same person can never end up with two different keys depending on which
+    form they used.
+
+    Nepal (+977) keeps the bare 10-digit number, which is what existing
+    accounts use. Every other country gets <cc><local digits>, because two
+    people in two countries can legitimately hold the same 10 digits — the
+    country code has to be part of the key for those.
+
+    Tolerant of the number being typed WITH its country code already
+    ("+9779841234567", "9779841234567") in any of the four forms.
+    """
+    cc = re.sub(r"\D", "", country_code or "") or "977"
+    if cc == "977":
+        return _normalize_phone(raw_phone)
+    digits = re.sub(r"\D", "", raw_phone or "")
+    # Don't double the country code if they typed it in the number field too.
+    if digits.startswith(cc) and len(digits) > len(cc):
+        digits = digits[len(cc):]
+    return cc + digits
+
+
 def validate_customer_name(raw):
     """
     Returns (cleaned, error). Real orders need a name a rider can ask for at
@@ -290,6 +315,7 @@ def order_api(request):
 
         # ── Resolve customer identity ─────────────────────────────────────────
         linked_user = None
+        country_code = (data.get("country_code") or "+977").strip()
         if request.user.is_authenticated:
             linked_user = request.user
             try:
@@ -336,11 +362,12 @@ def order_api(request):
             # guest order — the customer would never see it in their history
             # and the shop would hold two identities for one person. Ask them
             # to sign in instead, WITHOUT creating anything yet.
-            existing = _normalize_phone(phone)
-            if len(existing) == 10 and User.objects.filter(username=existing).exists():
+            account_key = phone_to_username(country_code, phone)
+            if account_key and User.objects.filter(username=account_key).exists():
                 return JsonResponse({
                     "needs_login": True,
-                    "phone": existing,
+                    "phone": account_key,
+                    "country_code": country_code,
                     "error": "This number already has an account. Sign in to place the order.",
                 }, status=409)
 
@@ -353,8 +380,14 @@ def order_api(request):
 
         if not items:
             return JsonResponse({"error": "Your cart is empty."}, status=400)
-        if len(_clean_phone(phone)) != 10:
-            return JsonResponse({"error": "Phone number must be exactly 10 digits."}, status=400)
+        # Nepal numbers are exactly 10 digits. Customers abroad ordering gifts
+        # for family here have other lengths, so only Nepal can be pinned down.
+        _digits = _clean_phone(phone)
+        if re.sub(r"\D", "", country_code or "") in ("", "977"):
+            if len(_digits) != 10:
+                return JsonResponse({"error": "Phone number must be exactly 10 digits."}, status=400)
+        elif not (6 <= len(_digits) <= 15):
+            return JsonResponse({"error": "Please enter a valid phone number."}, status=400)
 
         # ── Recompute all money server-side — NEVER trust client-sent prices ───
         # The client `total`, `extras` prices and `discount_amount` are ignored;
@@ -413,6 +446,7 @@ def order_api(request):
         order = Order.objects.create(
             customer_name=name[:100],
             customer_phone=phone[:20],
+            customer_country_code=country_code[:6],
             delivery_address=address,
             status="pending",
             discount_amount=discount,
@@ -563,12 +597,7 @@ def login_view(request):
         user = None
         clean_id = re.sub(r"\D", "", identifier)
         if clean_id and "@" not in identifier:
-            # Nepal: keep existing 10-digit behaviour. Others: prefix country code digits.
-            if country_code == "+977":
-                phone_username = _normalize_phone(identifier)
-            else:
-                cc_digits      = re.sub(r"\D", "", country_code)
-                phone_username = cc_digits + clean_id if not clean_id.startswith(cc_digits) else clean_id
+            phone_username = phone_to_username(country_code, identifier)
             user = authenticate(request, username=phone_username, password=password)
             # Fallback: try the raw cleaned digits too (covers legacy accounts)
             if not user:
@@ -742,14 +771,7 @@ def register_view(request):
         country_code = (request.POST.get("country_code") or "+977").strip()
         if not country_code.startswith("+"):
             country_code = "+" + re.sub(r"\D", "", country_code)
-        cc_digits    = re.sub(r"\D", "", country_code)
-        # Nepal keeps the 10-digit username for backward compatibility;
-        # other countries use <cc><digits> as the unique username.
-        phone_local  = re.sub(r"\D", "", phone_raw)
-        if country_code == "+977":
-            phone_username = _normalize_phone(phone_raw)
-        else:
-            phone_username = cc_digits + phone_local
+        phone_username = phone_to_username(country_code, phone_raw)
         email     = request.POST.get("email", "").strip()
         address   = request.POST.get("address", "").strip()
         password  = request.POST.get("password", "")
@@ -1090,9 +1112,10 @@ def checkout_login_api(request):
     except (json.JSONDecodeError, TypeError):
         return JsonResponse({"error": "Invalid request."}, status=400)
 
-    phone    = _normalize_phone(data.get("phone") or "")
+    phone    = phone_to_username(data.get("country_code") or "+977",
+                                 data.get("phone") or "")
     password = data.get("password") or ""
-    if len(phone) != 10 or not password:
+    if len(phone) < 8 or not password:
         return JsonResponse({"error": "Enter your password to continue."}, status=400)
 
     user = authenticate(request, username=phone, password=password)
@@ -1158,8 +1181,9 @@ def claim_account_api(request):
     if not order:
         return JsonResponse({"error": "That order can no longer be claimed. Please register normally."}, status=400)
 
-    phone = _normalize_phone(order.customer_phone)
-    if len(phone) != 10:
+    phone = phone_to_username(order.customer_country_code or "+977",
+                              order.customer_phone)
+    if len(phone) < 8:
         return JsonResponse({"error": "Please register normally."}, status=400)
     if User.objects.filter(username=phone).exists():
         return JsonResponse({"error": "An account already exists for this number. Please sign in."}, status=400)

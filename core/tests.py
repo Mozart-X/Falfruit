@@ -1007,3 +1007,82 @@ class DeliveryZoneInferenceTests(TestCase):
         r = self._order()
         self.assertEqual(r.status_code, 400)
         self.assertTrue(r.json().get("needs_zone"))
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class PhoneAccountKeyTests(TestCase):
+    """
+    Register, login, checkout and account-claim must derive the SAME account
+    key from the same person. They each had their own copy of the rule, so a
+    customer who picked +91 registered as 919733445758 but checked out as
+    9733445758 — same human, two keys, orders never linked to the account.
+    """
+    def setUp(self):
+        cache.clear()
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=self.cat, price=100,
+                                            unit="kg", description="x", is_active=True)
+
+    def test_nepal_numbers_keep_the_bare_ten_digits(self):
+        from core.views import phone_to_username as k
+        for typed in ("9841234567", "+9779841234567", "9779841234567", "09841234567"):
+            self.assertEqual(k("+977", typed), "9841234567")
+
+    def test_other_countries_are_prefixed_and_never_doubled(self):
+        from core.views import phone_to_username as k
+        for typed in ("9733445758", "919733445758", "+919733445758"):
+            self.assertEqual(k("+91", typed), "919733445758")
+
+    def test_checkout_detects_an_international_account(self):
+        # The exact production case: registered with +91, then checks out.
+        User.objects.create_user(username="919733445758", password="Pass1234")
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Ram Sharma", "phone": "9733445758", "country_code": "+91",
+                "address": "Newroad, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(r.json()["needs_login"])
+        self.assertEqual(r.json()["phone"], "919733445758")
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_an_international_guest_can_order_and_claim(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Hari Thapa", "phone": "501234567", "country_code": "+971",
+                "address": "Newroad, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["can_claim"])
+        c = self.client.post(
+            reverse("claim-account-api"),
+            data=json.dumps({"order_code": r.json()["order_code"], "password": "SecretPass1"}),
+            content_type="application/json",
+        )
+        self.assertEqual(c.status_code, 200)
+        # Claimed under the SAME key their login will build.
+        self.assertTrue(User.objects.filter(username="971501234567").exists())
+
+    def test_nepal_still_rejects_a_wrong_length_number(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Ram Sharma", "phone": "98412", "country_code": "+977",
+                "address": "Newroad, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 400)

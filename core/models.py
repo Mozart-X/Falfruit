@@ -754,6 +754,12 @@ class Order(models.Model):
     ]
     customer_name  = models.CharField(max_length=100)
     customer_phone = models.CharField(max_length=20)
+    customer_country_code = models.CharField(
+        max_length=6, blank=True, default="+977",
+        help_text="Dial code the customer selected at checkout. Needed to build "
+                  "the same account key their login uses — a +91 number and a "
+                  "+977 number can share the same 10 digits.",
+    )
     delivery_address = models.TextField(
         blank=True, default="",
         help_text="Where to deliver. Shown as 'Location:' in the order summary.",

@@ -978,7 +978,7 @@ async function submitOrder(e) {
     errEl.style.display = "block";
     return;
   }
-  if (!validatePhone(phone, errEl)) return;
+  if (!validatePhone(phone, errEl, (document.getElementById("co-country-code")||{}).value)) return;
   errEl.style.display = "none";
 
   // Recompute from source of truth — never trust a previously displayed value
@@ -1001,8 +1001,10 @@ async function submitOrder(e) {
   try {
     const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
     const csrfToken = csrfEl ? csrfEl.value : "";
+    const ccEl = document.getElementById("co-country-code");
     const orderPayload = {
       name, phone, address,
+      country_code: ccEl ? ccEl.value : "+977",
       items: cart,
       extras: extrasData,
       total: cartTotal,
@@ -1026,7 +1028,10 @@ async function submitOrder(e) {
       const box = document.getElementById("checkout-signin");
       if (box) {
         box.style.display = "block";
+        // Server already resolved the account key; send it back as-is with a
+        // +977 code so phone_to_username() is a no-op and cannot re-prefix it.
         window._pendingLoginPhone = resData.phone || phone;
+        window._pendingLoginCC = "+977";
         const pw = document.getElementById("signin-password");
         if (pw) pw.focus();
       }
@@ -1175,7 +1180,9 @@ async function checkoutSignIn() {
       method: "POST",
       headers: { "Content-Type": "application/json",
                  "X-CSRFToken": csrfEl ? csrfEl.value : "" },
-      body: JSON.stringify({ phone: window._pendingLoginPhone, password: pw }),
+      body: JSON.stringify({ phone: window._pendingLoginPhone,
+                             country_code: window._pendingLoginCC || "+977",
+                             password: pw }),
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
@@ -1404,10 +1411,21 @@ function attachPhoneCounter(inputId) {
   });
 }
 
-function validatePhone(phone, errEl) {
+function validatePhone(phone, errEl, countryCode) {
+  // Nepal numbers are exactly 10 digits. Customers abroad sending gifts home
+  // have their own lengths (UAE 9, India 10, UK 10-11), so only the local
+  // format can be pinned down precisely.
   const digits = digitsOnly(phone);
-  if (digits.length !== 10) {
-    if (errEl) { errEl.textContent = "Phone number must be exactly 10 digits."; errEl.style.display = "block"; }
+  const cc = digitsOnly(countryCode || "+977") || "977";
+  if (cc === "977") {
+    if (digits.length !== 10) {
+      if (errEl) { errEl.textContent = "Phone number must be exactly 10 digits."; errEl.style.display = "block"; }
+      return false;
+    }
+    return true;
+  }
+  if (digits.length < 6 || digits.length > 15) {
+    if (errEl) { errEl.textContent = "Please enter a valid phone number."; errEl.style.display = "block"; }
     return false;
   }
   return true;
