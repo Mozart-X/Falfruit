@@ -93,6 +93,7 @@ class Command(BaseCommand):
         self._scan_url_and_include_refs(r)  # {% url %} / include / extends
         self._scan_orphan_onclick(r)        # onclick -> undefined JS function
         self._scan_css_media_overrides(r)   # later wider @media shadowing
+        self._scan_static_freshness(r)      # collected css/js vs source
         self._scan_autofocus(r)             # phone keyboard opens on load
         self._scan_dead_models(r)           # admin-registered but unused
         self._scan_admin_visibility(r)      # staff can't see a registered model
@@ -1367,6 +1368,83 @@ class Command(BaseCommand):
         if with_css and not seen:
             r.OK(f"[css-independence] no control depends on CSS to hide part of its "
                  f"own label ({kind})")
+
+    def _scan_static_freshness(self, r):
+        """
+        Is the COLLECTED copy of every static file identical to its source?
+
+        This is the local/production gap that caused the "Common Questions
+        Questions" incident. Locally DEBUG=True serves css straight out of
+        core/static/, so an edit is live instantly. Production runs
+        DEBUG=False, which serves from staticfiles/ through a hashed manifest,
+        so a source edit does NOTHING until `collectstatic --clear` rebuilds
+        it. Templates deploy via git and update immediately; stylesheets do
+        not. That skew is invisible locally by construction.
+
+        Run this ON THE SERVER after deploying and it tells you straight away
+        whether the stylesheet being served matches the code you shipped.
+        """
+        import os, json, hashlib
+        from django.conf import settings as dj
+
+        static_root = getattr(dj, "STATIC_ROOT", None)
+        if not static_root or not os.path.isdir(static_root):
+            r.WARN("[static-fresh] no STATIC_ROOT on disk — collectstatic has never "
+                   "run here. Normal on a dev box; on the server it means the site "
+                   "is serving nothing or stale assets.")
+            return
+
+        # Map source-relative path -> collected (possibly hashed) filename.
+        manifest = {}
+        mpath = os.path.join(static_root, "staticfiles.json")
+        if os.path.isfile(mpath):
+            try:
+                with open(mpath, "r", encoding="utf-8") as fh:
+                    manifest = (json.load(fh) or {}).get("paths", {}) or {}
+            except Exception:
+                manifest = {}
+
+        def digest(path):
+            h = hashlib.sha256()
+            with open(path, "rb") as fh:
+                for chunk in iter(lambda: fh.read(65536), b""):
+                    h.update(chunk)
+            return h.hexdigest()
+
+        src_root = os.path.join(os.getcwd(), "core", "static")
+        if not os.path.isdir(src_root):
+            return
+        stale, missing, checked = [], [], 0
+        for dirpath, _dn, filenames in os.walk(src_root):
+            for fn in filenames:
+                if not fn.endswith((".css", ".js")):
+                    continue
+                src = os.path.join(dirpath, fn)
+                rel = os.path.relpath(src, src_root).replace("\\", "/")
+                # Prefer the manifest's hashed name; fall back to the plain path.
+                collected_rel = manifest.get(rel, rel)
+                dst = os.path.join(static_root, collected_rel.replace("/", os.sep))
+                if not os.path.isfile(dst):
+                    missing.append(rel)
+                    continue
+                checked += 1
+                try:
+                    if digest(src) != digest(dst):
+                        stale.append(rel)
+                except Exception:
+                    pass
+
+        for rel in missing[:8]:
+            r.FAIL(f"[static-fresh] {rel} has NO collected copy in STATIC_ROOT — "
+                   f"run: manage.py collectstatic --noinput --clear")
+        for rel in stale[:8]:
+            r.FAIL(f"[static-fresh] {rel} differs from its collected copy — the served "
+                   f"stylesheet/script is OLDER than the source. This is exactly how "
+                   f"templates and CSS drift apart in production. "
+                   f"Run: manage.py collectstatic --noinput --clear")
+        if checked and not stale and not missing:
+            r.OK(f"[static-fresh] all {checked} collected css/js files match their "
+                 f"source (no template/stylesheet skew)")
 
     def _scan_autofocus(self, r):
         """
