@@ -558,6 +558,22 @@ function lockBodyScroll() {
     document.body.classList.add("scroll-locked");
   }
 }
+// Last-resort recovery. If any path ever leaves the counter above zero, the
+// customer is stuck on a page that will not scroll and the only way out is a
+// manual reload — which is exactly what happened after placing an order.
+// Re-sync from what is ACTUALLY open on every page load.
+function resyncBodyScrollLock() {
+  const openEls = document.querySelectorAll(
+    "#cart-drawer.open, #checkout-overlay.open, #zone-overlay.open");
+  if (openEls.length === 0) {
+    _scrollLockCount = 0;
+    document.body.classList.remove("scroll-locked");
+    document.body.style.top = "";
+  }
+}
+document.addEventListener("DOMContentLoaded", resyncBodyScrollLock);
+window.addEventListener("pageshow", resyncBodyScrollLock);   // bfcache back-nav
+
 function unlockBodyScroll() {
   _scrollLockCount = Math.max(0, _scrollLockCount - 1);
   if (_scrollLockCount === 0) {
@@ -776,18 +792,19 @@ function _resetCartSuccessView() {
 
 function toggleCart(forceOpen) {
   const drawer = document.getElementById("cart-drawer");
-  const willOpen = forceOpen === true || (forceOpen === undefined && !drawer.classList.contains("open"));
-  if (willOpen) _resetCartSuccessView();
-  if (forceOpen === true) {
+  if (!drawer) return;
+  const wasOpen = drawer.classList.contains("open");
+  const willOpen = forceOpen === true || (forceOpen === undefined && !wasOpen);
+  if (willOpen === wasOpen) return;   // already in that state — do NOT touch
+                                      // the scroll lock, or the count drifts
+                                      // and the page stays frozen for good
+  if (willOpen) {
+    _resetCartSuccessView();
     drawer.classList.add("open");
     lockBodyScroll();
-  } else if (forceOpen === false) {
+  } else {
     drawer.classList.remove("open");
     unlockBodyScroll();
-  } else {
-    drawer.classList.toggle("open");
-    if (drawer.classList.contains("open")) lockBodyScroll();
-    else unlockBodyScroll();
   }
 }
 
@@ -943,7 +960,9 @@ function handleCheckoutOverlayClick(e) {
 }
 
 function closeCheckoutModal() {
-  document.getElementById("checkout-overlay").classList.remove("open");
+  const ov = document.getElementById("checkout-overlay");
+  if (!ov || !ov.classList.contains("open")) return;   // never unlock twice
+  ov.classList.remove("open");
   unlockBodyScroll();
   // Clear validation error if any
   const err = document.getElementById("checkout-error");
