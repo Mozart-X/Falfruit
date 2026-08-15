@@ -1833,9 +1833,26 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 }
 @media (max-width: 1100px) {
   #navbar ul { display: none; flex-direction: column; } /* match #navbar ul specificity so this actually wins */
-  #navbar { gap: 0.5rem; }
-  .hamburger { display: flex; position: relative; }
-  .nav-mobile-cta { display: inline-flex; }
+  /* Give the row real breathing room and lock a sane 3-column layout:
+     logo takes what it needs, pill sits centered-right, hamburger last. */
+  #navbar {
+    gap: 0.6rem;
+    justify-content: flex-end;
+  }
+  #navbar .logo-area { margin-right: auto; flex-shrink: 0; }
+  .hamburger { display: flex; position: relative; flex-shrink: 0; }
+  .nav-mobile-cta {
+    display: inline-flex;
+    flex-shrink: 1;
+    min-width: 0;                /* allow text truncation */
+    max-width: 42vw;
+  }
+  .nav-mobile-cta .nav-mobile-cta-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
   /* Tiny 'MENU' word under the icon so users know it's a menu, not decoration */
   .hamburger::after {
     content: 'MENU';
@@ -1859,11 +1876,25 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
     text-shadow: none;
   }
 }
-@media (max-width: 400px) {
-  /* Squeeze the pill down slightly so both fit next to the logo */
-  .nav-mobile-cta { padding: 0.42rem 0.7rem; font-size: 0.78rem; gap: 0.3rem; }
+/* Progressively tighten on smaller phones so nothing wraps or overlaps */
+@media (max-width: 500px) {
+  #navbar { padding-left: 3.5vw; padding-right: 3.5vw; gap: 0.4rem; }
+  .logo-img { height: 48px !important; }
+  .nav-mobile-cta {
+    padding: 0.42rem 0.7rem;
+    font-size: 0.78rem;
+    gap: 0.32rem;
+    border-width: 1px;
+    max-width: 36vw;
+  }
+  .nav-mobile-cta--user { padding: 0.28rem 0.65rem 0.28rem 0.28rem; }
+  .nav-mobile-cta--user .nav-mobile-cta-avatar { width: 24px; height: 24px; font-size: 0.72rem; }
+  .hamburger { width: 44px; height: 44px; }
+}
+@media (max-width: 380px) {
+  /* Absolute-smallest: avatar-only for auth'd, icon-only Login for anon */
   .nav-mobile-cta--user .nav-mobile-cta-text { display: none; }
-  .nav-mobile-cta--user { padding: 0.3rem; }
+  .nav-mobile-cta--user { padding: 0.25rem; }
 }
 @media (max-width: 640px) {
   .hero-left { padding: 5.5rem 6vw 3rem; }
