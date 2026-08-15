@@ -140,6 +140,11 @@ CSRF_FAILURE_VIEW                = "core.views.csrf_failure_view"
 # 14. SITE URL
 SITE_URL = env("SITE_URL", default="https://falfruit.com")
 
+# Owner accounts: hidden from the admin user lists and impossible to edit,
+# demote, or delete from the admin UI — including by another superuser.
+# Override in .env, e.g. PROTECTED_SUPERUSERS=admin,owner
+PROTECTED_SUPERUSERS = env.list("PROTECTED_SUPERUSERS", default=["admin"])
+
 # 15. LOGIN/LOGOUT
 LOGIN_URL           = "/login/"
 LOGIN_REDIRECT_URL  = "/dashboard/"

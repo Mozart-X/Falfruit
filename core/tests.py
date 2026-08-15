@@ -686,3 +686,77 @@ class PromoTests(TestCase):
             content_type="application/json",
         )
         self.assertFalse(r.json()["valid"])
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+    PROTECTED_SUPERUSERS=["owner"],
+)
+class ProtectedOwnerAccountTests(TestCase):
+    """
+    The account(s) in settings.PROTECTED_SUPERUSERS are the site owner. No
+    other admin — not even another superuser — may see, edit, demote, or
+    delete them, and only an owner may hand out staff/superuser status.
+    """
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_superuser(
+            username="owner", email="owner@example.com", password="OwnerPass123!")
+        self.other = User.objects.create_superuser(
+            username="other", email="other@example.com", password="OtherPass123!")
+
+    def _login_admin(self, username, password):
+        self.client.login(username=username, password=password)
+        # /godpanel/ reads its own cookie (SeparateAdminSessionMiddleware)
+        self.client.cookies["admin_sid"] = self.client.cookies["sessionid"].value
+
+    def test_owner_row_is_absent_from_another_admins_user_list(self):
+        self._login_admin("other", "OtherPass123!")
+        html = self.client.get("/godpanel/auth/user/").content.decode("utf-8", "ignore")
+        self.assertIn("other", html)
+        self.assertNotIn("owner@example.com", html)
+
+    def test_another_admin_cannot_open_the_owner_by_guessing_the_url(self):
+        self._login_admin("other", "OtherPass123!")
+        r = self.client.get(f"/godpanel/auth/user/{self.owner.pk}/change/")
+        self.assertIn(r.status_code, (302, 403, 404))
+
+    def test_another_admin_cannot_demote_the_owner_by_posting(self):
+        self._login_admin("other", "OtherPass123!")
+        self.client.post(f"/godpanel/auth/user/{self.owner.pk}/change/",
+                         {"username": "owner", "is_superuser": "", "is_staff": ""})
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.is_superuser)
+        self.assertTrue(self.owner.is_staff)
+
+    def test_permission_fields_are_read_only_for_non_owner_admins(self):
+        from core.admin import falfruit_admin, ProtectedUserAdmin
+        from django.test import RequestFactory
+        ua  = falfruit_admin._registry[User]
+        req = RequestFactory().get("/godpanel/auth/user/")
+        req.user = self.other
+        ro = ua.get_readonly_fields(req, self.other)
+        for field in ProtectedUserAdmin.PERMISSION_FIELDS:
+            self.assertIn(field, ro)
+
+    def test_owner_still_manages_their_own_account_and_grants_permissions(self):
+        from core.admin import falfruit_admin, ProtectedUserAdmin
+        from django.test import RequestFactory
+        ua  = falfruit_admin._registry[User]
+        req = RequestFactory().get("/godpanel/auth/user/")
+        req.user = self.owner
+        self.assertTrue(ua.has_change_permission(req, self.owner))
+        ro = ua.get_readonly_fields(req, self.other)
+        for field in ProtectedUserAdmin.PERMISSION_FIELDS:
+            self.assertNotIn(field, ro)
+
+    def test_owner_is_undeletable_even_by_themselves(self):
+        from core.admin import falfruit_admin
+        from django.test import RequestFactory
+        ua  = falfruit_admin._registry[User]
+        req = RequestFactory().get("/godpanel/auth/user/")
+        req.user = self.owner
+        # Guards against a misclick locking everyone out of the site.
+        self.assertFalse(ua.has_delete_permission(req, self.owner))

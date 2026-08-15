@@ -1315,8 +1315,92 @@ class DeliveryZoneAdmin(admin.ModelAdmin):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 21. DJANGO AUTH  (Users & Groups — unchanged from Django built-ins)
+# 21. DJANGO AUTH  (Users & Groups — owner accounts are shielded)
 # ══════════════════════════════════════════════════════════════════════════════
 
-falfruit_admin.register(User,  UserAdmin)
+def _protected_usernames():
+    """Usernames that may not be seen or edited by anyone else in the admin."""
+    from django.conf import settings as dj_settings
+    return {u.strip() for u in getattr(dj_settings, "PROTECTED_SUPERUSERS", []) if u.strip()}
+
+
+def _is_protected(user_obj):
+    return bool(user_obj) and user_obj.username in _protected_usernames()
+
+
+class ProtectedUserAdmin(UserAdmin):
+    """
+    Shields the owner account(s) named in settings.PROTECTED_SUPERUSERS.
+
+    An owner row is invisible to every other account — it is filtered out of
+    the changelist, so its id never appears in a URL to guess at — and even
+    with a hand-typed URL it cannot be opened, edited, demoted, or deleted.
+    The owner can still manage their own account normally.
+
+    Permission-bearing fields (is_superuser, is_staff, groups,
+    user_permissions) are read-only for everyone except an owner, so a staff
+    account with 'change user' rights cannot escalate itself or anyone else.
+    """
+    PERMISSION_FIELDS = ("is_superuser", "is_staff", "is_active",
+                         "groups", "user_permissions")
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if _is_protected(request.user):
+            return qs
+        return qs.exclude(username__in=_protected_usernames())
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(super().get_readonly_fields(request, obj))
+        # Only an owner may hand out staff/superuser status or permissions.
+        if not _is_protected(request.user):
+            ro += [f for f in self.PERMISSION_FIELDS if f not in ro]
+        return tuple(ro)
+
+    def has_view_permission(self, request, obj=None):
+        if _is_protected(obj) and not _is_protected(request.user):
+            return False
+        return super().has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if _is_protected(obj) and not _is_protected(request.user):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        # Owner accounts are never deletable from the admin — not even by the
+        # owner, so a misclick can't lock everyone out of the site.
+        if _is_protected(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+
+class ProtectedUserProfileAdmin(UserProfileAdmin):
+    """Hide the owner's customer profile row the same way."""
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if _is_protected(request.user):
+            return qs
+        return qs.exclude(user__username__in=_protected_usernames())
+
+    def has_view_permission(self, request, obj=None):
+        if obj and _is_protected(obj.user) and not _is_protected(request.user):
+            return False
+        return super().has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if obj and _is_protected(obj.user) and not _is_protected(request.user):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj and _is_protected(obj.user):
+            return False
+        return super().has_delete_permission(request, obj)
+
+
+falfruit_admin.unregister(UserProfile)
+falfruit_admin.register(UserProfile, ProtectedUserProfileAdmin)
+falfruit_admin.register(User,  ProtectedUserAdmin)
 falfruit_admin.register(Group, GroupAdmin)
