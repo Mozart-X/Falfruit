@@ -939,8 +939,13 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
             "fields": ("intro_text",),
         }),
         ("Delivery Schedule Cards", {
-            "description": "The two timing cards shown on the page. Edit the small note under each.",
-            "fields": ("same_day_note", "next_day_note"),
+            "description": "The two timing cards on the Delivery & FAQ page. The NOTE is "
+                           "the cut-off time shown in bold; the DETAIL is the one-line "
+                           "promise under it. Leave a detail blank to hide that line.",
+            "fields": (
+                ("same_day_note", "same_day_detail"),
+                ("next_day_note", "next_day_detail"),
+            ),
         }),
         ("Coverage & Timing", {
             "fields": ("areas_covered", "delivery_time"),

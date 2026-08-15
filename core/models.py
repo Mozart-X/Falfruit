@@ -1181,6 +1181,16 @@ class DeliveryInfo(models.Model):
         max_length=120, default="Orders placed after 2:00 PM",
         help_text="Small note under the 'Next Day Delivery' card.",
     )
+    same_day_detail = models.CharField(
+        max_length=120, blank=True, default="Delivered by evening",
+        help_text="One-line promise under the Same Day card, e.g. 'Delivered by "
+                  "evening'. Leave blank to hide that line.",
+    )
+    next_day_detail = models.CharField(
+        max_length=120, blank=True, default="Delivered tomorrow morning",
+        help_text="One-line promise under the Next Day card, e.g. 'Delivered "
+                  "tomorrow morning'. Leave blank to hide that line.",
+    )
     areas_covered   = models.TextField(
         default="Kathmandu\nLalitpur\nBhaktapur",
         help_text="Delivery coverage areas — one per line.",

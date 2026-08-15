@@ -72,21 +72,42 @@
           <span class="infop-window-badge">TODAY</span>
           <h3 class="infop-window-title">Same Day</h3>
         </div>
-        <div class="infop-window-time">Order by <strong>2:00 PM</strong></div>
+        <div class="infop-window-time"><strong>{{ delivery.same_day_note }}</strong></div>
+        {% if delivery.same_day_detail %}
         <ul class="infop-window-feats">
-          <li><span>⏱</span> Delivered by evening</li>
+          <li><span>⏱</span> {{ delivery.same_day_detail }}</li>
         </ul>
+        {% endif %}
       </div>
       <div class="infop-window infop-window--nextday">
         <div class="infop-window-head">
           <span class="infop-window-badge infop-window-badge--amber">TOMORROW</span>
           <h3 class="infop-window-title">Next Day</h3>
         </div>
-        <div class="infop-window-time">Order after <strong>2:00 PM</strong></div>
+        <div class="infop-window-time"><strong>{{ delivery.next_day_note }}</strong></div>
+        {% if delivery.next_day_detail %}
         <ul class="infop-window-feats">
-          <li><span>🌅</span> Delivered tomorrow morning</li>
+          <li><span>🌅</span> {{ delivery.next_day_detail }}</li>
         </ul>
+        {% endif %}
       </div>
+    </div>
+
+    {% comment %}
+      Delivery charge and extra notes were editable in admin but rendered
+      NOWHERE, so the owner could set them and customers never saw them.
+      Surfaced here. Both hide themselves when empty / zero.
+    {% endcomment %}
+    <div class="infop-delivery-meta">
+      <div class="infop-delivery-charge">
+        <span class="infop-delivery-charge-label">Delivery charge</span>
+        <span class="infop-delivery-charge-value">
+          {% if delivery.delivery_charge %}Rs. {{ delivery.delivery_charge }}{% else %}Free{% endif %}
+        </span>
+      </div>
+      {% if delivery.notes %}
+      <p class="infop-delivery-notes">{{ delivery.notes }}</p>
+      {% endif %}
     </div>
 
     <!-- Areas We Cover -->

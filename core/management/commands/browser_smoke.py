@@ -256,6 +256,7 @@ class Command(BaseCommand):
             self._scan_orphan_save_buttons(anon, base, r, kind)
             self._scan_radio_tab_visibility(anon, base, r, kind, "/forgot-password/")
             self._scan_csrf_failure_wired(anon, base, r, kind)
+            self._scan_orphaned_admin_content(anon, base, r, kind)
             self._scan_css_independence(ctx, base, r, kind)
             # ── HANDHELD-ONLY HAZARDS on the pages that carry the order ──
             for mpath in ("/", "/login/", "/register/", "/forgot-password/", "/info/"):
@@ -1500,6 +1501,87 @@ class Command(BaseCommand):
         if not hits:
             r.OK("[autofocus] no bare autofocus attributes (phone keyboard won't "
                  "open until the user taps a field)")
+
+    def _scan_orphaned_admin_content(self, page, base, r, kind):
+        """
+        An admin field the owner has filled in, that never reaches the page.
+
+        Real incident: DeliveryInfo.same_day_note was set to "Order before
+        5:00 PM" in admin, but the template had a hardcoded "Order by 2:00 PM"
+        — so customers were shown the wrong cut-off time and editing admin did
+        nothing. The field existed, the admin form worked, the value saved.
+        It just was not rendered.
+
+        For each singleton content model, compare every text value the owner
+        has actually set against the HTML of the page that model drives.
+        A value that is set but absent from the page is either dead config or
+        a hardcoded string overriding it.
+        """
+        import re
+        from django.utils.html import escape
+
+        try:
+            from core import models as M
+        except Exception:
+            return
+
+        # model -> page it drives
+        mapping = [
+            ("DeliveryInfo", "/info/"),
+            ("ContactPage",  "/contact/"),
+            ("AboutPage",    "/about/"),
+            ("VacancyPage",  "/vacancy/"),
+        ]
+        SKIP = {"map_embed", "meta_keywords"}     # raw HTML / not rendered verbatim
+
+        for model_name, path in mapping:
+            model = getattr(M, model_name, None)
+            if model is None or not hasattr(model, "load"):
+                continue
+            try:
+                obj = model.load()
+            except Exception:
+                continue
+            if not self._goto(page, base + path):
+                continue
+            page.wait_for_timeout(400)
+            try:
+                html = page.content()
+            except Exception:
+                continue
+
+            missing = []
+            for f in model._meta.get_fields():
+                if not hasattr(f, "attname") or f.name in SKIP:
+                    continue
+                if f.get_internal_type() not in ("CharField", "TextField"):
+                    continue
+                val = (getattr(obj, f.name, "") or "").strip()
+                # Only meaningful, distinctive values — short ones give false hits.
+                if len(val) < 8:
+                    continue
+                # First line / first clause is enough to prove it rendered.
+                probe = val.split("\n")[0].strip()[:60]
+                if len(probe) < 8:
+                    continue
+                if probe in html or escape(probe) in html:
+                    continue
+                # Whitespace in the DB may be collapsed differently in HTML.
+                loose = re.sub(r"\s+", r"\\s+", re.escape(probe))
+                if re.search(loose, html):
+                    continue
+                missing.append((f.name, probe))
+
+            for fname, probe in missing[:6]:
+                r.FAIL(
+                    f"[orphan-admin-content] {model_name}.{fname} is set to {probe!r} "
+                    f"but that text does NOT appear on {path}. Either the template "
+                    f"hardcodes something else over it, or the field is dead config. "
+                    f"Editing it in admin changes nothing ({kind})"
+                )
+            if not missing:
+                r.OK(f"[orphan-admin-content] every value set on {model_name} actually "
+                     f"renders on {path} ({kind})")
 
     def _scan_dead_models(self, r):
         """
