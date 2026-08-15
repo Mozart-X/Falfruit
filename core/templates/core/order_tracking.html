@@ -11,11 +11,57 @@
 
 <section class="shop-hero" style="padding:3rem 0 2rem;">
   <div class="shop-hero-content">
-    <span class="page-hero-badge">Order Tracking</span>
+    <span class="page-hero-badge">{% if just_ordered %}Order Placed{% else %}Order Tracking{% endif %}</span>
     <h1 style="font-size:2rem;margin:0.5rem 0 0.25rem;color:#fff;">{{ order.order_code }}</h1>
-    <p style="color:rgba(255,255,255,0.82);">Placed by {{ order.customer_name }}</p>
+    <p style="color:rgba(255,255,255,0.82);">
+      {% if just_ordered %}Thanks {{ order.customer_name }} — we'll confirm shortly.
+      {% else %}Placed by {{ order.customer_name }}{% endif %}
+    </p>
   </div>
 </section>
+
+{% if can_claim %}
+{% comment %}
+  Account creation lives on this page, not inside the cart drawer. It is a real
+  page they can bookmark, and the drawer version left every footer child hidden
+  so the Confirm Order button never came back for a second order.
+  One field. Username is shown, not typed — it is the number they just used.
+  Password starts VISIBLE: nobody is shoulder-surfing a fruit order, and a
+  masked field they cannot read is the main reason signups get abandoned.
+{% endcomment %}
+<section class="claim-page">
+  <div class="claim-card">
+    <h2 class="claim-title">Save this order to an account</h2>
+    <div class="claim-user">
+      <span class="claim-user-label">Username</span>
+      <span class="claim-user-value">{{ claim_username }}</span>
+    </div>
+    <div class="claim-pw-row">
+      <input type="text" id="claim-password" class="claim-input"
+             placeholder="Choose a password" autocomplete="new-password"
+             minlength="8" aria-label="Choose a password"/>
+      <button type="button" class="claim-eye" onclick="toggleClaimPw(this)"
+              aria-label="Hide password">🙈</button>
+    </div>
+    <p class="claim-hint">8+ characters, including a number.</p>
+    <button type="button" id="claim-btn" class="claim-btn-wide" onclick="claimAccount()">Create account</button>
+    <p id="claim-error" class="claim-error" style="display:none;"></p>
+    <div id="claim-done" class="claim-done" style="display:none;">
+      ✅ Account created. <a href="/dashboard/">Go to your dashboard →</a>
+    </div>
+  </div>
+</section>
+<script>
+  window._claimOrderCode = "{{ order.order_code|escapejs }}";
+  function toggleClaimPw(btn) {
+    var i = document.getElementById('claim-password');
+    var hidden = i.type === 'password';
+    i.type = hidden ? 'text' : 'password';
+    btn.textContent = hidden ? '🙈' : '👁';
+    btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+  }
+</script>
+{% endif %}
 
 <div class="shop-page">
   <div style="max-width:700px;margin:0 auto 4rem;padding:0 1.5rem;">

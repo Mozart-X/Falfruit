@@ -924,20 +924,13 @@ async function submitOrderDirectly() {
     cart = [];
     updateCartUI();
 
-    // One confirmation UI for both flows. The old code here hid .cart-footer
-    // and then set #cart-order-success to block — but that panel is a CHILD of
-    // the footer, so hiding the parent hid the success message too. Logged-in
-    // customers saw an empty drawer after a successful order.
-    const success = document.getElementById("cart-order-success");
-    if (success) {
-      showOrderSuccess(resData.order_code || "", { canClaim: false });
-      showToast("Order placed successfully!", "premium");
-    } else {
-      showToast("Order placed successfully!", "premium");
-      toggleCart(false);
-      if (resData.order_code) window.location.href = `/orders/${resData.order_code}/`;
-      else                    window.location.href = "/dashboard/";
-    }
+    // Both flows land on the order page. Confirmation used to be rendered
+    // inside the cart drawer, which is why this branched — that panel is gone.
+    showToast("Order placed successfully!", "premium");
+    toggleCart(false);
+    window.location.href = resData.order_code
+      ? "/orders/" + encodeURIComponent(resData.order_code) + "/"
+      : "/dashboard/";
   } catch (_) {
     showToast("Network error. Could not place order.", "error");
     btn.disabled = false;
@@ -1067,47 +1060,11 @@ async function submitOrder(e) {
   btn.disabled = false;
   btn.innerHTML = _checkoutBtnLabel;
 
-  showOrderSuccess(orderCode, { canClaim: !!_claimable, name: name, phone: phone });
-}
-
-// Reveal the success panel inside the cart drawer. Shared by the guest and
-// logged-in flows so there is one confirmation UI, not two.
-function showOrderSuccess(orderCode, opts) {
-  opts = opts || {};
-  const drawer  = document.getElementById("cart-drawer");
-  const footer  = document.querySelector(".cart-footer");
-  const items   = document.getElementById("cart-items-list");
-  const success = document.getElementById("cart-order-success");
-  const codeEl  = document.getElementById("cart-order-success-code");
-  const track   = document.getElementById("cart-order-success-track");
-  const claim   = document.getElementById("claim-account");
-  const waLink  = document.getElementById("order-wa-link");
-  if (!success) return;
-
-  // Open the drawer BEFORE touching visibility: toggleCart(true) runs
-  // _resetCartSuccessView(), which hides this panel again. Doing it after
-  // meant the order succeeded but the customer saw an empty cart.
-  if (drawer) toggleCart(true);
-
-  if (footer) Array.from(footer.children).forEach(c => {
-    if (c !== success) c.style.display = "none";
-  });
-  if (items) items.style.display = "none";
-  success.style.display = "block";
-
-  if (codeEl) codeEl.textContent = orderCode ? ("Order " + orderCode) : "";
-  if (track) {
-    if (orderCode) { track.href = "/orders/" + orderCode + "/"; track.style.display = "inline-block"; }
-    else { track.style.display = "none"; }
-  }
-  if (claim) claim.style.display = opts.canClaim ? "block" : "none";
-  window._claimOrderCode = orderCode;
-
-  if (waLink && typeof WHATSAPP !== "undefined" && WHATSAPP) {
-    const msg = "Hi, about my order " + (orderCode || "") + " —";
-    waLink.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg);
-    waLink.style.display = "inline-flex";
-  }
+  toggleCart(false);
+  // A dedicated page, not a success state inside the cart drawer. The drawer
+  // version also left every footer child hidden, so the Confirm Order button
+  // never came back and a guest could not place a second order.
+  window.location.href = "/orders/" + encodeURIComponent(orderCode) + "/?new=1";
 }
 
 async function claimAccount() {
@@ -1213,10 +1170,7 @@ async function checkoutSignIn() {
   }
 }
 
-function dismissClaim() {
-  const c = document.getElementById("claim-account");
-  if (c) c.style.display = "none";
-}
+
 
 
 // ── PRICING EXTRAS ────────────────────────────────────────────────────────
@@ -1592,8 +1546,6 @@ window.closeCheckoutModal = closeCheckoutModal;
 window.submitOrder = submitOrder;
 window.claimAccount = claimAccount;
 window.checkoutSignIn = checkoutSignIn;
-window.dismissClaim = dismissClaim;
-window.showOrderSuccess = showOrderSuccess;
 window.filterProducts = filterProducts;
 window.toggleViewMode = toggleViewMode;
 window.filterProductsBySearch = debounce(filterProductsBySearch, 250);

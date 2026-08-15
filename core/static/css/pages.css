@@ -5155,3 +5155,42 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   font-size: 0.82rem; color: var(--muted); text-decoration: underline;
 }
 .signin-forgot:hover { color: var(--green); }
+
+/* ── Post-order account claim, on the order page ─────────────────────────── */
+.claim-page { padding: 2rem 1.25rem 0; }
+.claim-card {
+  max-width: 460px; margin: 0 auto;
+  background: #fff; border: 1px solid rgba(11,77,46,0.12);
+  border-radius: 16px; padding: 1.5rem 1.4rem;
+  box-shadow: 0 6px 26px rgba(11,77,46,0.08);
+}
+.claim-title {
+  font-family: 'Playfair Display', serif; font-size: 1.25rem;
+  color: var(--green); margin: 0 0 1rem;
+}
+.claim-user {
+  display: flex; align-items: baseline; gap: 0.6rem;
+  background: #f4f8f5; border-radius: 10px;
+  padding: 0.6rem 0.85rem; margin-bottom: 0.8rem;
+}
+.claim-user-label {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted);
+}
+.claim-user-value { font-size: 1rem; font-weight: 700; color: var(--green); }
+.claim-pw-row { display: flex; gap: 0.5rem; }
+.claim-pw-row .claim-input { flex: 1 1 auto; }
+.claim-eye {
+  flex: 0 0 auto; width: 46px; min-height: 46px;
+  background: #fff; border: 1px solid rgba(11,77,46,0.22);
+  border-radius: 10px; font-size: 1.05rem; cursor: pointer;
+}
+.claim-hint { margin: 0.45rem 0 0.9rem; font-size: 0.8rem; color: var(--muted); }
+.claim-btn-wide {
+  width: 100%; background: var(--green); color: #fff; border: none;
+  padding: 0.85rem 1rem; border-radius: 10px; min-height: 48px;
+  font-family: inherit; font-size: 0.98rem; font-weight: 600; cursor: pointer;
+  transition: background 0.2s;
+}
+.claim-btn-wide:hover:not(:disabled) { background: #093b23; }
+.claim-btn-wide:disabled { opacity: 0.6; cursor: not-allowed; }

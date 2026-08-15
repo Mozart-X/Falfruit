@@ -1059,12 +1059,28 @@ def order_tracking(request, order_code):
     age_seconds = (timezone.now() - order.created_at).total_seconds()
     can_cancel = order.status == "pending" and age_seconds <= 3600
     too_late   = order.status == "pending" and age_seconds > 3600
+    # Offer account creation here rather than inside the cart drawer: this is a
+    # real page the customer can bookmark, and it removes the whole class of
+    # bug where the drawer was left stuck in a "success" state.
+    can_claim = bool(
+        request.GET.get("new")
+        and order.user_id is None
+        and not request.user.is_authenticated
+        and age_seconds <= 3600
+        and not User.objects.filter(
+            username=phone_to_username(order.customer_country_code or "+977",
+                                       order.customer_phone)).exists()
+    )
     return render(request, "core/order_tracking.html", {
         "order":        order,
         "stages":       stages,
         "is_cancelled": is_cancelled,
         "can_cancel":   can_cancel,
         "too_late":     too_late,
+        "just_ordered": bool(request.GET.get("new")),
+        "can_claim":    can_claim,
+        "claim_username": phone_to_username(order.customer_country_code or "+977",
+                                            order.customer_phone),
     })
 
 
