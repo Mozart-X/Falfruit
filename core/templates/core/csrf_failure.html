@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block meta %}
-<title>Session expired — {{ settings.company_name }}</title>
+<title>Session expired · {{ settings.company_name }}</title>
 <meta name="robots" content="noindex, nofollow"/>
 {% endblock %}
 
@@ -15,7 +15,7 @@
     <h1 class="auth-title">Your session refreshed</h1>
 
     <p class="csrf-lead">
-      Your security token has expired — nothing was submitted and no data was lost.
+      Your security token has expired. Nothing was submitted and no data was lost.
       This happens after a long idle time, opening the site in another tab,
       or when the site is updated.
     </p>

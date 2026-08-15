@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block meta %}
-<title>{% if product.meta_title %}{{ product.meta_title }}{% else %}{{ product.name }} — Fresh {{ product.category.name|default:"Fruit" }} | {{ settings.company_name }} Nepal{% endif %}</title>
+<title>{% if product.meta_title %}{{ product.meta_title }}{% else %}{{ product.name }} · Fresh {{ product.category.name|default:"Fruit" }} | {{ settings.company_name }} Nepal{% endif %}</title>
 <meta name="description" content="{% if product.meta_description %}{{ product.meta_description|truncatechars:160 }}{% else %}Buy fresh {{ product.name }} in Kathmandu. {{ product.description|truncatechars:70 }} Same-day delivery by {{ settings.company_name }} Nepal.{% endif %}"/>
 {% with p_url="/products/"|add:product.slug|add:"/" og_t=product.meta_title|default:product.name og_d=product.meta_description|default:product.description %}
 {% include "core/_seo_meta.html" with page_path=p_url og_type="product" og_title=og_t og_description=og_d|truncatechars:150 og_image=product.image %}
@@ -208,7 +208,7 @@
       <h2 class="pd-section-title">
         <span class="pd-section-icon">🥗</span> Nutrition Info
       </h2>
-      <p class="pd-section-sub">Per 100g serving — approximate values</p>
+      <p class="pd-section-sub">Per 100g serving (approximate values)</p>
       <div class="pd-nutrition-grid">
         {% for item in nutrition_items %}
         <div class="pd-nutrition-card">
@@ -235,7 +235,7 @@
       {% endif %}
       <div class="pd-story-text">
         <span class="pd-section-eyebrow">From the Source</span>
-        <h2 class="pd-section-title">{{ product.category.name }} — Our Story</h2>
+        <h2 class="pd-section-title">Our Story of {{ product.category.name }}</h2>
         <p class="pd-story-body">{{ product.category.story }}</p>
         {% if product.category.nutrition_note %}
         <div class="pd-category-note">

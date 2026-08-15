@@ -2,8 +2,8 @@
 {% load static %}
 
 {% block meta %}
-<title>Careers at {{ settings.company_name }} — Jobs in Kathmandu</title>
-<meta name="description" content="Join the {{ settings.company_name }} team in Kathmandu. {% if page.is_hiring %}We have open positions available — see the current roles and how to apply.{% else %}No open roles right now — check back for future openings.{% endif %}"/>
+<title>Careers at {{ settings.company_name }} · Jobs in Kathmandu</title>
+<meta name="description" content="Join the {{ settings.company_name }} team in Kathmandu. {% if page.is_hiring %}We have open positions available. See the current roles and how to apply.{% else %}No open roles right now. Check back for future openings.{% endif %}"/>
 {% include "core/_seo_meta.html" with page_path="/vacancy/" og_title="Careers at Falfruit Nepal" og_description="Join our team in Kathmandu. See current openings and how to apply." %}
 {% endblock %}
 
@@ -58,7 +58,7 @@
       <div class="vacancy-empty">
         <p class="vacancy-empty-emoji">🌿</p>
         <p class="vacancy-empty-title">No open positions right now</p>
-        <p class="vacancy-empty-sub">We're not actively hiring at this moment. Check back soon — we grow with the seasons.</p>
+        <p class="vacancy-empty-sub">We're not actively hiring at this moment. Check back soon; we grow with the seasons.</p>
         {% if settings.whatsapp_number %}
           <p class="vacancy-empty-contact">Interested in future roles? <a href="https://wa.me/{{ settings.whatsapp_clean }}">Send us a message on WhatsApp</a>.</p>
         {% endif %}

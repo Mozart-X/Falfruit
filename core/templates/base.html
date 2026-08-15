@@ -122,8 +122,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
-  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=7.0.8"/>
-  <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.1.3"/>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=7.0.9"/>
+  <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.1.4"/>
 
   {% if settings.ga4_measurement_id %}
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ settings.ga4_measurement_id|urlencode }}"></script>
@@ -185,7 +185,9 @@
           {% endif %}
           {% if settings.show_footer_logo_text %}<span class="footer-logo-text">{{ settings.company_name|title }}</span>{% endif %}
         </a>
-        <p class="footer-desc">{{ settings.footer_tagline }}</p>
+        <p class="footer-desc">
+          {{ settings.footer_tagline|default:"Fresh, farm-sourced fruit delivered daily across Kathmandu. Hand-picked every morning by the Falfruit team." }}
+        </p>
       </div>
 
       <div class="footer-col">
@@ -216,14 +218,14 @@
         </ul>
       </div>
 
-      <div class="footer-col">
+      <div class="footer-col footer-col--contact">
         <div class="footer-col-title">Contact</div>
-        <ul>
-          {% if settings.phone_display %}<li><a href="tel:{{ settings.phone_display }}" style="color:inherit;text-decoration:none;">{{ settings.phone_display }}</a></li>{% endif %}
-          {% if settings.email %}<li><a href="mailto:{{ settings.email }}">{{ settings.email }}</a></li>{% endif %}
-          {% if settings.address %}<li>{{ settings.address }}</li>{% endif %}
+        <ul class="footer-contact-list">
+          {% if settings.phone_display %}<li><span class="fc-icon">📞</span><a href="tel:{{ settings.phone_display }}">{{ settings.phone_display }}</a></li>{% endif %}
+          {% if settings.email %}<li><span class="fc-icon">✉</span><a href="mailto:{{ settings.email }}">{{ settings.email }}</a></li>{% endif %}
+          {% if settings.address %}<li><span class="fc-icon">📍</span><span>{{ settings.address }}</span></li>{% endif %}
           {% for link in footer_contact_links %}
-            <li><a href="{{ link.url }}"{% if link.open_new_tab %} target="_blank" rel="noopener"{% endif %}>{{ link.label }}</a></li>
+            <li><span class="fc-icon">→</span><a href="{{ link.url }}"{% if link.open_new_tab %} target="_blank" rel="noopener"{% endif %}>{{ link.label }}</a></li>
           {% endfor %}
         </ul>
         <div class="footer-contact-socials">
@@ -355,7 +357,7 @@
     <div class="zone-modal">
       <div class="zone-modal-head">
         <h3>Where should we deliver? 📍</h3>
-        <p>Pick your area once — we'll remember it for every order.</p>
+        <p>Pick your area once. We'll remember it for every order.</p>
       </div>
       <div class="zone-list">
         {% for z in delivery_zones %}
@@ -364,7 +366,7 @@
           {% if z.description %}<span class="zone-btn-desc">{{ z.description|truncatechars:70 }}</span>{% endif %}
         </button>
         {% empty %}
-        <p class="zone-empty">No delivery areas set up yet — please reach us on WhatsApp and we'll take your order directly.</p>
+        <p class="zone-empty">No delivery areas set up yet. Please reach us on WhatsApp and we'll take your order directly.</p>
         {% endfor %}
       </div>
       <p class="zone-foot">You can change this anytime in your <a href="/dashboard/">dashboard</a>.</p>
@@ -378,7 +380,7 @@
       <div class="checkout-modal-header">
         <div>
           <h3 class="checkout-modal-title">Almost there! 🛒</h3>
-          <p class="checkout-modal-sub">Tell us where to deliver — we'll confirm via WhatsApp.</p>
+          <p class="checkout-modal-sub">Tell us where to deliver. We'll confirm via WhatsApp.</p>
         </div>
         <button class="checkout-modal-close" onclick="closeCheckoutModal()">✕</button>
       </div>
