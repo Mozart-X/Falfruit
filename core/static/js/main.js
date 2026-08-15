@@ -996,6 +996,7 @@ async function submitOrder(e) {
   const cartTotal       = Math.max(0, subtotal - discount);
 
   // Disable button to prevent double-submit
+  const _checkoutBtnLabel = btn.innerHTML;
   btn.disabled = true;
   btn.textContent = "Saving…";
 
@@ -1023,9 +1024,24 @@ async function submitOrder(e) {
       body: JSON.stringify(orderPayload),
     });
     const resData = await res.json();
+    if (!res.ok || !resData.success) {
+      // The server REJECTED this order (bad name/address, empty cart, rate
+      // limit). Previously the code ignored the response and opened WhatsApp
+      // anyway, so the customer saw "Order sent!" for an order that was never
+      // saved. Stop here and show them what to fix.
+      errEl.textContent = resData.error || "We couldn't place that order. Please check your details.";
+      errEl.style.display = "block";
+      btn.disabled = false;
+      btn.innerHTML = _checkoutBtnLabel;
+      return;
+    }
     orderCode = resData.order_code || "";
   } catch (_) {
-    // Network error — still open WhatsApp, order capture is best-effort
+    errEl.textContent = "Network error. Please check your connection and try again.";
+    errEl.style.display = "block";
+    btn.disabled = false;
+    btn.innerHTML = _checkoutBtnLabel;
+    return;
   }
 
   // Build WhatsApp message — recomputed totals, never from DOM

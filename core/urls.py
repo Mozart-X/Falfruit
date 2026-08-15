@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/feedback/",         views.feedback_api,       name="feedback-api"),
     path("api/promo/validate/",   views.promo_validate_api, name="promo-validate-api"),
     path("api/set-zone/",         views.set_zone_api,       name="set-zone-api"),
+    path("api/claim-account/",    views.claim_account_api,  name="claim-account-api"),
     path("vacancy/",              views.vacancy,            name="vacancy"),
     path("products/<slug:slug>/", views.product_detail,     name="product-detail"),
     path("category/<slug:slug>/", views.category_detail,    name="category-detail"),

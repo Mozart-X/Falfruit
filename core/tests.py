@@ -828,3 +828,99 @@ class OrderInputQualityTests(TestCase):
         r = self._order("Sita", "Baneshwor Chowk, opposite Nabil Bank")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(Order.objects.count(), 1)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class ClaimAccountAfterOrderTests(TestCase):
+    """
+    A guest who just ordered can become a user by setting a password only —
+    no OTP, because friction at the moment of purchase costs conversions and
+    every abandoned attempt would burn SMS credit.
+
+    The guard rails that make that acceptable are what these tests pin down.
+    """
+    def setUp(self):
+        cache.clear()
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=self.cat,
+                                            price=100, unit="kg",
+                                            description="Apples", is_active=True)
+
+    def _place_order(self, phone="9841234567"):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Ram Sharma", "phone": phone,
+                "address": "Lazimpat, near Himalayan Bank, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def _claim(self, order_code, password="SecretPass1"):
+        return self.client.post(
+            reverse("claim-account-api"),
+            data=json.dumps({"order_code": order_code, "password": password}),
+            content_type="application/json",
+        )
+
+    def test_guest_can_claim_an_account_with_just_a_password(self):
+        data = self._place_order()
+        self.assertTrue(data["can_claim"])
+        r = self._claim(data["order_code"])
+        self.assertEqual(r.status_code, 200)
+        user = User.objects.get(username="9841234567")
+        self.assertEqual(user.first_name, "Ram Sharma")
+
+    def test_the_order_is_attached_so_the_dashboard_is_not_empty(self):
+        data = self._place_order()
+        self._claim(data["order_code"])
+        user = User.objects.get(username="9841234567")
+        self.assertEqual(Order.objects.filter(user=user).count(), 1)
+
+    def test_address_is_carried_into_the_profile(self):
+        data = self._place_order()
+        self._claim(data["order_code"])
+        user = User.objects.get(username="9841234567")
+        self.assertIn("Lazimpat", user.profile.address)
+
+    def test_cannot_claim_a_number_that_already_has_an_account(self):
+        User.objects.create_user(username="9841234567", password="Existing1")
+        data = self._place_order()
+        self.assertFalse(data["can_claim"])
+        r = self._claim(data["order_code"])
+        self.assertEqual(r.status_code, 400)
+
+    def test_cannot_claim_with_a_made_up_order_code(self):
+        r = self._claim("FF-DOESNOTEXIST")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_cannot_claim_the_same_order_twice(self):
+        data = self._place_order()
+        self.assertEqual(self._claim(data["order_code"]).status_code, 200)
+        self.client.logout()
+        r = self._claim(data["order_code"])
+        self.assertEqual(r.status_code, 400)
+
+    def test_weak_password_is_rejected_and_creates_nothing(self):
+        data = self._place_order()
+        for weak in ("short1", "nodigitshere", "1234567"):
+            r = self._claim(data["order_code"], password=weak)
+            self.assertEqual(r.status_code, 400)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_cannot_claim_an_order_older_than_an_hour(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        data = self._place_order()
+        Order.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        r = self._claim(data["order_code"])
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(User.objects.count(), 0)

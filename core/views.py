@@ -215,6 +215,16 @@ def _notify_order_async(order_pk):
     thread's DB connection afterwards to avoid leaking connections."""
     import threading
 
+    # Don't spawn a thread that will only find notifications switched off. It
+    # would still open a second DB connection to re-load the order, which on
+    # SQLite contends with the request's own write ("database table is locked").
+    try:
+        from .models import SiteSettings
+        if not SiteSettings.load().enable_order_notifications:
+            return
+    except Exception:
+        return
+
     def _worker():
         from django.db import connection
         try:
@@ -377,7 +387,19 @@ def order_api(request):
         # Fire it in a background thread so the order response returns instantly.
         _notify_order_async(order.pk)
 
-        return JsonResponse({"success": True, "order_code": order.order_code})
+        # Tell the client whether this phone can still be claimed as an account,
+        # so the success screen only offers signup when it would actually work.
+        can_claim = False
+        if not linked_user:
+            can_claim = not User.objects.filter(
+                username=_normalize_phone(phone)).exists()
+
+        return JsonResponse({
+            "success": True,
+            "order_code": order.order_code,
+            "can_claim": can_claim,
+            "name": name,
+        })
 
     except (json.JSONDecodeError, TypeError):
         return JsonResponse({"error": "Invalid request."}, status=400)
@@ -973,6 +995,81 @@ def cancel_order_api(request, order_code):
     order.status_updated_at = timezone.now()
     order.save(update_fields=["status", "status_updated_at"])
     return JsonResponse({"success": True})
+
+
+# ── CLAIM ACCOUNT AFTER A GUEST ORDER ──────────────────────────────────────────
+
+@require_POST
+def claim_account_api(request):
+    """
+    Turn a guest who just ordered into a user with ONE field: a password.
+
+    No OTP on purpose. Requiring a code here adds friction at the moment of
+    purchase and burns SMS credit on every abandoned attempt, while buying
+    little — the shop confirms the order by phone/WhatsApp anyway, which is
+    the real check on that number.
+
+    The trade-off is that an unverified number can be claimed, so this only
+    works when NO account already holds it, and only for a phone that has an
+    order in the last hour. Password reset still goes through OTP.
+    """
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_claim_{ip}", 8, 3600):
+        return JsonResponse({"error": "Too many attempts. Please try again later."}, status=429)
+    if request.user.is_authenticated:
+        return JsonResponse({"error": "You're already signed in."}, status=400)
+
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+
+    order_code = (data.get("order_code") or "").strip()
+    password   = data.get("password") or ""
+
+    if len(password) < 8 or not re.search(r"\d", password):
+        return JsonResponse({"error": "Password must be at least 8 characters and include a number."}, status=400)
+
+    # The order proves this person just used this phone number on this device.
+    from django.utils import timezone as _tz
+    from datetime import timedelta
+    order = Order.objects.filter(
+        order_code=order_code,
+        user__isnull=True,
+        created_at__gte=_tz.now() - timedelta(hours=1),
+    ).first()
+    if not order:
+        return JsonResponse({"error": "That order can no longer be claimed. Please register normally."}, status=400)
+
+    phone = _normalize_phone(order.customer_phone)
+    if len(phone) != 10:
+        return JsonResponse({"error": "Please register normally."}, status=400)
+    if User.objects.filter(username=phone).exists():
+        return JsonResponse({"error": "An account already exists for this number. Please sign in."}, status=400)
+
+    try:
+        user = User.objects.create_user(
+            username=phone, password=password,
+            first_name=(order.customer_name or "")[:30],
+        )
+    except IntegrityError:
+        return JsonResponse({"error": "An account already exists for this number. Please sign in."}, status=400)
+
+    profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"phone": phone})
+    if not profile.phone:
+        profile.phone = phone
+    if order.delivery_address and not profile.address:
+        profile.address = order.delivery_address[:300]
+    profile.save()
+
+    # Attach this order AND any other recent guest order from the same number,
+    # so their dashboard is not empty the moment they land on it.
+    Order.objects.filter(
+        customer_phone=order.customer_phone, user__isnull=True
+    ).update(user=user)
+
+    login(request, user)
+    return JsonResponse({"success": True, "redirect": "/dashboard/"})
 
 
 # ── PROMO CODE VALIDATION ──────────────────────────────────────────────────────
