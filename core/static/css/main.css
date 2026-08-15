@@ -1689,6 +1689,11 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 }
 .footer-careers-link { color: rgba(255,255,255,0.4); text-decoration: none; transition: color 0.2s; }
 .footer-careers-link:hover { color: var(--amber-light); }
+/* Tablet: 4 footer columns get cramped, drop to 2. Declared BEFORE the
+   narrower blocks below so source order can't shadow them. */
+@media (max-width: 900px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 2rem; }
+}
 @media (max-width: 768px) {
   footer { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
   .footer-bottom { padding-bottom: 1rem; }
@@ -1829,7 +1834,9 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   .hero-desc { margin: 0 0 2.5rem; }
   .hero-actions { justify-content: flex-start; }
   .hero-stats { justify-content: flex-start; }
-  .footer-grid { grid-template-columns: 1fr 1fr; gap: 2rem; }
+  /* .footer-grid intentionally NOT set here — this 900px block sits AFTER the
+     768px/480px footer blocks in source order, so anything declared here would
+     shadow them for every phone width. Tablet footer is handled below. */
 }
 @media (max-width: 1100px) {
   #navbar ul { display: none; flex-direction: column; } /* match #navbar ul specificity so this actually wins */

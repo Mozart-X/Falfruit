@@ -1358,33 +1358,6 @@ class VacancyListing(models.Model):
         return f"{self.title} ({self.get_job_type_display()})"
 
 
-# ── PASSWORD RESET REQUESTS ────────────────────────────────────────────────────
-
-class PasswordResetRequest(models.Model):
-    """User-submitted manual password reset requests — admin verifies and resets manually."""
-    STATUS_CHOICES = [
-        ("pending",   "⏳ Pending"),
-        ("contacted", "📞 Contacted"),
-        ("resolved",  "✅ Resolved"),
-    ]
-    name       = models.CharField(max_length=100)
-    phone      = models.CharField(max_length=20)
-    created_at = models.DateTimeField(auto_now_add=True)
-    status     = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
-    admin_note = models.TextField(blank=True, default="",
-                                   help_text="Internal note after contacting the user.")
-
-    class Meta:
-        verbose_name        = "Password Reset Request"
-        verbose_name_plural = "Password Reset Requests"
-        ordering            = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.name} ({self.phone}) — {self.get_status_display()}"
-
-
-# ── PROMO CODES ──────────────────────────────────────────────────────────────
-
 class PromoCode(models.Model):
     DISCOUNT_TYPE_CHOICES = [
         ("percent", "Percentage Off"),

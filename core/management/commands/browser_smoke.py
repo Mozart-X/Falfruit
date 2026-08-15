@@ -81,8 +81,15 @@ class Command(BaseCommand):
 
         # Static source scan first — no browser needed, covers every template
         # on disk including pages the crawler never visits.
-        print("====== TEMPLATE SOURCE SCAN ======")
-        self._scan_template_sources(r)
+        print("====== STATIC SOURCE SCAN (no browser) ======")
+        self._tpl_cache = None
+        self._scan_template_sources(r)      # multi-line {# #} leaks
+        self._scan_static_refs(r)           # {% static %} -> missing file
+        self._scan_url_and_include_refs(r)  # {% url %} / include / extends
+        self._scan_orphan_onclick(r)        # onclick -> undefined JS function
+        self._scan_css_media_overrides(r)   # later wider @media shadowing
+        self._scan_dead_models(r)           # admin-registered but unused
+        self._scan_missing_migrations(r)    # makemigrations --check
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
@@ -855,6 +862,386 @@ class Command(BaseCommand):
             r.WARN(f"[template-src] {rel}:{ln} unbalanced {kind_} on one line: {snippet!r}")
         if seen_files and not bad_comments:
             r.OK(f"[template-src] {len(seen_files)} templates scanned, no multi-line {{# #}} leaks")
+
+    def _scan_dead_models(self, r):
+        """
+        A model registered in admin but referenced NOWHERE in views/urls/
+        templates is dead weight — it shows up in the admin sidebar, confuses
+        staff, and its table accrues rows nobody reads.
+
+        Bit us twice: WishlistItem (no heart button anywhere) and
+        PasswordResetRequest (replaced by the OTP flow but left in admin).
+        """
+        import os, re
+        from django.apps import apps
+        from django.contrib import admin as dj_admin
+
+        def strip_noise(text, is_py):
+            """Remove comments + docstrings so a model NAMED in prose doesn't
+            count as a usage. Without this the scanner matched its OWN
+            docstring naming example models and reported them as alive."""
+            if is_py:
+                text = re.sub(r'"""[\s\S]*?"""', " ", text)
+                text = re.sub(r"'''[\s\S]*?'''", " ", text)
+                text = re.sub(r"(?m)#.*$", " ", text)
+            else:
+                text = re.sub(r"<!--[\s\S]*?-->", " ", text)
+                text = re.sub(r"\{#[\s\S]*?#\}", " ", text)
+                text = re.sub(r"\{%\s*comment\s*%\}[\s\S]*?\{%\s*endcomment\s*%\}",
+                              " ", text)
+            return text
+
+        # Collect every source file that could legitimately USE a model.
+        haystack = []
+        proj = os.getcwd()
+        self_path = os.path.abspath(__file__)
+        for sub in ("core",):
+            for dirpath, dirnames, filenames in os.walk(os.path.join(proj, sub)):
+                dirnames[:] = [d for d in dirnames
+                               if d not in ("migrations", "__pycache__", "static")]
+                for fn in filenames:
+                    if not fn.endswith((".py", ".html")):
+                        continue
+                    # admin.py registers everything; it can't prove liveness.
+                    if fn == "admin.py":
+                        continue
+                    p = os.path.join(dirpath, fn)
+                    # This scanner's own source names models in its docstrings.
+                    if os.path.abspath(p) == self_path:
+                        continue
+                    try:
+                        with open(p, "r", encoding="utf-8", errors="replace") as fh:
+                            raw = fh.read()
+                        haystack.append((os.path.relpath(p).replace("\\", "/"),
+                                         strip_noise(raw, fn.endswith(".py"))))
+                    except Exception:
+                        pass
+
+        # Every model registered on ANY admin site.
+        registered = set()
+        for site in {dj_admin.site, *self._extra_admin_sites()}:
+            registered.update(site._registry.keys())
+
+        dead = []
+        for model in registered:
+            if model._meta.app_label != "core":
+                continue
+            name = model.__name__
+            pat = re.compile(r"\b" + re.escape(name) + r"\b")
+            related = re.compile(
+                r"\b(" + re.escape(model._meta.model_name) + r"s?|"
+                + re.escape(model._meta.model_name) + r"_set)\b", re.I)
+            hits = []
+            for path, text in haystack:
+                # tests.py mentioning it in a docstring isn't real usage
+                if path.endswith("tests.py"):
+                    continue
+                if pat.search(text) or related.search(text):
+                    hits.append(path)
+            if not hits:
+                try:
+                    rows = model.objects.count()
+                except Exception:
+                    rows = "?"
+                dead.append((name, rows))
+
+        for name, rows in dead:
+            r.WARN(
+                f"[dead-model] {name} is registered in admin but referenced in NO "
+                f"view/url/template ({rows} rows). Either wire it up or delete the "
+                f"model + admin + add a DeleteModel migration."
+            )
+        if registered and not dead:
+            r.OK(f"[dead-model] all {len([m for m in registered if m._meta.app_label == 'core'])} "
+                 f"core models registered in admin are actually used")
+
+    def _extra_admin_sites(self):
+        """Find custom AdminSite instances (we use FalfruitAdminSite)."""
+        from django.contrib.admin.sites import AdminSite
+        sites = set()
+        try:
+            import core.admin as ca
+            for val in vars(ca).values():
+                if isinstance(val, AdminSite):
+                    sites.add(val)
+        except Exception:
+            pass
+        return sites
+
+    def _scan_static_refs(self, r):
+        """
+        Every {% static 'x' %} path must exist on disk, and every ?v= cache-bust
+        must be present. A typo'd static path 404s silently — the page still
+        renders, just unstyled or without that image.
+        """
+        import os, re
+        from django.contrib.staticfiles import finders
+
+        roots = self._template_roots()
+        pat = re.compile(r"""\{%\s*static\s+['"]([^'"]+)['"]""")
+        missing, seen = [], set()
+        for path, lines in self._iter_templates(roots):
+            for i, line in enumerate(lines, 1):
+                for m in pat.finditer(line):
+                    ref = m.group(1)
+                    if ref in seen:
+                        continue
+                    seen.add(ref)
+                    if finders.find(ref) is None:
+                        missing.append((path, i, ref))
+        for path, ln, ref in missing:
+            r.FAIL(f"[static-ref] {path}:{ln} {{% static '{ref}' %}} — file NOT FOUND "
+                   f"in any static dir; will 404 at runtime")
+        if seen and not missing:
+            r.OK(f"[static-ref] {len(seen)} unique {{% static %}} paths all resolve on disk")
+
+    def _scan_url_and_include_refs(self, r):
+        """
+        {% url 'name' %} must resolve, {% include %} / {% extends %} targets must
+        exist. Both raise at RENDER time, i.e. a 500 on a page you didn't test.
+        """
+        import re
+        from django.urls import reverse, NoReverseMatch
+        from django.template.loader import get_template
+        from django.template import TemplateDoesNotExist
+
+        roots = self._template_roots()
+        url_pat = re.compile(r"""\{%\s*url\s+['"]([^'"]+)['"]""")
+        inc_pat = re.compile(r"""\{%\s*(?:include|extends)\s+['"]([^'"]+)['"]""")
+        bad_urls, bad_incs, seen_u, seen_i = [], [], set(), set()
+        for path, lines in self._iter_templates(roots):
+            for i, line in enumerate(lines, 1):
+                for m in url_pat.finditer(line):
+                    nm = m.group(1)
+                    if nm in seen_u:
+                        continue
+                    seen_u.add(nm)
+                    try:
+                        reverse(nm)
+                    except NoReverseMatch as e:
+                        # args/kwargs variants legitimately fail a bare reverse();
+                        # only flag when the NAME itself is unknown.
+                        if "not a valid view function or pattern name" in str(e):
+                            bad_urls.append((path, i, nm))
+                    except Exception:
+                        pass
+                for m in inc_pat.finditer(line):
+                    tp = m.group(1)
+                    if tp in seen_i or "{{" in tp:
+                        continue
+                    seen_i.add(tp)
+                    try:
+                        get_template(tp)
+                    except TemplateDoesNotExist:
+                        bad_incs.append((path, i, tp))
+                    except Exception:
+                        pass
+        for path, ln, nm in bad_urls:
+            r.FAIL(f"[url-ref] {path}:{ln} {{% url '{nm}' %}} — no such URL name; "
+                   f"raises NoReverseMatch (500) when this page renders")
+        for path, ln, tp in bad_incs:
+            r.FAIL(f"[tpl-ref] {path}:{ln} include/extends '{tp}' — template does not exist; "
+                   f"raises TemplateDoesNotExist (500)")
+        if (seen_u or seen_i) and not bad_urls and not bad_incs:
+            r.OK(f"[url-ref] {len(seen_u)} url names + {len(seen_i)} include/extends targets all resolve")
+
+    def _scan_orphan_onclick(self, r):
+        """
+        onclick="doThing()" where doThing is defined nowhere = a dead button.
+        Silent: clicking it throws ReferenceError in the console and the user
+        sees nothing happen. Exactly the class that bit us when a JS helper was
+        deleted but its markup stayed.
+        """
+        import os, re
+        roots = self._template_roots()
+
+        # Gather every JS function name we define anywhere.
+        defined = set()
+        js_sources = []
+        for dirpath, _dn, filenames in os.walk(os.path.join(os.getcwd(), "core", "static")):
+            for fn in filenames:
+                if fn.endswith(".js"):
+                    try:
+                        with open(os.path.join(dirpath, fn), "r", encoding="utf-8", errors="replace") as fh:
+                            js_sources.append(fh.read())
+                    except Exception:
+                        pass
+        for path, lines in self._iter_templates(roots):
+            js_sources.append("\n".join(lines))     # inline <script> blocks count
+        for src in js_sources:
+            defined.update(re.findall(r"function\s+([A-Za-z_$][\w$]*)\s*\(", src))
+            defined.update(re.findall(r"(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\()", src))
+            defined.update(re.findall(r"window\.([A-Za-z_$][\w$]*)\s*=", src))
+
+        BUILTIN = {"alert", "confirm", "print", "open", "close", "history",
+                   "location", "reload", "submit", "focus", "blur", "scrollTo",
+                   "setTimeout", "fetch", "event", "this", "return",
+                   # JS keywords that are followed by '(' but aren't calls
+                   "if", "for", "while", "switch", "catch", "typeof",
+                   "function", "new", "delete", "void", "in", "do"}
+        # \bon... so 'textContent =' / 'buttonClicked =' don't match as handlers
+        call_pat = re.compile(r"""\bon[a-z]+\s*=\s*["']([^"']+)["']""")
+        fn_pat   = re.compile(r"\b([A-Za-z_$][\w$]*)\s*\(")
+        orphans = []
+        for path, lines in self._iter_templates(roots):
+            for i, line in enumerate(lines, 1):
+                for m in call_pat.finditer(line):
+                    body = m.group(1)
+                    for fm in fn_pat.finditer(body):
+                        name = fm.group(1)
+                        if name in BUILTIN or name in defined:
+                            continue
+                        # skip member calls  this.x()  /  el.focus()
+                        idx = fm.start()
+                        if idx > 0 and body[idx - 1] == ".":
+                            continue
+                        orphans.append((path, i, name, body[:60]))
+        seen = set()
+        for path, ln, name, body in orphans:
+            key = (path, name)
+            if key in seen:
+                continue
+            seen.add(key)
+            r.FAIL(f"[dead-handler] {path}:{ln} on*=\"{body}\" calls {name}() which is "
+                   f"defined NOWHERE — clicking throws ReferenceError, button does nothing")
+        if not orphans:
+            r.OK("[dead-handler] every inline on*= handler calls a function that exists")
+
+    def _scan_css_media_overrides(self, r):
+        """
+        The footer bug: .footer-grid got a 2-column layout inside
+        @media(max-width:480px), then a LATER @media(max-width:640px) block
+        reset it to 1fr. Both match a 400px phone; source order wins, so the
+        earlier, more specific rule silently lost.
+
+        Flag any selector+property defined in two media blocks where the LATER
+        block has a WIDER max-width (so it also matches the narrower range).
+        """
+        import os, re
+        css_dir = os.path.join(os.getcwd(), "core", "static", "css")
+        if not os.path.isdir(css_dir):
+            return
+        conflicts = []
+        for fn in sorted(os.listdir(css_dir)):
+            if not fn.endswith(".css"):
+                continue
+            path = os.path.join(css_dir, fn)
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+            except Exception:
+                continue
+            # decls[(selector, prop)] = [(max_width, line, order), ...]
+            decls = {}
+            order = 0
+            for mq in re.finditer(
+                    r"@media[^{]*?max-width:\s*(\d+)px[^{]*\{", text):
+                mw = int(mq.group(1))
+                # crude brace matching for this media block
+                start = mq.end()
+                depth, j = 1, start
+                while j < len(text) and depth:
+                    if text[j] == "{":
+                        depth += 1
+                    elif text[j] == "}":
+                        depth -= 1
+                    j += 1
+                block = text[start:j - 1]
+                line_of_block = text[:mq.start()].count("\n") + 1
+                for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", block):
+                    sels = [s.strip() for s in rule.group(1).split(",") if s.strip()]
+                    pairs = []
+                    for p in rule.group(2).split(";"):
+                        if ":" not in p:
+                            continue
+                        k, _, v = p.partition(":")
+                        pairs.append((k.strip().lower(), " ".join(v.split())))
+                    ln = line_of_block + block[:rule.start()].count("\n")
+                    for sel in sels:
+                        if sel.startswith("@") or not sel:
+                            continue
+                        for prop, val in pairs:
+                            order += 1
+                            decls.setdefault((sel, prop), []).append((mw, ln, order, val))
+            for (sel, prop), entries in decls.items():
+                if len(entries) < 2:
+                    continue
+                entries.sort(key=lambda e: e[2])       # source order
+                for a, b in zip(entries, entries[1:]):
+                    mw_a, ln_a, _, val_a = a
+                    mw_b, ln_b, _, val_b = b
+                    # b comes LATER and covers a WIDER range -> it wins inside a's range
+                    if mw_b > mw_a:
+                        conflicts.append(
+                            (fn, sel, prop, mw_a, ln_a, val_a, mw_b, ln_b, val_b))
+        for fn, sel, prop, mw_a, ln_a, val_a, mw_b, ln_b, val_b in conflicts:
+            if val_a == val_b:
+                r.WARN(
+                    f"[css-override] {fn}: '{sel} {{{prop}: {val_a}}}' declared twice — "
+                    f"line {ln_a} @media(max-width:{mw_a}px) is dead code, line {ln_b} "
+                    f"@media(max-width:{mw_b}px) already covers it with the same value."
+                )
+            else:
+                r.FAIL(
+                    f"[css-override] {fn}: '{sel} {{{prop}: {val_a}}}' at line {ln_a} in "
+                    f"@media(max-width:{mw_a}px) NEVER APPLIES — line {ln_b} in the LATER, "
+                    f"WIDER @media(max-width:{mw_b}px) overrides it with '{val_b}'."
+                )
+        if not conflicts:
+            r.OK("[css-override] no media-query rule is shadowed by a later, wider one")
+
+    def _scan_missing_migrations(self, r):
+        """makemigrations --check: a model change with no migration breaks deploy."""
+        from io import StringIO
+        from django.core.management import call_command
+        buf = StringIO()
+        try:
+            call_command("makemigrations", "--check", "--dry-run",
+                         stdout=buf, stderr=buf, verbosity=1)
+            r.OK("[migrations] no un-migrated model changes")
+        except SystemExit:
+            r.FAIL(f"[migrations] model changes with NO migration — deploy will drift: "
+                   f"{buf.getvalue().strip()[:300]}")
+        except Exception as e:
+            r.WARN(f"[migrations] check couldn't run: {str(e)[:120]}")
+
+    # ── shared helpers for the static scanners ──────────────────────────────
+    def _template_roots(self):
+        import os
+        from django.conf import settings as dj
+        from django.apps import apps
+        roots = [str(d) for cfg in getattr(dj, "TEMPLATES", []) for d in cfg.get("DIRS", [])]
+        for app in apps.get_app_configs():
+            cand = os.path.join(app.path, "templates")
+            if os.path.isdir(cand) and "site-packages" not in cand:
+                roots.append(cand)
+        return roots
+
+    def _iter_templates(self, roots):
+        import os
+        if getattr(self, "_tpl_cache", None) is not None:
+            yield from self._tpl_cache
+            return
+        cache, seen = [], set()
+        for root in roots:
+            for dirpath, _dn, filenames in os.walk(root):
+                if "site-packages" in dirpath or "venv" in dirpath:
+                    continue
+                for fn in filenames:
+                    if not fn.endswith(".html"):
+                        continue
+                    p = os.path.join(dirpath, fn)
+                    if p in seen:
+                        continue
+                    seen.add(p)
+                    try:
+                        with open(p, "r", encoding="utf-8", errors="replace") as fh:
+                            cache.append((os.path.relpath(p).replace("\\", "/"),
+                                          fh.read().split("\n")))
+                    except Exception:
+                        pass
+        self._tpl_cache = cache
+        yield from cache
 
     def _scan_csrf_failure_wired(self, page, base, r, kind):
         """

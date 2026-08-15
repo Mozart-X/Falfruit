@@ -267,8 +267,9 @@ class StorefrontChromeTests(TestCase):
         html = self.client.get("/vacancy/").content.decode("utf-8", "ignore")
         self.assertIn("<br>", html)            # single newline -> line break
         self.assertIn("<p>Duties:", html)      # blank line -> new paragraph
-        # <p> may not be nested inside <p>; browsers silently break the layout
-        self.assertNotRegex(html, r"<p[^>]*>[^<]*<p")
+        # <p> may not be nested inside <p>; browsers silently break the layout.
+        # \b after the p so <path>/<polyline>/<picture> don't false-positive.
+        self.assertNotRegex(html, r"<p\b[^>]*>[^<]*<p\b")
 
     def test_branch_without_phone_is_valid(self):
         Branch.objects.create(name="No Phone Shop", address="Patan", is_active=True)

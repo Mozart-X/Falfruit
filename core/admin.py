@@ -18,7 +18,7 @@ from .models import (
     Branch, BranchDetail, Order, OrderItem, ErrorLog, HeroVideo, HeroPhoto, FeedbackSubmission,
     SmsSettings, Otp,
     PricingExtra, RecipeIngredient, PriceAdjustment,
-    AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage, PasswordResetRequest,
+    AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
     UserProfile, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, ContactMessage,
@@ -33,7 +33,7 @@ _GROUPS = [
     ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
                    "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
-    ("ENGAGE",    ["FooterLink", "FeedbackSubmission", "PasswordResetRequest",
+    ("ENGAGE",    ["FooterLink", "FeedbackSubmission",
                    "SmsSettings", "Otp", "VacancyPage", "VacancyListing",
                    "ContactMessage", "ErrorLog"]),
     ("USERS",     ["User", "Group", "UserProfile", "DeliveryZone"]),
@@ -1053,20 +1053,6 @@ class PolicyPageAdmin(admin.ModelAdmin):
 # ══════════════════════════════════════════════════════════════════════════════
 # 14. PASSWORD RESET REQUESTS
 # ══════════════════════════════════════════════════════════════════════════════
-
-@admin.register(PasswordResetRequest, site=falfruit_admin)
-class PasswordResetRequestAdmin(admin.ModelAdmin):
-    list_display  = ("name", "phone", "status", "created_at")
-    list_editable = ("status",)
-    list_filter   = ("status",)
-    search_fields = ("name", "phone")
-    readonly_fields = ("name", "phone", "created_at")
-    ordering      = ("-created_at",)
-    fields        = ("name", "phone", "created_at", "status", "admin_note")
-
-    def has_add_permission(self, request):
-        return False
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 15. USER PROFILES & SAVED ADDRESSES
