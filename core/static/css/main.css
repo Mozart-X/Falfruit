@@ -1651,11 +1651,13 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   color: white; letter-spacing: -0.5px; line-height: 1;
 }
 .footer-logo-text span { color: rgba(255,255,255,0.85); }
+/* One readable sentence, not a wide slab. ~46ch keeps it to 2-3 lines on a
+   desktop footer column and stops it running the full page width. */
 .footer-desc {
-  font-size: 0.88rem; line-height: 1.65;
+  font-size: 0.88rem; line-height: 1.6;
   color: rgba(255,255,255,0.6);
-  margin: 0.4rem 0 0;
-  max-width: 300px;
+  margin: 0.45rem 0 0;
+  max-width: 46ch;
 }
 /* Contact list — icon prefix, tight, single-column but visually scannable */
 .footer-contact-list { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; margin: 0; padding: 0; }
@@ -1724,6 +1726,29 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   .footer-brand,
   .footer-col--contact { grid-column: 1 / -1; }
   .footer-desc { max-width: 100%; font-size: 0.85rem; }
+  /* Contact spans both columns, so its content used to sit hard left and
+     leave a dead half-width gap to the right. Lay it out internally: title
+     across the top, details bottom-left, social icons filling what was the
+     empty space. Nothing in the footer is blank now. */
+  .footer-col--contact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title   title"
+      "details socials";
+    column-gap: 1rem;
+    align-items: start;
+  }
+  .footer-col--contact > .footer-col-title      { grid-area: title; }
+  .footer-col--contact > .footer-contact-list   { grid-area: details; }
+  .footer-col--contact > .footer-contact-socials {
+    grid-area: socials;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 0.5rem;
+    align-content: start;
+    margin-top: 0.3rem;
+  }
   .footer-col-title { font-size: 0.95rem; margin-bottom: 0.5rem; }
   .footer-col ul a { padding: 5px 0; min-height: 30px; line-height: 20px; font-size: 0.84rem; }
   .footer-contact-socials { gap: 0.4rem; margin-top: 0.7rem; }

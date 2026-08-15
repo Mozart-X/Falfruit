@@ -130,8 +130,17 @@ class SiteSettings(models.Model):
     email             = models.EmailField(blank=True, default="")
 
     # ── FOOTER ───────────────────────────────────────────────────────────────
-    footer_tagline    = models.CharField(max_length=200,
-                                         default="Premium fresh produce delivered with care. Farm to table, the way it should be.")
+    footer_tagline    = models.CharField(
+        max_length=160,
+        default="Premium fresh produce delivered with care. Farm to table, the way it should be.",
+        help_text=(
+            "Short paragraph under the footer logo. Aim for 90–140 characters "
+            "(one or two short sentences). Under 60 looks empty next to the "
+            "link columns; over 140 wraps to 4+ lines on a phone. "
+            "This is a sentence about the business, NOT the address — the "
+            "address already appears in the Contact column."
+        ),
+    )
     copyright_text    = models.CharField(max_length=200, default="© 2025 Falfruit. All rights reserved.")
     footer_note       = models.CharField(max_length=100, default="Made with 💚 for freshness lovers")
     footer_logo       = models.ImageField(upload_to="logos/", blank=True, null=True,
