@@ -941,8 +941,11 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
         ("Delivery Schedule Cards", {
             "description": "The two timing cards on the Delivery & FAQ page. The NOTE is "
                            "the cut-off time shown in bold; the DETAIL is the one-line "
-                           "promise under it. Leave a detail blank to hide that line.",
+                           "promise under it. Leave a detail blank to hide that line. "
+                           "Keep the cut-off times ONLY in the notes — repeating them in "
+                           "the intro line is how they go stale.",
             "fields": (
+                "windows_intro",
                 ("same_day_note", "same_day_detail"),
                 ("next_day_note", "next_day_detail"),
             ),
@@ -951,7 +954,11 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
             "fields": ("areas_covered", "delivery_time"),
         }),
         ("Charges", {
-            "fields": ("delivery_charge",),
+            "description": "The charge is HIDDEN by default. Only tick 'Show delivery "
+                           "charge' if you have one flat rate for everywhere you "
+                           "deliver. If it varies by area, leave it off — one "
+                           "site-wide number would be wrong for most customers.",
+            "fields": (("show_delivery_charge", "delivery_charge"),),
         }),
         ("Notes / Instructions", {
             "fields": ("notes",),

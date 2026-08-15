@@ -1181,6 +1181,13 @@ class DeliveryInfo(models.Model):
         max_length=120, default="Orders placed after 2:00 PM",
         help_text="Small note under the 'Next Day Delivery' card.",
     )
+    windows_intro   = models.CharField(
+        max_length=200, blank=True,
+        default="Two delivery windows. Pick whichever suits you.",
+        help_text="One line under the 'Pick your delivery window' heading. Do NOT "
+                  "repeat the cut-off times here — the two cards below already show "
+                  "them, and duplicating times means they go stale. Blank to hide.",
+    )
     same_day_detail = models.CharField(
         max_length=120, blank=True, default="Delivered by evening",
         help_text="One-line promise under the Same Day card, e.g. 'Delivered by "
@@ -1206,9 +1213,17 @@ class DeliveryInfo(models.Model):
         default="Same day (order before 2 PM), next day otherwise",
         help_text="Short delivery time description shown on the Info page.",
     )
+    show_delivery_charge = models.BooleanField(
+        default=False,
+        help_text="Tick to show the delivery charge on the Delivery & FAQ page. "
+                  "Leave OFF if the charge depends on the customer's location — "
+                  "a single site-wide number would be wrong for most of them, and "
+                  "quoting the wrong price is worse than quoting none.",
+    )
     delivery_charge = models.PositiveIntegerField(
         default=0,
-        help_text="Fixed delivery charge in Rs. Set to 0 for free delivery.",
+        help_text="Fixed delivery charge in Rs. Set to 0 to display 'Free'. Only "
+                  "shown when 'Show delivery charge' above is ticked.",
     )
     notes           = models.TextField(
         blank=True, default="",

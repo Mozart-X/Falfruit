@@ -62,7 +62,7 @@
     <div class="infop-section-header">
       <span class="infop-eyebrow">We Come to You</span>
       <h2 class="infop-heading">Pick your delivery window</h2>
-      <p class="infop-sub">Order before 2 PM and we deliver today. Later orders arrive tomorrow morning.</p>
+      {% if delivery.windows_intro %}<p class="infop-sub">{{ delivery.windows_intro }}</p>{% endif %}
     </div>
 
     <!-- Two-panel comparison: Same Day vs Next Day -->
@@ -99,12 +99,12 @@
       Surfaced here. Both hide themselves when empty / zero.
     {% endcomment %}
     <div class="infop-delivery-meta">
+      {% if delivery.show_delivery_charge %}
       <div class="infop-delivery-charge">
         <span class="infop-delivery-charge-label">Delivery charge</span>
-        <span class="infop-delivery-charge-value">
-          {% if delivery.delivery_charge %}Rs. {{ delivery.delivery_charge }}{% else %}Free{% endif %}
-        </span>
+        <span class="infop-delivery-charge-value">{% if delivery.delivery_charge %}Rs. {{ delivery.delivery_charge }}{% else %}Free{% endif %}</span>
       </div>
+      {% endif %}
       {% if delivery.notes %}
       <p class="infop-delivery-notes">{{ delivery.notes }}</p>
       {% endif %}
