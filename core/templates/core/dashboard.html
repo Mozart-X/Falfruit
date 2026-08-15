@@ -33,9 +33,6 @@
         <a href="#" class="dash-nav-item active" data-nav="orders" onclick="showPanel('orders',this);return false;">
           <span class="dash-nav-icon">📦</span><span>My Orders</span>
         </a>
-        <a href="#" class="dash-nav-item" data-nav="wishlist" onclick="showPanel('wishlist',this);return false;">
-          <span class="dash-nav-icon">💚</span><span>Saved Items</span>
-        </a>
         <div class="dash-nav-divider"></div>
         <a href="#" class="dash-nav-item" data-nav="profile" onclick="showPanel('profile',this);return false;">
           <span class="dash-nav-icon">⚙️</span><span>Account Details</span>
@@ -110,50 +107,6 @@
       </div>
 
 
-
-      <!-- ── WISHLIST ──────────────────────────────────────────────────────────── -->
-      <div class="dash-panel" id="panel-wishlist" data-panel="wishlist" style="display:none;">
-        <h2 class="dash-panel-title">Saved Items</h2>
-        {% if wishlist_items %}
-        <div class="dash-wishlist-grid">
-          {% for item in wishlist_items %}
-          <div class="dash-wcard">
-            <button class="dash-wcard-remove" onclick="removeWishlistItem({{ item.product.id }}, this)" title="Remove from wishlist">💔</button>
-            <a href="/#products" class="dash-wcard-link">
-              <div class="dash-wcard-img">
-                {% if item.product.image %}<img src="{{ item.product.image.url }}" alt="{{ item.product.name }}" loading="lazy"/>
-                {% else %}<span class="dash-wcard-emoji">{{ item.product.emoji }}</span>{% endif %}
-              </div>
-              <div class="dash-wcard-body">
-                <div class="dash-wcard-name">{{ item.product.name }}</div>
-                <div class="dash-wcard-price">Rs. {{ item.product.price }} <span class="dash-wcard-unit">/ {{ item.product.unit }}</span></div>
-              </div>
-            </a>
-            {% if item.product.is_available %}
-              <button class="btn-add-cart dash-wcard-atc"
-                      data-id="{{ item.product.id }}"
-                      data-name="{{ item.product.name|escapejs }}"
-                      data-emoji="{{ item.product.emoji }}"
-                      data-image-url="{% if item.product.image %}{{ item.product.image.url }}{% endif %}"
-                      data-price="{{ item.product.price }}"
-                      data-price-main="{{ item.product.price_main|escapejs }}"
-                      data-price-unit="{{ item.product.price_unit|escapejs }}">
-                Add to Cart
-              </button>
-            {% else %}
-              <button class="btn-add-cart dash-wcard-atc" disabled>Out of Stock</button>
-            {% endif %}
-          </div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="dash-empty">
-          <span>💚</span>
-          <p>No saved items yet. Heart a product while browsing to save it here.</p>
-          <a href="/#products" class="dash-empty-cta">Browse Products</a>
-        </div>
-        {% endif %}
-      </div>
 
       <!-- ── ACCOUNT DETAILS ─────────────────────────────────────────────────── -->
       <div class="dash-panel" id="panel-profile" data-panel="profile" style="display:none;">
@@ -263,23 +216,6 @@ function togglePw2(btn) {
   var inp = btn.previousElementSibling;
   inp.type = inp.type === 'password' ? 'text' : 'password';
   btn.textContent = inp.type === 'password' ? '👁' : '🙈';
-}
-
-function removeWishlistItem(productId, btn) {
-  var token = document.querySelector('[name=csrfmiddlewaretoken]');
-  var csrfToken = token ? token.value : getCookieVal('csrftoken');
-  fetch('/api/wishlist/toggle/', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken},
-    body: 'product_id=' + productId,
-  })
-  .then(function(r) { return r.json(); })
-  .then(function(data) {
-    if (!data.saved) {
-      var card = btn.closest('.dash-wcard');
-      if (card) card.remove();
-    }
-  });
 }
 
 function getCookieVal(name) {

@@ -135,6 +135,7 @@ SECURE_PROXY_SSL_HEADER          = ("HTTP_X_FORWARDED_PROTO", "https")
 X_FRAME_OPTIONS                  = "DENY"
 SECURE_REFERRER_POLICY           = "strict-origin-when-cross-origin"
 CSRF_TRUSTED_ORIGINS             = env.list("CSRF_TRUSTED_ORIGINS",             default=[])
+CSRF_FAILURE_VIEW                = "core.views.csrf_failure_view"
 
 # 14. SITE URL
 SITE_URL = env("SITE_URL", default="https://falfruit.com")

@@ -138,6 +138,7 @@ class Command(BaseCommand):
             self._scan_form_validation(anon, base, r, kind)
             self._scan_animations(anon, base, r, kind)
             self._scan_orphan_save_buttons(anon, base, r, kind)
+            self._scan_radio_tab_visibility(anon, base, r, kind, "/forgot-password/")
             # Verify the about-page marquee is actively animating (its own
             # class, separate from the homepage marquee — was paused by
             # prefers-reduced-motion until this commit).
@@ -689,23 +690,88 @@ class Command(BaseCommand):
         NOT inside a <form> and has no onclick handler is almost certainly dead.
         Catches the class of bug "there is a save button that does nothing".
         """
-        orphans = page.evaluate("""() => {
-          const words = /^(save|update|submit|send|apply|confirm|change)/i;
-          const out = [];
-          document.querySelectorAll('button, input[type=submit]').forEach(el => {
-            if (el.offsetParent === null) return;                       // hidden
-            const b = el.getBoundingClientRect();
-            if (b.width === 0 || b.height === 0) return;
-            const txt = (el.textContent || el.value || '').trim();
-            if (!words.test(txt)) return;
-            if (el.closest('form')) return;                             // inside a form
-            if (el.getAttribute('onclick')) return;                     // has inline handler
-            out.push({tag: el.tagName.toLowerCase(), txt: txt.slice(0, 30)});
-          });
-          return out;
-        }""")
+        try:
+            page.wait_for_load_state("domcontentloaded", timeout=3000)
+        except Exception:
+            pass
+        try:
+            orphans = page.evaluate("""() => {
+              const words = /^(save|update|submit|send|apply|confirm|change)/i;
+              const out = [];
+              document.querySelectorAll('button, input[type=submit]').forEach(el => {
+                if (el.offsetParent === null) return;                       // hidden
+                const b = el.getBoundingClientRect();
+                if (b.width === 0 || b.height === 0) return;
+                const txt = (el.textContent || el.value || '').trim();
+                if (!words.test(txt)) return;
+                if (el.closest('form')) return;                             // inside a form
+                if (el.getAttribute('onclick')) return;                     // has inline handler
+                out.push({tag: el.tagName.toLowerCase(), txt: txt.slice(0, 30)});
+              });
+              return out;
+            }""")
+        except Exception:
+            # Page navigated mid-scan (e.g. right after a form submit) — skip.
+            return
         for o in orphans:
             r.FAIL(f"[orphan-btn] visible {o['tag']} '{o['txt']}' isn't inside a <form> and has no onclick — dead button ({kind})")
+
+    def _scan_radio_tab_visibility(self, page, base, r, kind, path):
+        """
+        For every group of same-name radio inputs wrapped in a <label>, click
+        each option and verify the wrapping label (or its direct span child)
+        looks visually different from the un-selected siblings. Catches the
+        class where a radio tab-bar is selected in the DOM but nothing on
+        screen tells the user which option is active.
+        """
+        if not self._goto(page, base + path):
+            return
+        page.wait_for_timeout(400)
+        result = page.evaluate("""async () => {
+          const sleep = ms => new Promise(r => setTimeout(r, ms));
+          const radios = [...document.querySelectorAll('input[type=radio][name]')];
+          const groups = {};
+          for (const r of radios) {
+            const lbl = r.closest('label');
+            if (!lbl) continue;
+            const b = lbl.getBoundingClientRect();
+            if (b.width < 8 || b.height < 8) continue;   // hidden / off-screen
+            (groups[r.name] ||= []).push({input: r, label: lbl});
+          }
+          const styleSig = el => {
+            const s = getComputedStyle(el);
+            const span = el.querySelector(':scope > span');
+            const ss = span ? getComputedStyle(span) : null;
+            return [s.background, s.color, s.borderColor, s.boxShadow,
+                    ss && ss.background, ss && ss.color,
+                    ss && ss.borderColor, ss && ss.boxShadow].join('|');
+          };
+          const failures = [];
+          for (const name of Object.keys(groups)) {
+            const items = groups[name];
+            if (items.length < 2) continue;
+            const sigs = [];
+            for (const it of items) {
+              it.input.checked = true;
+              it.input.dispatchEvent(new Event('change', {bubbles: true}));
+              it.input.click();
+              await sleep(80);
+              sigs.push(styleSig(it.label));
+            }
+            const uniq = new Set(sigs);
+            if (uniq.size < 2) {
+              failures.push({name, count: items.length});
+            }
+          }
+          return failures;
+        }""")
+        for f in result:
+            r.FAIL(
+                f"[{path}] radio group name='{f['name']}' ({f['count']} options): "
+                f"selected state looks IDENTICAL to unselected — user can't tell which is picked ({kind})"
+            )
+        if not result:
+            r.OK(f"[{path}] every radio-tab group visually differentiates its selected state ({kind})")
 
     def _scan_dashboard_panels(self, page, base, r, kind):
         """

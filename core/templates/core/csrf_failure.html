@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block meta %}
+<title>Session expired — {{ settings.company_name }}</title>
+<meta name="robots" content="noindex, nofollow"/>
+{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+  <div class="auth-card csrf-card">
+
+    <div class="csrf-badge">🔒</div>
+
+    <h1 class="auth-title">Your session refreshed</h1>
+
+    <p class="csrf-lead">
+      Your security token has expired — nothing was submitted and no data was lost.
+      This happens after a long idle time, opening the site in another tab,
+      or when the site is updated.
+    </p>
+
+    {% if reason %}
+    <div class="csrf-reason"><strong>Detail:</strong> {{ reason }}</div>
+    {% endif %}
+
+    <div class="csrf-actions">
+      <button type="button" class="auth-submit-btn" id="csrfReloadBtn">
+        ↻ &nbsp;Reload &amp; try again
+      </button>
+      <a href="{{ back_url }}" class="auth-link csrf-back">← Go back</a>
+    </div>
+
+    <p class="csrf-note">
+      If this keeps happening, clear your browser cache for this site
+      or contact {{ settings.company_name }} support.
+    </p>
+  </div>
+</section>
+
+<script>
+(function () {
+  var btn = document.getElementById('csrfReloadBtn');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    btn.textContent = 'Reloading…';
+    // Force a bypass-cache reload. location.reload(true) is ignored by modern
+    // browsers, so append a cache-busting query and clear caches instead.
+    try {
+      if ('caches' in window) {
+        caches.keys().then(function (keys) {
+          keys.forEach(function (k) { caches.delete(k); });
+        });
+      }
+    } catch (e) {}
+    var target = document.referrer && document.referrer !== window.location.href
+      ? document.referrer
+      : '/';
+    var sep = target.indexOf('?') === -1 ? '?' : '&';
+    window.location.replace(target + sep + '_csrfretry=' + Date.now());
+  });
+})();
+</script>
+{% endblock %}

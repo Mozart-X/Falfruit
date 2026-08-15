@@ -14,7 +14,7 @@ from .models import (
     AboutPage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
     UserProfile, SavedAddress, DeliveryZone,
     VacancyPage, VacancyListing,
-    PromoCode, WishlistItem, ContactMessage, Branch,
+    PromoCode, ContactMessage, Branch,
     HOME_CACHE_KEY,
 )
 
@@ -563,6 +563,19 @@ def logout_view(request):
     return redirect("home")
 
 
+def csrf_failure_view(request, reason=""):
+    """
+    Friendly page shown when Django rejects a POST for a bad/missing/expired
+    CSRF token. Gives the user a hard-refresh button and a link back to the
+    page they were on. Always returns 403.
+    """
+    ctx = {
+        "reason":   reason or "Your security token expired or your session refreshed.",
+        "back_url": request.META.get("HTTP_REFERER") or "/",
+    }
+    return render(request, "core/csrf_failure.html", ctx, status=403)
+
+
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
@@ -725,16 +738,12 @@ def dashboard_view(request):
         o.too_late   = o.status == "pending" and age > 3600
 
     saved_addresses = SavedAddress.objects.filter(user=request.user)
-    wishlist_items  = WishlistItem.objects.filter(
-        user=request.user
-    ).select_related("product__category")
     delivery_zones  = DeliveryZone.objects.filter(is_active=True)
 
     return render(request, "core/dashboard.html", {
         "profile":         profile,
         "orders":          orders,
         "saved_addresses": saved_addresses,
-        "wishlist_items":  wishlist_items,
         "delivery_zones":  delivery_zones,
         "success_msg":     success_msg,
         "error_msg":       error_msg,
@@ -896,21 +905,6 @@ def cancel_order_api(request, order_code):
     order.status_updated_at = timezone.now()
     order.save(update_fields=["status", "status_updated_at"])
     return JsonResponse({"success": True})
-
-
-# ── WISHLIST ───────────────────────────────────────────────────────────────────
-
-@require_POST
-@login_required
-def wishlist_toggle(request):
-    product_id = request.POST.get("product_id")
-    if not product_id:
-        return JsonResponse({"error": "product_id required"}, status=400)
-    product = get_object_or_404(Product, pk=product_id, is_active=True)
-    obj, created = WishlistItem.objects.get_or_create(user=request.user, product=product)
-    if not created:
-        obj.delete()
-    return JsonResponse({"saved": created, "product_id": product.pk})
 
 
 # ── PROMO CODE VALIDATION ──────────────────────────────────────────────────────
