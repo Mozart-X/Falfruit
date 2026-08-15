@@ -1716,11 +1716,6 @@
   box-shadow: 0 2px 8px rgba(11,77,46,0.10);
 }
 .infop-help-tab-icon { font-size: 0.95rem; line-height: 1; }
-/* Long labels by default; the <=560px block below swaps in the short ones.
-   These MUST be declared before that media query — same specificity, so
-   source order decides the winner. */
-.infop-help-tab .tab-short { display: none; }
-.infop-help-tab .tab-long  { display: inline; }
 .infop-help-panel { animation: infopHelpFade 0.25s ease; }
 @keyframes infopHelpFade {
   from { opacity: 0; transform: translateY(4px); }
@@ -1746,9 +1741,6 @@
     white-space: nowrap;
   }
   .infop-help-tab-icon { display: none; }   /* text alone fits; icon pushed it over */
-  /* Short labels below 560px so nothing has to be clipped at all */
-  .infop-help-tab .tab-long  { display: none; }
-  .infop-help-tab .tab-short { display: inline; }
 }
 
 /* ── Areas card ──────────────────────────────────────────────────────────── */

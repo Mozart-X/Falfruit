@@ -232,6 +232,7 @@ class Command(BaseCommand):
             self._scan_orphan_save_buttons(anon, base, r, kind)
             self._scan_radio_tab_visibility(anon, base, r, kind, "/forgot-password/")
             self._scan_csrf_failure_wired(anon, base, r, kind)
+            self._scan_css_independence(ctx, base, r, kind)
             # ── HANDHELD-ONLY HAZARDS on the pages that carry the order ──
             for mpath in ("/", "/login/", "/register/", "/forgot-password/", "/info/"):
                 self._scan_mobile_hazards(anon, base, r, kind, mpath, device)
@@ -1248,6 +1249,124 @@ class Command(BaseCommand):
                      f"{res['pct']}% of screen ({kind})")
         finally:
             page.set_viewport_size(vp)
+
+    def _scan_css_independence(self, ctx, base, r, kind):
+        """
+        Markup must not rely on CSS to hide half of itself.
+
+        Real incident: the /info/ help tabs shipped two spans per tab
+        (<span class="tab-long">Common Questions</span><span class="tab-short">
+        Questions</span>) with CSS hiding one. Production served a stylesheet
+        older than the template, nothing was hidden, and the tab rendered
+        "Common QuestionsQuestions".
+
+        This loads each page twice — once normally, once with every stylesheet
+        aborted — and compares the text of every button/link. If a control's
+        label changes when CSS is gone, its content depends on CSS and will
+        render garbage the moment the stylesheet is stale, blocked, or 404s.
+        """
+        paths = ("/", "/info/", "/login/", "/register/", "/contact/", "/about/")
+
+        def labels(block_css):
+            page = ctx.new_page()
+            if block_css:
+                page.route("**/*.css", lambda route: route.abort())
+            out = {}
+            try:
+                for p in paths:
+                    if not self._goto(page, base + p):
+                        continue
+                    page.wait_for_timeout(350)
+                    try:
+                        out[p] = page.eval_on_selector_all(
+                            "button, a",
+                            "els => els.map(e => (e.textContent || '')"
+                            ".split(/\\s+/).join(' ').trim()).filter(t => t.length > 0)")
+                    except Exception:
+                        pass
+            finally:
+                page.close()
+            return out
+
+        with_css = labels(False)
+        no_css   = labels(True)
+
+        offenders = []
+        # (a) CSS-dependent content: the label grows when stylesheets are gone,
+        #     i.e. CSS was hiding a sibling.
+        for p in paths:
+            a, b = with_css.get(p), no_css.get(p)
+            if not a or not b:
+                continue
+            for styled, bare in zip(a, b):
+                if styled == bare or styled.lower() == bare.lower():
+                    continue
+                if styled and styled in bare and len(bare) > len(styled):
+                    offenders.append((p, "css-hidden-sibling", styled, bare))
+
+        # (b) THE ACTUAL PRODUCTION FAILURE: both variants visible at once, so
+        #     with-CSS and without-CSS look identical and (a) sees nothing. The
+        #     signal is a control containing two visible child elements whose
+        #     texts overlap ("Common Questions" + "Questions").
+        page = ctx.new_page()
+        try:
+            for p in paths:
+                if not self._goto(page, base + p):
+                    continue
+                page.wait_for_timeout(350)
+                try:
+                    dupes = page.evaluate("""() => {
+                      const out = [];
+                      document.querySelectorAll('button, a').forEach(ctrl => {
+                        if (ctrl.offsetParent === null) return;
+                        const kids = [...ctrl.children].filter(k => {
+                          const cs = getComputedStyle(k);
+                          if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+                          return (k.textContent || '').trim().length >= 3;
+                        }).map(k => (k.textContent || '').split(/\\s+/).join(' ').trim());
+                        for (let i = 0; i < kids.length; i++) {
+                          for (let j = i + 1; j < kids.length; j++) {
+                            const a = kids[i], b = kids[j];
+                            const lo = a.length <= b.length ? a : b;
+                            const hi = a.length <= b.length ? b : a;
+                            if (hi.toLowerCase().includes(lo.toLowerCase())) {
+                              out.push({ctrl: (ctrl.textContent||'').split(/\\s+/).join(' ').trim().slice(0,60),
+                                        a, b});
+                            }
+                          }
+                        }
+                      });
+                      return out;
+                    }""")
+                except Exception:
+                    dupes = []
+                for d in dupes:
+                    offenders.append((p, "both-variants-visible", d["a"], d["b"]))
+        finally:
+            page.close()
+
+        seen = set()
+        for p, why, a, b in offenders:
+            key = (p, a, b)
+            if key in seen:
+                continue
+            seen.add(key)
+            if why == "both-variants-visible":
+                r.FAIL(
+                    f"[css-independence] {p} one control shows BOTH {a!r} and {b!r} at "
+                    f"once — overlapping sibling labels. If the stylesheet meant to hide "
+                    f"one is stale or blocked, users read them concatenated. "
+                    f"Use a single label ({kind})"
+                )
+            else:
+                r.FAIL(
+                    f"[css-independence] {p} control renders {a!r} with CSS but {b!r} "
+                    f"without it — markup relies on CSS to hide a sibling. A stale or "
+                    f"blocked stylesheet shows both. Use one label ({kind})"
+                )
+        if with_css and not seen:
+            r.OK(f"[css-independence] no control depends on CSS to hide part of its "
+                 f"own label ({kind})")
 
     def _scan_autofocus(self, r):
         """

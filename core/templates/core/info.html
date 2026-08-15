@@ -119,16 +119,21 @@
       <p class="infop-sub">Common questions and full policies. All in one place.</p>
     </div>
 
+    {% comment %}
+      ONE label per tab on purpose. A previous version shipped two spans
+      (long + short) and relied on CSS to hide one. Production served a
+      stylesheet older than the template, nothing was hidden, and the tab
+      read "Common QuestionsQuestions". Markup must not depend on CSS to
+      avoid rendering nonsense. Short labels fit every width.
+    {% endcomment %}
     <div class="infop-help-tabs" role="tablist">
       {% if faqs %}
       <button class="infop-help-tab is-active" role="tab" aria-selected="true" data-tab="faq" onclick="showHelpTab('faq', this)">
-        <span class="infop-help-tab-icon">💬</span>
-        <span class="tab-long">Common Questions</span><span class="tab-short">Questions</span>
+        <span class="infop-help-tab-icon">💬</span> Questions
       </button>
       {% endif %}
       <button class="infop-help-tab {% if not faqs %}is-active{% endif %}" role="tab" aria-selected="{% if faqs %}false{% else %}true{% endif %}" data-tab="policies" onclick="showHelpTab('policies', this)">
-        <span class="infop-help-tab-icon">📄</span>
-        <span class="tab-long">Policies &amp; Terms</span><span class="tab-short">Policies</span>
+        <span class="infop-help-tab-icon">📄</span> Policies
       </button>
     </div>
 
