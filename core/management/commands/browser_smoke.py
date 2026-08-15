@@ -89,6 +89,7 @@ class Command(BaseCommand):
         self._scan_orphan_onclick(r)        # onclick -> undefined JS function
         self._scan_css_media_overrides(r)   # later wider @media shadowing
         self._scan_dead_models(r)           # admin-registered but unused
+        self._scan_admin_visibility(r)      # staff can't see a registered model
         self._scan_missing_migrations(r)    # makemigrations --check
 
         with sync_playwright() as pw:
@@ -954,6 +955,74 @@ class Command(BaseCommand):
         if registered and not dead:
             r.OK(f"[dead-model] all {len([m for m in registered if m._meta.app_label == 'core'])} "
                  f"core models registered in admin are actually used")
+
+    def _scan_admin_visibility(self, r):
+        """
+        A model can be registered in admin, listed in the sidebar groups, and
+        STILL be invisible to the people who run the shop — because staff
+        accounts lack its permission. Superusers see everything, so this is
+        invisible to whoever developed it.
+
+        Real case: SMS Settings / Otp / Error Logs were added after the
+        permission-granting migration, so the owner literally could not find
+        the screen to paste their SMS API token.
+
+        Also flags drift between the admin sidebar _GROUPS config and what is
+        actually registered.
+        """
+        from django.contrib.auth.models import User
+        from django.test import RequestFactory
+
+        sites = self._extra_admin_sites()
+        if not sites:
+            return
+        site = next(iter(sites))
+
+        registered = {m.__name__ for m in site._registry}
+
+        # _GROUPS drift (names that point at nothing / models in no group)
+        try:
+            from core.admin import _GROUPS
+            listed = {n for _, names in _GROUPS for n in names}
+            for ghost in sorted(listed - registered):
+                r.WARN(f"[admin-groups] '{ghost}' is in the sidebar _GROUPS config but "
+                       f"is not registered in admin — dead entry, never renders")
+            for orphan in sorted(registered - listed):
+                r.WARN(f"[admin-groups] '{orphan}' is registered in admin but is in NO "
+                       f"_GROUPS section — it will not appear in the sidebar at all")
+        except Exception:
+            pass
+
+        rf = RequestFactory()
+        staff = list(User.objects.filter(is_staff=True, is_superuser=False, is_active=True))
+        if not staff:
+            r.WARN("[admin-visibility] no non-superuser staff account exists to test "
+                   "sidebar visibility against")
+            return
+        for user in staff:
+            req = rf.get("/godpanel/")
+            req.user = user
+            try:
+                visible = {m["object_name"]
+                           for grp in site.get_app_list(req) for m in grp["models"]}
+            except Exception as e:
+                r.WARN(f"[admin-visibility] couldn't build app list for {user.username!r}: "
+                       f"{str(e)[:80]}")
+                continue
+            # Only core models matter — auth.Group being hidden is intentional.
+            core_registered = {m.__name__ for m in site._registry
+                               if m._meta.app_label == "core"}
+            hidden = sorted(core_registered - visible)
+            for name in hidden:
+                r.FAIL(
+                    f"[admin-visibility] staff user {user.username!r} CANNOT SEE '{name}' "
+                    f"in the admin — missing model permission. Superusers see it, so this "
+                    f"hides silently. Run migrate (post_migrate grants core perms) or "
+                    f"add the permission by hand."
+                )
+            if not hidden:
+                r.OK(f"[admin-visibility] staff user {user.username!r} can reach all "
+                     f"{len(core_registered)} core admin screens")
 
     def _extra_admin_sites(self):
         """Find custom AdminSite instances (we use FalfruitAdminSite)."""
