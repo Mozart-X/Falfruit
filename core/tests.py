@@ -760,3 +760,71 @@ class ProtectedOwnerAccountTests(TestCase):
         req.user = self.owner
         # Guards against a misclick locking everyone out of the site.
         self.assertFalse(ua.has_delete_permission(req, self.owner))
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class OrderInputQualityTests(TestCase):
+    """
+    Guest orders used to accept any non-empty name/address, which produced
+    real junk in production: name "JUST 4 U", address "Fxgf". A rider cannot
+    deliver to that, so it costs a phone call and a failed drop.
+    """
+    def setUp(self):
+        cache.clear()
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=self.cat,
+                                            price=100, unit="kg",
+                                            description="Apples", is_active=True)
+
+    def _order(self, name, address, phone="9841234567"):
+        return self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}],
+                "total": 100, "name": name, "phone": phone, "address": address,
+            }),
+            content_type="application/json",
+        )
+
+    def test_rejects_the_exact_junk_seen_in_production(self):
+        r = self._order("JUST 4 U", "Fxgf")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("number", r.json()["error"].lower())
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_rejects_name_containing_digits(self):
+        r = self._order("Ram9", "Lazimpat, near Himalayan Bank, Kathmandu")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_rejects_too_short_address(self):
+        r = self._order("Ram Sharma", "Fxgf")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_rejects_keyboard_mash_address(self):
+        r = self._order("Ram Sharma", "asdfghjkl qwerty")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_accepts_a_normal_nepali_order(self):
+        r = self._order("Ram Sharma", "Lazimpat, near Himalayan Bank, Kathmandu")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_accepts_a_devanagari_name(self):
+        # Matras are Unicode category Mn, not isalpha(); a naive letters-only
+        # check rejects every name written in Nepali.
+        r = self._order("राम शर्मा", "Baneshwor Chowk, opposite Nabil Bank")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_accepts_a_single_word_name(self):
+        # Single names are normal in Nepal.
+        r = self._order("Sita", "Baneshwor Chowk, opposite Nabil Bank")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)

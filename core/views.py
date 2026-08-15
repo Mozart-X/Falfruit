@@ -41,6 +41,66 @@ def _normalize_phone(val):
     return digits
 
 
+def validate_customer_name(raw):
+    """
+    Returns (cleaned, error). Real orders need a name a rider can ask for at
+    the door. Rejects "JUST 4 U" and similar.
+
+    Deliberately permissive about SHAPE — single names are normal in Nepal
+    ("Sita"), and Devanagari must pass — but strict about digits and length,
+    which is what junk entries actually look like.
+    """
+    name = " ".join((raw or "").split())
+    if len(name) < 2:
+        return None, "Please enter your name."
+    if len(name) > 60:
+        return None, "Name is too long (60 characters max)."
+    if any(ch.isdigit() for ch in name):
+        return None, "Name can't contain numbers. Please enter your real name."
+    # Letters of ANY script, plus combining marks, plus the punctuation real
+    # names use. The marks matter: Devanagari matras (शर्मा) are category Mn,
+    # not isalpha(), so a naive isalpha() check rejects every Nepali name.
+    import unicodedata
+    def _ok(ch):
+        return (ch.isalpha()
+                or unicodedata.category(ch).startswith("M")
+                or ch in " .-'‌‍")
+    if not all(_ok(ch) for ch in name):
+        return None, "Name can only contain letters, spaces, hyphens and apostrophes."
+    letters = [ch for ch in name if ch.isalpha()]
+    if len(letters) < 2:
+        return None, "Please enter your real name."
+    # keyboard mashing / one repeated letter
+    if len(set(ch.lower() for ch in letters)) < 2:
+        return None, "Please enter your real name."
+    if re.search(r"qwert|asdfg|zxcvb|uiop|hjkl", name, re.I):
+        return None, "Please enter your real name."
+    return name, None
+
+
+def validate_delivery_address(raw):
+    """
+    Returns (cleaned, error). A rider has to find this place, so a 4-character
+    string like "Fxgf" is worse than useless — it costs a phone call and a
+    delayed delivery.
+    """
+    addr = " ".join((raw or "").split())
+    if len(addr) < 10:
+        return None, ("Please enter a fuller address so our rider can find you "
+                      "(area, landmark, city).")
+    if len(addr) > 400:
+        return None, "Address is too long (400 characters max)."
+    if len(addr.split()) < 2:
+        return None, "Please include at least an area and a landmark."
+    if len(set(addr.lower().replace(" ", ""))) < 5:
+        return None, "That address doesn't look complete. Please check it."
+    if re.search(r"(.)\1{4,}", addr):
+        return None, "That address doesn't look complete. Please check it."
+    if re.search(r"qwert|asdfg|zxcvb|uiop|hjkl", addr, re.I):
+        return None, "That address doesn't look complete. Please check it."
+    return addr, None
+
+
 def _is_jibberish(text):
     t = text.strip()
     if len(t) < 15:
@@ -216,6 +276,14 @@ def order_api(request):
             address = data.get("address", "").strip()
             if not name or not phone or not address:
                 return JsonResponse({"error": "All fields are required."}, status=400)
+            # Junk guest orders ("JUST 4 U" / "Fxgf") cost a rider a phone call
+            # and a failed delivery, so reject them at the door.
+            name, err = validate_customer_name(name)
+            if err:
+                return JsonResponse({"error": err}, status=400)
+            address, err = validate_delivery_address(address)
+            if err:
+                return JsonResponse({"error": err}, status=400)
 
         if not items:
             return JsonResponse({"error": "Your cart is empty."}, status=400)
