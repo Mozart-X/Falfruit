@@ -1662,8 +1662,22 @@
 }
 .infop-window-feats li span { font-size: 0.95rem; }
 @media (max-width: 640px) {
-  .infop-windows { grid-template-columns: 1fr; gap: 0.9rem; }
-  .infop-window { padding: 1.3rem 1.4rem 1.2rem; }
+  /* Keep side-by-side on phone — user shouldn't have to scroll to compare */
+  .infop-windows { gap: 0.6rem; }
+  .infop-window { padding: 1rem 0.9rem 0.95rem; border-radius: 16px; }
+  .infop-window-head { flex-direction: column; align-items: flex-start; gap: 0.35rem; margin-bottom: 0.5rem; }
+  .infop-window-badge { font-size: 0.6rem; padding: 0.22rem 0.5rem; letter-spacing: 0.12em; }
+  .infop-window-title { font-size: 1.1rem; }
+  .infop-window-time { font-size: 0.82rem; margin: 0.15rem 0 0.55rem; }
+  .infop-window-feats { padding-top: 0.6rem; gap: 0.3rem; }
+  .infop-window-feats li { font-size: 0.76rem; gap: 0.4rem; }
+  .infop-window-feats li span { font-size: 0.85rem; }
+}
+@media (max-width: 380px) {
+  .infop-window { padding: 0.9rem 0.75rem; }
+  .infop-window-title { font-size: 1rem; }
+  .infop-window-time { font-size: 0.78rem; }
+  .infop-window-feats li { font-size: 0.72rem; }
 }
 
 /* ── Help panel pill-tabs (merged FAQ + Policies) ──────────────────────── */

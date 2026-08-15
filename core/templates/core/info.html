@@ -62,7 +62,7 @@
     <div class="infop-section-header">
       <span class="infop-eyebrow">We Come to You</span>
       <h2 class="infop-heading">Pick your delivery window</h2>
-      <p class="infop-sub">Order before 2 PM for same-day, later for tomorrow morning.</p>
+      <p class="infop-sub">Order before 2 PM and we deliver today. Later orders arrive tomorrow morning.</p>
     </div>
 
     <!-- Two-panel comparison: Same Day vs Next Day -->
@@ -73,9 +73,7 @@
           <h3 class="infop-window-title">Same Day</h3>
         </div>
         <div class="infop-window-time">Order by <strong>2:00 PM</strong></div>
-        <p class="infop-window-note">{{ delivery.same_day_note|default:"Placed before 2 PM. Hand-picked, packed, and at your door by evening." }}</p>
         <ul class="infop-window-feats">
-          <li><span>🍎</span> Harvested this morning</li>
           <li><span>⏱</span> Delivered by evening</li>
         </ul>
       </div>
@@ -85,10 +83,8 @@
           <h3 class="infop-window-title">Next Day</h3>
         </div>
         <div class="infop-window-time">Order after <strong>2:00 PM</strong></div>
-        <p class="infop-window-note">{{ delivery.next_day_note|default:"We'll bring your order the next morning, freshly picked at dawn." }}</p>
         <ul class="infop-window-feats">
-          <li><span>🌅</span> Fresh morning slot</li>
-          <li><span>📦</span> Priority packed</li>
+          <li><span>🌅</span> Delivered tomorrow morning</li>
         </ul>
       </div>
     </div>
