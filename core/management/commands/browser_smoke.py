@@ -54,6 +54,9 @@ class Command(BaseCommand):
         parser.add_argument("--admin-pass")
         parser.add_argument("--screens", default="smoke_screens",
                             help="Directory for per-page screenshots.")
+        parser.add_argument("--static-only", action="store_true",
+                            help="Run only the no-browser source/static checks. "
+                                 "Safe on a production server with no Playwright.")
         parser.add_argument("--devices", default="all",
                             choices=["all", "mobile", "quick", "desktop"],
                             help="all = desktop + 8 handhelds (default); "
@@ -61,10 +64,16 @@ class Command(BaseCommand):
                                  "quick = 3 key phones; desktop = desktop only.")
 
     def handle(self, *args, **opts):
+        # The STATIC scans need no browser at all. They used to sit behind the
+        # Playwright import, so on a server without Playwright the whole command
+        # aborted and printed nothing — which looked like "no findings" when run
+        # through grep. The static half is the half that matters on production
+        # (is the served stylesheet the one I shipped?), so it runs first and
+        # unconditionally.
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
-            raise CommandError("Playwright not installed. Run: pip install playwright && playwright install chromium")
+            sync_playwright = None
 
         # Clear rate-limit cache keys before we start hammering the login form
         # from two viewports — otherwise the second pass hits the 5/15min cap.
@@ -98,6 +107,20 @@ class Command(BaseCommand):
         self._scan_dead_models(r)           # admin-registered but unused
         self._scan_admin_visibility(r)      # staff can't see a registered model
         self._scan_missing_migrations(r)    # makemigrations --check
+
+        if opts.get("static_only"):
+            print(f"\n====== SUMMARY  {r.ok} OK  {r.warn} WARN  {r.fail} FAIL  "
+                  f"({r.total()} checks, static only) ======")
+            sys.exit(min(r.fail, 250))
+
+        if sync_playwright is None:
+            r.WARN("[browser] Playwright is not installed here, so the 9-device "
+                   "browser sweep was SKIPPED. The static scan above still ran. "
+                   "To enable it: pip install playwright && python -m playwright "
+                   "install chromium webkit")
+            print(f"\n====== SUMMARY  {r.ok} OK  {r.warn} WARN  {r.fail} FAIL  "
+                  f"({r.total()} checks, static only — no browser) ======")
+            sys.exit(min(r.fail, 250))
 
         with sync_playwright() as pw:
             devices  = self._device_matrix(pw, opts)
