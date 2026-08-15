@@ -797,22 +797,16 @@ function closeCart(e) {
   }
 }
 
-function checkoutWhatsApp() {
+function startCheckout() {
   if (cart.length === 0) return;
 
   const root = document.getElementById("app-root");
   const isLoggedIn = root.dataset.loggedIn === "true";
-  const hasZone = root.dataset.hasZone === "true";
 
   if (isLoggedIn) {
-      if (!hasZone) {
-          // One-tap zone picker — no trip to the dashboard settings needed
-          if (openZonePicker()) return;
-          // Fallback if the picker markup is missing for any reason
-          showToast("Please select your Delivery Zone in Dashboard first.", "error");
-          setTimeout(() => { window.location.href = "/dashboard/"; }, 2000);
-          return;
-      }
+      // No client-side zone gate any more. The server infers the zone from the
+      // saved address and only answers needs_zone when there is genuinely no
+      // address at all — so blocking here would stop orders it can handle.
       submitOrderDirectly();
       return;
   }
@@ -1590,7 +1584,9 @@ window.addToCartFromBtn = addToCartFromBtn;
 window.addToCartFromEl = addToCartFromEl;
 window.updateCartItemQty = updateCartItemQty;
 window.removeCartItem = removeCartItem;
-window.checkoutWhatsApp = checkoutWhatsApp;
+window.startCheckout    = startCheckout;
+// Alias: a cached page may still have onclick="checkoutWhatsApp()".
+window.checkoutWhatsApp = startCheckout;
 window.handleCheckoutOverlayClick = handleCheckoutOverlayClick;
 window.closeCheckoutModal = closeCheckoutModal;
 window.submitOrder = submitOrder;
