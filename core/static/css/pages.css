@@ -5065,3 +5065,56 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   outline-offset: 2px;
 }
 .auth-sep { color: rgba(11,77,46,0.35); margin: 0 0.35rem; }
+
+/* ── Post-order account claim (guests only) ──────────────────────────────── */
+.claim-box { margin-top: 1.4rem; text-align: left; }
+.claim-divider {
+  display: flex; align-items: center; gap: 0.7rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.09em; text-transform: uppercase;
+}
+.claim-divider::before, .claim-divider::after {
+  content: ""; flex: 1; height: 1px; background: rgba(11,77,46,0.14);
+}
+.claim-lead {
+  margin: 0 0 0.7rem; font-size: 0.85rem; line-height: 1.5; color: var(--muted);
+}
+.claim-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.claim-input {
+  flex: 1 1 150px; min-width: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(11,77,46,0.22); border-radius: 10px;
+  font-size: 16px;              /* >=16px or iOS zooms the page on focus */
+  font-family: inherit; background: #fff; color: var(--text);
+}
+.claim-input:focus { outline: 2px solid var(--green); outline-offset: 1px; border-color: var(--green); }
+.claim-btn {
+  flex: 0 0 auto;
+  background: var(--green); color: #fff; border: none;
+  padding: 0.7rem 1.15rem; border-radius: 10px;
+  font-family: inherit; font-size: 0.9rem; font-weight: 600;
+  cursor: pointer; min-height: 44px;
+  transition: background 0.2s;
+}
+.claim-btn:hover:not(:disabled) { background: #093b23; }
+.claim-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.claim-error { margin: 0.55rem 0 0; font-size: 0.82rem; color: #c0392b; }
+.claim-skip {
+  margin-top: 0.7rem; background: none; border: none;
+  color: var(--muted); font-family: inherit; font-size: 0.82rem;
+  text-decoration: underline; cursor: pointer; padding: 0.3rem 0;
+}
+.claim-skip:hover { color: var(--green); }
+.claim-done {
+  margin-top: 1.2rem; padding: 0.8rem 1rem;
+  background: #e8f5e9; border-radius: 10px;
+  font-size: 0.88rem; color: #1b5e20;
+}
+.claim-done a { color: #1b5e20; font-weight: 700; }
+.order-wa-link {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  margin-top: 1.1rem;
+  color: var(--muted); font-size: 0.84rem; text-decoration: none;
+}
+.order-wa-link:hover { color: #25d366; }

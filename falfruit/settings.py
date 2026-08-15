@@ -138,7 +138,19 @@ CSRF_TRUSTED_ORIGINS             = env.list("CSRF_TRUSTED_ORIGINS",             
 CSRF_FAILURE_VIEW                = "core.views.csrf_failure_view"
 
 # 14. SITE URL
-SITE_URL = env("SITE_URL", default="https://falfruit.com")
+# Absolute origin used for links that LEAVE the app: the "View in admin" link
+# in order-notification emails, canonical tags, OG urls. A stale hardcoded
+# default here silently pointed every order email at the wrong domain, and the
+# pages themselves kept working so nobody noticed. Derive it from the host the
+# site actually answers on unless .env says otherwise.
+def _default_site_url():
+    for host in ALLOWED_HOSTS:
+        h = (host or "").strip().lstrip("*.")
+        if h and h not in ("localhost", "127.0.0.1", "0.0.0.0", "testserver"):
+            return f"https://{h}"
+    return "http://127.0.0.1:8000"
+
+SITE_URL = env("SITE_URL", default=_default_site_url())
 
 # Owner accounts: hidden from the admin user lists and impossible to edit,
 # demote, or delete from the admin UI — including by another superuser.

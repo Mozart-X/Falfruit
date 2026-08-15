@@ -1000,8 +1000,9 @@ async function submitOrder(e) {
   btn.disabled = true;
   btn.textContent = "Saving…";
 
-  // Save order to DB — capture order_code for WhatsApp message prefix
+  // Save order to DB — capture order_code and whether this phone can be claimed
   let orderCode = "";
+  let _claimable = false;
   try {
     const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
     const csrfToken = csrfEl ? csrfEl.value : "";
@@ -1036,6 +1037,7 @@ async function submitOrder(e) {
       return;
     }
     orderCode = resData.order_code || "";
+    _claimable = !!resData.can_claim;
   } catch (_) {
     errEl.textContent = "Network error. Please check your connection and try again.";
     errEl.style.display = "block";
@@ -1044,40 +1046,108 @@ async function submitOrder(e) {
     return;
   }
 
-  // Build WhatsApp message — recomputed totals, never from DOM
-  let msg = orderCode ? `🧾 Order: ${orderCode}\n` : "";
-  msg += `Hello Falfruit, I'd like to place an order:\n\n`;
-  msg += `👤 Name: ${name}\n`;
-  msg += `📞 Phone: ${phone}\n`;
-  msg += `📍 Location: ${address}\n`;
-  msg += `\n*Products:*\n`;
-  cart.forEach(item => {
-    const lineTotal = (parseInt((item.price_main || "0").replace(/\D/g, "")) || 0) * item.qty;
-    msg += `  • ${item.name} (${item.qty} ${item.price_unit}) — Rs. ${lineTotal}\n`;
-  });
-  if (extrasData.length > 0) {
-    msg += `\n*Extras:*\n`;
-    extrasData.forEach(e => { msg += `  • ${e.name}: Rs. ${e.price}\n`; });
-  }
-  msg += `\n----------------------------\n`;
-  msg += `*Total Estimated: Rs. ${cartTotal}*\n`;
-
-  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
-
-  // Clear cart + close everything
+  // Order is SAVED. Show the confirmation in-app instead of handing the
+  // customer off to WhatsApp — they get a code they can track, and the shop
+  // gets an order-notification email. WhatsApp stays as a secondary way to
+  // ask about this specific order.
   cart = [];
   clearCart();
   updateCartUI();
-  toggleCart(false);
   closeCheckoutModal();
-
-  // Reset form for next use
   document.getElementById("checkout-form").reset();
   btn.disabled = false;
-  btn.innerHTML = `<svg style="width:18px;height:18px;fill:white;flex-shrink:0;" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> Confirm &amp; Open WhatsApp`;
+  btn.innerHTML = _checkoutBtnLabel;
 
-  showToast("Order sent! We'll confirm shortly on WhatsApp. 🙏", "premium");
+  showOrderSuccess(orderCode, { canClaim: !!_claimable, name: name, phone: phone });
 }
+
+// Reveal the success panel inside the cart drawer. Shared by the guest and
+// logged-in flows so there is one confirmation UI, not two.
+function showOrderSuccess(orderCode, opts) {
+  opts = opts || {};
+  const drawer  = document.getElementById("cart-drawer");
+  const footer  = document.querySelector(".cart-footer");
+  const items   = document.getElementById("cart-items-list");
+  const success = document.getElementById("cart-order-success");
+  const codeEl  = document.getElementById("cart-order-success-code");
+  const track   = document.getElementById("cart-order-success-track");
+  const claim   = document.getElementById("claim-account");
+  const waLink  = document.getElementById("order-wa-link");
+  if (!success) return;
+
+  // Open the drawer BEFORE touching visibility: toggleCart(true) runs
+  // _resetCartSuccessView(), which hides this panel again. Doing it after
+  // meant the order succeeded but the customer saw an empty cart.
+  if (drawer) toggleCart(true);
+
+  if (footer) Array.from(footer.children).forEach(c => {
+    if (c !== success) c.style.display = "none";
+  });
+  if (items) items.style.display = "none";
+  success.style.display = "block";
+
+  if (codeEl) codeEl.textContent = orderCode ? ("Order " + orderCode) : "";
+  if (track) {
+    if (orderCode) { track.href = "/orders/" + orderCode + "/"; track.style.display = "inline-block"; }
+    else { track.style.display = "none"; }
+  }
+  if (claim) claim.style.display = opts.canClaim ? "block" : "none";
+  window._claimOrderCode = orderCode;
+
+  if (waLink && typeof WHATSAPP !== "undefined" && WHATSAPP) {
+    const msg = "Hi, about my order " + (orderCode || "") + " —";
+    waLink.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg);
+    waLink.style.display = "inline-flex";
+  }
+}
+
+async function claimAccount() {
+  const pw    = (document.getElementById("claim-password").value || "");
+  const errEl = document.getElementById("claim-error");
+  const btn   = document.getElementById("claim-btn");
+  if (!errEl || !btn) return;
+
+  if (pw.length < 8 || !/\d/.test(pw)) {
+    errEl.textContent = "Password must be at least 8 characters and include a number.";
+    errEl.style.display = "block";
+    return;
+  }
+  errEl.style.display = "none";
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Creating…";
+  try {
+    const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
+    const res = await fetch("/api/claim-account/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json",
+                 "X-CSRFToken": csrfEl ? csrfEl.value : "" },
+      body: JSON.stringify({ order_code: window._claimOrderCode, password: pw }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      errEl.textContent = data.error || "Could not create the account. Please try again.";
+      errEl.style.display = "block";
+      btn.disabled = false;
+      btn.textContent = label;
+      return;
+    }
+    document.getElementById("claim-account").style.display = "none";
+    const done = document.getElementById("claim-done");
+    if (done) done.style.display = "block";
+  } catch (_) {
+    errEl.textContent = "Network error. Please try again.";
+    errEl.style.display = "block";
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+function dismissClaim() {
+  const c = document.getElementById("claim-account");
+  if (c) c.style.display = "none";
+}
+
 
 // ── PRICING EXTRAS ────────────────────────────────────────────────────────
 
@@ -1437,6 +1507,9 @@ window.checkoutWhatsApp = checkoutWhatsApp;
 window.handleCheckoutOverlayClick = handleCheckoutOverlayClick;
 window.closeCheckoutModal = closeCheckoutModal;
 window.submitOrder = submitOrder;
+window.claimAccount = claimAccount;
+window.dismissClaim = dismissClaim;
+window.showOrderSuccess = showOrderSuccess;
 window.filterProducts = filterProducts;
 window.toggleViewMode = toggleViewMode;
 window.filterProductsBySearch = debounce(filterProductsBySearch, 250);

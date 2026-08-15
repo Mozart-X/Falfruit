@@ -123,7 +123,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
   <link rel="stylesheet" href="{% static 'css/main.css' %}?v=7.3.0"/>
-  <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.3.0"/>
+  <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.4.0"/>
 
   {% if settings.ga4_measurement_id %}
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ settings.ga4_measurement_id|urlencode }}"></script>
@@ -343,6 +343,34 @@
           <div style="font-size:1.15rem;font-weight:700;color:#2e7d32;margin-bottom:0.2rem;">Order Placed Successfully</div>
           <div id="cart-order-success-code" style="font-size:0.86rem;color:var(--muted);margin-bottom:0.85rem;"></div>
           <a id="cart-order-success-track" href="#" class="btn-primary" style="display:inline-block;padding:0.55rem 1.1rem;border-radius:8px;text-decoration:none;font-size:0.88rem;">Track Order →</a>
+
+          {% comment %}
+            Guests only. One field to become a user: a password. Name, phone
+            and address are already known from the order they just placed, and
+            claiming links that order so the dashboard is not empty.
+            No OTP by design — see claim_account_api.
+          {% endcomment %}
+          <div id="claim-account" class="claim-box" style="display:none;">
+            <div class="claim-divider"><span>Track this and future orders</span></div>
+            <p class="claim-lead">Pick a password and your account is ready. We already have your name and number.</p>
+            <div class="claim-row">
+              <input type="password" id="claim-password" class="claim-input"
+                     placeholder="Min 8 characters, 1 number"
+                     autocomplete="new-password" minlength="8"/>
+              <button type="button" id="claim-btn" class="claim-btn" onclick="claimAccount()">Create account</button>
+            </div>
+            <p id="claim-error" class="claim-error" style="display:none;"></p>
+            <button type="button" class="claim-skip" onclick="dismissClaim()">No thanks, continue shopping</button>
+          </div>
+
+          <div id="claim-done" class="claim-done" style="display:none;">
+            ✅ Account created. <a href="/dashboard/">Go to your dashboard →</a>
+          </div>
+
+          <a id="order-wa-link" href="#" target="_blank" rel="noopener" class="order-wa-link" style="display:none;">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+            Message us about this order
+          </a>
         </div>
         <style>@keyframes popIn{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:1}}</style>
       </div>
@@ -499,6 +527,6 @@
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
   })();
   </script>
-  <script src="{% static 'js/main.js' %}?v=7.0.8"></script>
+  <script src="{% static 'js/main.js' %}?v=7.4.0"></script>
 </body>
 </html>
