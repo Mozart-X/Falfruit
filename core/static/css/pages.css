@@ -1068,7 +1068,7 @@
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
   gap: 0.5rem 1.5rem;
 }
 .delivery-areas li {
@@ -1682,7 +1682,18 @@
   border-radius: 999px;
   margin: 0 auto 1.75rem;
 }
-.infop-section-header + .infop-help-tabs { display: flex; width: max-content; margin-left: auto; margin-right: auto; }
+/* max-width caps it on narrow screens; a bare `width: max-content` here made
+   the tab bar wider than the viewport and gave /info/ a horizontal scrollbar
+   on a 393px iPhone. Higher specificity than the media-query override below,
+   so the cap has to live on THIS rule. */
+.infop-section-header + .infop-help-tabs {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-left: auto;
+  margin-right: auto;
+}
 .infop-help-tab {
   display: inline-flex;
   align-items: center;
@@ -1705,14 +1716,39 @@
   box-shadow: 0 2px 8px rgba(11,77,46,0.10);
 }
 .infop-help-tab-icon { font-size: 0.95rem; line-height: 1; }
+/* Long labels by default; the <=560px block below swaps in the short ones.
+   These MUST be declared before that media query — same specificity, so
+   source order decides the winner. */
+.infop-help-tab .tab-short { display: none; }
+.infop-help-tab .tab-long  { display: inline; }
 .infop-help-panel { animation: infopHelpFade 0.25s ease; }
 @keyframes infopHelpFade {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-@media (max-width: 480px) {
-  .infop-help-tabs { width: 100%; justify-content: center; }
-  .infop-help-tab { flex: 1; justify-content: center; font-size: 0.85rem; padding: 0.55rem 0.7rem; }
+@media (max-width: 560px) {
+  /* Must not exceed the container or the whole page gains a horizontal
+     scrollbar (caught by the handheld scan on iPhone 15 Pro). */
+  .infop-help-tabs {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    justify-content: stretch;
+    gap: 0.25rem;
+  }
+  .infop-help-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    font-size: 0.82rem;
+    padding: 0.55rem 0.35rem;
+    white-space: nowrap;
+  }
+  .infop-help-tab-icon { display: none; }   /* text alone fits; icon pushed it over */
+  /* Short labels below 560px so nothing has to be clipped at all */
+  .infop-help-tab .tab-long  { display: none; }
+  .infop-help-tab .tab-short { display: inline; }
 }
 
 /* ── Areas card ──────────────────────────────────────────────────────────── */
@@ -1765,7 +1801,7 @@
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
   gap: 0.55rem 1.5rem;
 }
 .infop-areas-list li {
@@ -2040,7 +2076,6 @@
 
 @media (max-width: 768px) {
   .page-hero { min-height: 50vh; padding: 7rem 1.2rem 3rem; }
-  .shop-hero { min-height: 44vh; padding: 7rem 1.2rem 3rem; }
   .about-container, .about-container--reverse {
     grid-template-columns: 1fr;
     gap: 2.5rem;
@@ -2329,12 +2364,15 @@
 .auth-phone-row { display: flex; gap: 0.55rem; align-items: stretch; }
 .auth-cc-select {
   flex: 0 0 auto;
-  width: 92px;              /* just enough for the +XXX prefix */
+  width: 96px;              /* just enough for the +XXX prefix */
   padding: 0.7rem 0.4rem;
   border: 1px solid rgba(11,77,46,0.22);
   border-radius: 10px;
   background: #fff;
-  font-size: 0.875rem;
+  /* MUST stay >= 16px. iOS Safari zooms the whole page in when a field with
+     a smaller font is focused, and the user cannot zoom back out — which
+     wrecked the register form mid-signup. */
+  font-size: 16px;
   color: var(--text);
   cursor: pointer;
   appearance: auto;
@@ -2799,7 +2837,7 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 .dash-note { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
 
 /* Addresses */
-.address-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
+.address-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
 .address-card {
   border: 1px solid rgba(11,77,46,0.12);
   border-radius: 12px;
@@ -2983,6 +3021,9 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   background: linear-gradient(135deg, #062a18 0%, var(--green) 60%, var(--green-mid) 100%);
   overflow: hidden;
   padding: 8rem 1.5rem 4rem;
+}
+@media (max-width: 768px) {
+  .shop-hero { min-height: 44vh; padding: 7rem 1.2rem 3rem; }
 }
 .shop-hero::before {
   content: "";
@@ -4289,7 +4330,7 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   max-width: 1100px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 2rem;
 }
 .cat-story-block {
@@ -4638,7 +4679,10 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 }
 .loc-lede { font-size: 1.02rem; line-height: 1.7; color: var(--muted); margin: 0; }
 
-.loc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; }
+/* min(320px, 100%) so the track can shrink below 320px on a 375px phone.
+   A bare minmax(min(320px, 100%), 1fr) forces a 320px floor and pushes the card past
+   the content box, giving /contact/ a horizontal scrollbar on an iPhone SE. */
+.loc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 1.5rem; }
 .loc-card {
   display: flex; flex-direction: column;
   background: #fff; border: 1px solid rgba(11,77,46,0.09); border-radius: 20px;
@@ -4767,7 +4811,7 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 .reach2 { padding: 4.5rem 5vw 5rem; background: var(--cream); }
 .reach2-inner { max-width: 1000px; margin: 0 auto; }
 .reach2-head { text-align: center; max-width: 560px; margin: 0 auto 2.75rem; }
-.reach2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; }
+.reach2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 1rem; }
 .reach2-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem;
   background: #fff; border: 1px solid rgba(11,77,46,0.09); border-radius: 18px; padding: 1.5rem 1.4rem;

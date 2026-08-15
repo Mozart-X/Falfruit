@@ -618,6 +618,7 @@ body:has(.dash-page) .nav-mobile-cta {
   font-size: 1.6rem; font-weight: 900; color: var(--green);
   text-shadow: none;
 }
+.stat-label { font-size: 0.78rem; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
 @media (max-width: 640px) {
   .hero-stats { margin-top: 2rem; gap: 1.8rem; }
   .stat-num { font-size: 1.3rem; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,0.4); }
@@ -630,7 +631,6 @@ body:has(.dash-page) .nav-mobile-cta {
     color: rgba(255,255,255,0.9);
   }
 }
-.stat-label { font-size: 0.78rem; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
 
 
 
@@ -731,12 +731,12 @@ section { padding: 6rem 8vw; }
   display: grid;
   /* min(240px,100%) inside minmax() is buggy in Safari <15.4 — use plain value,
      mobile 2-col is handled by .view-double override below */
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: 1.5rem;
 }
 @media (min-width: 901px) {
   .products-grid {
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
     gap: 2rem;
   }
 }
@@ -901,7 +901,7 @@ section { padding: 6rem 8vw; }
 .experience-flow {
   display: flex; flex-wrap: wrap; /* UC Browser fallback */
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 1.5rem;
   margin-top: 1rem;
   max-width: 1100px;
@@ -973,7 +973,6 @@ section { padding: 6rem 8vw; }
   #experience { padding: 2.5rem 6vw 2rem; }
   .experience-flow { grid-template-columns: 1fr; gap: 1rem; }
   .flow-step { padding: 0.6rem 0.8rem; }
-  #find-us { padding: 3.5rem 6vw; }
 }
 
 /* ── FIND US ─────────────────────────────────────────────────────────────── */
@@ -982,6 +981,7 @@ section { padding: 6rem 8vw; }
   text-align: center; padding: 3.5rem 8vw;
   position: relative; overflow: hidden;
 }
+@media (max-width: 640px) { #find-us { padding: 3.5rem 6vw; } }
 #find-us::before {
   content: ''; position: absolute; top: -30%; left: 50%; transform: translateX(-50%);
   width: 70%; height: 160%;
@@ -1449,6 +1449,17 @@ section { padding: 6rem 8vw; }
 @media (max-width: 640px) {
   /* Ensure product body has safe padding on mobile */
   .product-body { padding: 1rem; }
+}
+
+/* Auth screens: hide the floating shop widgets. On a 393px phone the WhatsApp
+   FAB landed exactly on the register form's password eye-toggle, so tapping
+   the toggle opened WhatsApp instead. They also add nothing while someone is
+   typing a password. Caught by the handheld tap-blocking scan. */
+body:has(.auth-page) #wa-widget,
+body:has(.auth-page) #cart-bubble,
+body:has(.auth-scene) #wa-widget,
+body:has(.auth-scene) #cart-bubble {
+  display: none !important;
 }
 
 /* Mobile refinements */

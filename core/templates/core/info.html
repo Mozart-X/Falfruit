@@ -122,11 +122,13 @@
     <div class="infop-help-tabs" role="tablist">
       {% if faqs %}
       <button class="infop-help-tab is-active" role="tab" aria-selected="true" data-tab="faq" onclick="showHelpTab('faq', this)">
-        <span class="infop-help-tab-icon">💬</span> Common Questions
+        <span class="infop-help-tab-icon">💬</span>
+        <span class="tab-long">Common Questions</span><span class="tab-short">Questions</span>
       </button>
       {% endif %}
       <button class="infop-help-tab {% if not faqs %}is-active{% endif %}" role="tab" aria-selected="{% if faqs %}false{% else %}true{% endif %}" data-tab="policies" onclick="showHelpTab('policies', this)">
-        <span class="infop-help-tab-icon">📄</span> Policies &amp; Terms
+        <span class="infop-help-tab-icon">📄</span>
+        <span class="tab-long">Policies &amp; Terms</span><span class="tab-short">Policies</span>
       </button>
     </div>
 

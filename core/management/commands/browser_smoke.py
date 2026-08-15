@@ -54,6 +54,11 @@ class Command(BaseCommand):
         parser.add_argument("--admin-pass")
         parser.add_argument("--screens", default="smoke_screens",
                             help="Directory for per-page screenshots.")
+        parser.add_argument("--devices", default="all",
+                            choices=["all", "mobile", "quick", "desktop"],
+                            help="all = desktop + 8 handhelds (default); "
+                                 "mobile = handhelds only; "
+                                 "quick = 3 key phones; desktop = desktop only.")
 
     def handle(self, *args, **opts):
         try:
@@ -93,45 +98,118 @@ class Command(BaseCommand):
         self._scan_missing_migrations(r)    # makemigrations --check
 
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            # Two mobile presets because iOS Safari behaves differently to
-            # Android Chrome enough that clients notice — iPhone SE is the
-            # smallest common iPhone (many still in use), iPhone 14 Pro is
-            # the tall/narrow default. Both explicitly opt OUT of reduced-
-            # motion so we can tell whether animations ACTUALLY play — a
-            # user with iOS "Reduce Motion" enabled is a separate concern
-            # and this scanner catches the "animation is broken" case, not
-            # the "user asked for stillness" one.
-            presets = (
-                ("desktop",    {"width": 1280, "height": 800},
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36"),
-                ("iphone-se",  {"width":  375, "height": 667},
-                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
-                ("iphone-pro", {"width":  393, "height": 852},
-                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
-            )
-            for kind, size, ua in presets:
-                print(f"\n====== {kind.upper()}  {size['width']}x{size['height']} ======")
-                # For each mobile viewport also run under `reduce` so we catch
-                # the exact case reported ("marquee freezes in F12 phone mode
-                # / on iPhones with Reduce Motion") — the main marquee is now
-                # explicitly kept animating regardless of that preference.
-                motions = ("no-preference",) if kind == "desktop" else ("no-preference", "reduce")
-                for motion in motions:
-                    tag = kind if motion == "no-preference" else f"{kind}+reduce-motion"
-                    ctx = browser.new_context(
-                        viewport=size, ignore_https_errors=True,
+            devices  = self._device_matrix(pw, opts)
+            engines  = {}          # engine name -> launched browser
+            for dev in devices:
+                eng = dev["engine"]
+                if eng not in engines:
+                    try:
+                        engines[eng] = getattr(pw, eng).launch()
+                    except Exception as e:
+                        r.WARN(f"[engine] {eng} unavailable, skipping its devices "
+                               f"({str(e).splitlines()[0][:70]}). "
+                               f"Install with: python -m playwright install {eng}")
+                        engines[eng] = None
+                browser = engines[eng]
+                if browser is None:
+                    continue
+
+                label = f"{dev['name']} [{eng}]"
+                print(f"\n====== {label.upper()}  "
+                      f"{dev['viewport']['width']}x{dev['viewport']['height']} "
+                      f"@{dev['dsf']}x {'touch' if dev['touch'] else 'mouse'} ======")
+
+                for motion in dev["motions"]:
+                    tag = dev["name"] if motion == "no-preference" \
+                          else f"{dev['name']}+reduce-motion"
+                    ctx_kwargs = dict(
+                        viewport=dev["viewport"],
+                        user_agent=dev["ua"],
+                        device_scale_factor=dev["dsf"],
+                        is_mobile=dev["mobile"],
+                        has_touch=dev["touch"],
+                        ignore_https_errors=True,
                         reduced_motion=motion,
-                        user_agent=ua,
+                        locale="en-NP",
+                        timezone_id="Asia/Kathmandu",
                     )
-                    self._run_one_pass(browser, ctx, base, r, tag, opts)
+                    if eng == "webkit":
+                        # WebKit ignores is_mobile; passing it raises.
+                        ctx_kwargs.pop("is_mobile")
+                    ctx = browser.new_context(**ctx_kwargs)
+                    self._run_one_pass(browser, ctx, base, r, tag, opts,
+                                       device=dev)
                     ctx.close()
-            browser.close()
+            for b in engines.values():
+                if b:
+                    b.close()
 
         print(f"\n====== SUMMARY  {r.ok} OK  {r.warn} WARN  {r.fail} FAIL  ({r.total()} checks) ======")
         sys.exit(min(r.fail, 250))
 
-    def _run_one_pass(self, browser, ctx, base, r, kind, opts):
+    # ── device matrix ────────────────────────────────────────────────────────
+    _IOS_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+               "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
+               "Mobile/15E148 Safari/604.1")
+    _IPAD_UA = ("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) "
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
+                "Mobile/15E148 Safari/604.1")
+    _ANDROID_UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36")
+    _SAMSUNG_UA = ("Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36")
+    _DESKTOP_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/151.0 Safari/537.36")
+
+    def _device_matrix(self, pw, opts):
+        """
+        Real handheld profiles, not just narrow desktop windows. Each carries
+        touch, device-pixel-ratio and the mobile flag so CSS hover/pointer
+        media queries and tap behaviour resolve the way they do on a phone.
+
+        iOS entries run on WEBKIT — Safari's actual engine — because the bugs
+        that break checkout on iPhones (100vh, safe-area insets, input auto-
+        zoom, -webkit- prefixes) do not reproduce in Chromium.
+        """
+        D = lambda name, engine, w, h, dsf, ua, motions, safe=False, order=False: {
+            "name": name, "engine": engine,
+            "viewport": {"width": w, "height": h},
+            "dsf": dsf, "ua": ua, "mobile": True, "touch": True,
+            "motions": motions, "notched": safe, "order_flow": order,
+        }
+        both = ("no-preference", "reduce")
+        one  = ("no-preference",)
+
+        phones = [
+            # ── Apple (WebKit = real Safari) ────────────────────────────────
+            D("iphone-se",       "webkit", 375, 667, 2, self._IOS_UA, both, order=True),
+            D("iphone-14",       "webkit", 390, 844, 3, self._IOS_UA, one,  safe=True),
+            D("iphone-15-pro",   "webkit", 393, 852, 3, self._IOS_UA, both, safe=True, order=True),
+            D("iphone-15-promax","webkit", 430, 932, 3, self._IOS_UA, one,  safe=True),
+            D("ipad-mini",       "webkit", 744, 1133, 2, self._IPAD_UA, one),
+            # ── Android (Chromium = real Chrome) ────────────────────────────
+            D("pixel-8",         "chromium", 412, 915, 2.6, self._ANDROID_UA, both, order=True),
+            D("galaxy-s23",      "chromium", 360, 780, 3, self._SAMSUNG_UA, one, order=True),
+            D("android-small",   "chromium", 320, 658, 2, self._ANDROID_UA, one),
+        ]
+        desktop = [{
+            "name": "desktop", "engine": "chromium",
+            "viewport": {"width": 1280, "height": 800}, "dsf": 1,
+            "ua": self._DESKTOP_UA, "mobile": False, "touch": False,
+            "motions": one, "notched": False, "order_flow": False,
+        }]
+
+        mode = (opts.get("devices") or "all").lower()
+        if mode == "mobile":
+            return phones
+        if mode == "quick":
+            return [d for d in phones if d["name"] in
+                    ("iphone-15-pro", "pixel-8", "galaxy-s23")]
+        if mode == "desktop":
+            return desktop
+        return desktop + phones
+
+    def _run_one_pass(self, browser, ctx, base, r, kind, opts, device=None):
         # Wire up console + network capture on every new page.
         self._install_page_hooks(ctx, r, kind)
 
@@ -153,6 +231,11 @@ class Command(BaseCommand):
             self._scan_orphan_save_buttons(anon, base, r, kind)
             self._scan_radio_tab_visibility(anon, base, r, kind, "/forgot-password/")
             self._scan_csrf_failure_wired(anon, base, r, kind)
+            # ── HANDHELD-ONLY HAZARDS on the pages that carry the order ──
+            for mpath in ("/", "/login/", "/register/", "/forgot-password/", "/info/"):
+                self._scan_mobile_hazards(anon, base, r, kind, mpath, device)
+            self._scan_order_flow_mobile(anon, base, r, kind, device)
+            self._scan_landscape(anon, base, r, kind, device)
             # Crawl every internal link from home + about; dedupe across pages
             # via self._checked_links, so this stays O(unique-URLs) not O(pages).
             if self._goto(anon, base + "/"):
@@ -864,6 +947,307 @@ class Command(BaseCommand):
         if seen_files and not bad_comments:
             r.OK(f"[template-src] {len(seen_files)} templates scanned, no multi-line {{# #}} leaks")
 
+    def _scan_mobile_hazards(self, page, base, r, kind, path, device):
+        """
+        Handheld-only failure modes. These do not reproduce on a resized
+        desktop window, which is why they reach real customers.
+
+          1. INPUT AUTO-ZOOM (iOS)  font-size < 16px on a focusable field makes
+             Safari zoom the whole page in on focus. The user cannot zoom back
+             out and the checkout form ends up half off-screen. Silent killer.
+          2. 100vh (iOS)            vh includes the address bar, so a 100vh
+             element overflows and pins content under the browser chrome.
+             dvh/svh is the fix.
+          3. SAFE-AREA (notched)    a fixed bottom element without
+             env(safe-area-inset-bottom) padding sits under the home indicator.
+          4. FIXED OVERLAP          fixed/sticky elements covering a tappable
+             control (e.g. the WhatsApp FAB sitting on the checkout button).
+          5. HOVER-ONLY REVEAL      content only reachable via :hover is
+             unreachable on touch.
+          6. TOUCH SCROLL TRAP      horizontally-overflowing box with
+             overflow hidden, so a phone user cannot reach the rest.
+        """
+        if not device or not device.get("mobile"):
+            return
+        if not self._goto(page, base + path):
+            return
+        page.wait_for_timeout(500)
+        notched = bool(device.get("notched"))
+        try:
+            out = page.evaluate("""(notched) => {
+              const res = {zoom: [], vh: [], safe: [], overlap: [], hover: [], trap: []};
+              const vw = document.documentElement.clientWidth;
+              const vh = window.innerHeight;
+
+              // 1. iOS input auto-zoom: any focusable field under 16px
+              document.querySelectorAll('input, select, textarea').forEach(el => {
+                const t = (el.type || '').toLowerCase();
+                if (['hidden','submit','button','reset','checkbox','radio','image'].includes(t)) return;
+                if (el.offsetParent === null) return;
+                const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+                if (fs < 16) {
+                  res.zoom.push({
+                    name: el.name || el.id || '(unnamed)',
+                    type: t || el.tagName.toLowerCase(),
+                    fs: Math.round(fs * 10) / 10,
+                  });
+                }
+              });
+
+              // 2. 100vh usage that actually overflows the visual viewport
+              document.querySelectorAll('*').forEach(el => {
+                const cs = getComputedStyle(el);
+                const h = cs.height, mh = cs.minHeight;
+                const b = el.getBoundingClientRect();
+                if (b.width < 40 || b.height < 40) return;
+                // element taller than the viewport AND sized in vh
+                const styleAttr = (el.getAttribute('style') || '');
+                const usesVh = /\\d+vh/.test(styleAttr);
+                if (usesVh && b.height > vh + 2) {
+                  res.vh.push({
+                    tag: el.tagName.toLowerCase(),
+                    cls: (el.className && String(el.className).split(' ')[0]) || '',
+                    h: Math.round(b.height), vp: vh,
+                  });
+                }
+              });
+
+              // 3. Notch safe-area on fixed BOTTOM elements
+              if (notched) {
+                document.querySelectorAll('*').forEach(el => {
+                  const cs = getComputedStyle(el);
+                  if (cs.position !== 'fixed') return;
+                  if (el.offsetParent === null && cs.position !== 'fixed') return;
+                  const b = el.getBoundingClientRect();
+                  if (b.height === 0 || b.width === 0) return;
+                  // anchored to the bottom edge
+                  if (b.bottom < vh - 24 || b.bottom > vh + 40) return;
+                  const pb = cs.paddingBottom || '0px';
+                  const bt = cs.bottom || '0px';
+                  const guarded = /env\\(|constant\\(/.test(
+                      (el.getAttribute('style') || '') + pb + bt);
+                  if (!guarded && parseFloat(pb) < 12 && parseFloat(bt) < 12) {
+                    res.safe.push({
+                      tag: el.tagName.toLowerCase(),
+                      cls: (el.className && String(el.className).split(' ')[0]) || el.id || '',
+                      bottom: Math.round(b.bottom),
+                    });
+                  }
+                });
+              }
+
+              // 4. Fixed/sticky element covering a tappable control
+              const fixed = [...document.querySelectorAll('*')].filter(el => {
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed' && cs.position !== 'sticky') return false;
+                if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+                if (parseFloat(cs.opacity || '1') < 0.05) return false;
+                if (cs.pointerEvents === 'none') return false;
+                const b = el.getBoundingClientRect();
+                return b.width > 20 && b.height > 20 && b.top < vh && b.bottom > 0;
+              });
+              const tappable = [...document.querySelectorAll(
+                  'a, button, input[type=submit], [role=button]')].filter(el => {
+                if (el.offsetParent === null) return false;
+                const b = el.getBoundingClientRect();
+                return b.width > 20 && b.height > 20 && b.top >= 0 && b.bottom <= vh;
+              });
+              tappable.forEach(t => {
+                const tb = t.getBoundingClientRect();
+                const cx = tb.left + tb.width / 2, cy = tb.top + tb.height / 2;
+                const hit = document.elementFromPoint(cx, cy);
+                if (!hit) return;
+                if (hit === t || t.contains(hit) || hit.contains(t)) return;
+                // something else owns the centre of this control
+                const blocker = fixed.find(f => f === hit || f.contains(hit));
+                if (!blocker) return;
+                res.overlap.push({
+                  target: (t.textContent || '').trim().slice(0, 30) || t.tagName.toLowerCase(),
+                  by: (blocker.className && String(blocker.className).split(' ')[0])
+                      || blocker.id || blocker.tagName.toLowerCase(),
+                });
+              });
+
+              // 6. Horizontal overflow the user cannot scroll to reach.
+              //    A marquee/ticker/carousel overflows on purpose and animates
+              //    its own content into view, so clipping it is correct.
+              const isTicker = el => {
+                for (let n = el; n; n = n.parentElement) {
+                  const id = (n.id || '') + ' ' + (n.className ? String(n.className) : '');
+                  if (/marquee|ticker|carousel|slider|scroller|swiper/i.test(id)) return true;
+                  const anim = getComputedStyle(n).animationName;
+                  if (anim && anim !== 'none') return true;
+                }
+                return false;
+              };
+              document.querySelectorAll('*').forEach(el => {
+                const cs = getComputedStyle(el);
+                if (el.scrollWidth <= el.clientWidth + 4) return;
+                if (el.clientWidth < 60) return;
+                const ox = cs.overflowX;
+                if (ox === 'auto' || ox === 'scroll') return;      // reachable
+                if (ox === 'visible') return;                      // spills, caught elsewhere
+                if (isTicker(el)) return;                          // intentional
+                res.trap.push({
+                  tag: el.tagName.toLowerCase(),
+                  cls: (el.className && String(el.className).split(' ')[0]) || '',
+                  sw: el.scrollWidth, cw: el.clientWidth, ox,
+                });
+              });
+              return res;
+            }""", notched)
+        except Exception:
+            return
+
+        for z in out["zoom"]:
+            r.FAIL(f"[{path}] iOS AUTO-ZOOM: field '{z['name']}' ({z['type']}) has "
+                   f"font-size {z['fs']}px (<16px). Safari zooms the page in on focus "
+                   f"and the user can't zoom back out ({kind})")
+        for v in out["vh"][:4]:
+            r.WARN(f"[{path}] <{v['tag']}.{v['cls']}> is {v['h']}px tall in a {v['vp']}px "
+                   f"viewport using vh units — iOS counts the address bar, use dvh/svh ({kind})")
+        for s in out["safe"][:4]:
+            r.WARN(f"[{path}] fixed bottom <{s['tag']}.{s['cls']}> has no "
+                   f"env(safe-area-inset-bottom) padding — sits under the home "
+                   f"indicator on notched devices ({kind})")
+        for o in out["overlap"][:6]:
+            r.FAIL(f"[{path}] TAP BLOCKED: '{o['target']}' is covered at its centre by "
+                   f"'{o['by']}' — the tap hits the overlay, not the control ({kind})")
+        for t in out["trap"][:4]:
+            r.FAIL(f"[{path}] <{t['tag']}.{t['cls']}> overflows to {t['sw']}px inside "
+                   f"{t['cw']}px with overflow-x:{t['ox']} — content unreachable by "
+                   f"touch scroll ({kind})")
+        if not any(out[k] for k in ("zoom", "overlap", "trap")):
+            r.OK(f"[{path}] mobile hazards clear: no input auto-zoom, no blocked taps, "
+                 f"no unreachable overflow ({kind})")
+
+    def _scan_order_flow_mobile(self, page, base, r, kind, device):
+        """
+        The money path, driven with real taps on a real handheld profile:
+        open the shop, tap Add to Cart, open the cart, confirm the checkout
+        control is visible AND actually tappable (not covered by the WhatsApp
+        FAB or a sticky bar). If this breaks, nobody can order.
+        """
+        if not device or not device.get("order_flow"):
+            return
+        if not self._goto(page, base + "/"):
+            r.FAIL(f"[order-flow] home didn't load ({kind})")
+            return
+        page.wait_for_timeout(1200)
+        page.evaluate("() => document.getElementById('products')?.scrollIntoView({block:'start'})")
+        page.wait_for_timeout(500)
+
+        btn = page.locator(".btn-add-cart:not([disabled])").first
+        try:
+            btn.tap(timeout=5000)          # real touch event, not a mouse click
+        except Exception:
+            try:
+                btn.click(timeout=4000)
+            except Exception as e:
+                r.FAIL(f"[order-flow] couldn't tap Add to Cart: {str(e)[:70]} ({kind})")
+                return
+        page.wait_for_timeout(500)
+
+        count = page.evaluate(
+            "() => Number(document.getElementById('cart-count')?.textContent || 0)")
+        if count < 1:
+            r.FAIL(f"[order-flow] tapped Add to Cart but cart counter is {count} ({kind})")
+            return
+
+        bubble = page.locator("#cart-bubble")
+        try:
+            bubble.tap(timeout=4000)
+        except Exception:
+            try:
+                bubble.click(timeout=3000)
+            except Exception as e:
+                r.FAIL(f"[order-flow] cart bubble not tappable: {str(e)[:70]} ({kind})")
+                return
+        page.wait_for_timeout(600)
+
+        state = page.evaluate("""() => {
+          const drawer = document.getElementById('cart-drawer');
+          const btn = document.querySelector('.cart-checkout-btn');
+          if (!drawer) return {no_drawer: true};
+          const open = getComputedStyle(drawer).display !== 'none'
+                    && getComputedStyle(drawer).visibility !== 'hidden';
+          if (!btn) return {open, no_btn: true};
+          const b = btn.getBoundingClientRect();
+          const vh = window.innerHeight;
+          const onScreen = b.top >= 0 && b.bottom <= vh + 1 && b.height > 0;
+          const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+          const hit = document.elementFromPoint(cx, cy);
+          const reachable = !!hit && (hit === btn || btn.contains(hit) || hit.contains(btn));
+          const blocker = reachable ? null :
+            (hit ? ((hit.className && String(hit.className).split(' ')[0]) || hit.id
+                    || hit.tagName.toLowerCase()) : 'nothing');
+          return {open, onScreen, reachable, blocker,
+                  top: Math.round(b.top), bottom: Math.round(b.bottom), vh};
+        }""")
+
+        if state.get("no_drawer"):
+            r.FAIL(f"[order-flow] no #cart-drawer in the DOM ({kind})")
+            return
+        if not state.get("open"):
+            r.FAIL(f"[order-flow] tapped the cart bubble but the drawer stayed closed ({kind})")
+            return
+        if state.get("no_btn"):
+            r.FAIL(f"[order-flow] cart drawer open but no .cart-checkout-btn ({kind})")
+            return
+        if not state.get("onScreen"):
+            r.FAIL(f"[order-flow] checkout button is OFF-SCREEN "
+                   f"(top={state['top']} bottom={state['bottom']} viewport={state['vh']}) "
+                   f"— customer can't reach it ({kind})")
+        elif not state.get("reachable"):
+            r.FAIL(f"[order-flow] checkout button is COVERED by '{state['blocker']}' — "
+                   f"the tap won't reach it ({kind})")
+        else:
+            r.OK(f"[order-flow] add-to-cart -> cart opens -> checkout button visible and "
+                 f"tappable ({kind})")
+
+    def _scan_landscape(self, page, base, r, kind, device):
+        """Phones get rotated. Landscape halves the height and is where fixed
+        headers/footers most often eat the whole screen."""
+        if not device or not device.get("mobile"):
+            return
+        vp = device["viewport"]
+        page.set_viewport_size({"width": vp["height"], "height": vp["width"]})
+        try:
+            if not self._goto(page, base + "/"):
+                return
+            page.wait_for_timeout(700)
+            res = page.evaluate("""() => {
+              const vh = window.innerHeight;
+              const de = document.documentElement;
+              let chrome = 0;
+              document.querySelectorAll('*').forEach(el => {
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed') return;
+                if (cs.display === 'none' || cs.visibility === 'hidden') return;
+                const b = el.getBoundingClientRect();
+                if (b.width < de.clientWidth * 0.6) return;   // not a full-width bar
+                if (b.height === 0 || b.height > vh) return;
+                chrome += b.height;
+              });
+              return {
+                hscroll: de.scrollWidth > de.clientWidth + 1,
+                sw: de.scrollWidth, cw: de.clientWidth,
+                chrome: Math.round(chrome), vh,
+                pct: Math.round((chrome / vh) * 100),
+              };
+            }""")
+            if res["hscroll"]:
+                r.FAIL(f"[landscape] horizontal scroll at {vp['height']}x{vp['width']} "
+                       f"({res['sw']}px > {res['cw']}px) ({kind})")
+            elif res["pct"] >= 45:
+                r.WARN(f"[landscape] fixed bars eat {res['pct']}% of the "
+                       f"{res['vh']}px screen in landscape ({kind})")
+            else:
+                r.OK(f"[landscape] {vp['height']}x{vp['width']} no h-scroll, fixed chrome "
+                     f"{res['pct']}% of screen ({kind})")
+        finally:
+            page.set_viewport_size(vp)
+
     def _scan_dead_models(self, r):
         """
         A model registered in admin but referenced NOWHERE in views/urls/
@@ -1232,6 +1616,32 @@ class Command(BaseCommand):
                         for prop, val in pairs:
                             order += 1
                             decls.setdefault((sel, prop), []).append((mw, ln, order, val))
+            # A BASE (no media query) rule that appears AFTER a media-query
+            # rule for the same selector+property wins at every width, so the
+            # responsive override silently never applies. Same specificity ->
+            # source order decides.
+            last_mq_line = {}
+            for (sel, prop), entries in decls.items():
+                last_mq_line[(sel, prop)] = max(e[1] for e in entries)
+            for m in re.finditer(r"(?m)^([^@{}/\s][^{}]*)\{([^{}]*)\}", text):
+                sels = [s.strip() for s in m.group(1).split(",") if s.strip()]
+                ln = text[:m.start()].count("\n") + 1
+                for p in m.group(2).split(";"):
+                    if ":" not in p:
+                        continue
+                    k, _, v = p.partition(":")
+                    key = (None, k.strip().lower())
+                    for sel in sels:
+                        mq_ln = last_mq_line.get((sel, k.strip().lower()))
+                        if mq_ln and ln > mq_ln:
+                            r.FAIL(
+                                f"[css-order] {fn}: base rule '{sel} {{{k.strip()}}}' at "
+                                f"line {ln} comes AFTER a @media rule for the same "
+                                f"property at line {mq_ln}. Same specificity, so the base "
+                                f"rule wins at EVERY width and the responsive override "
+                                f"never applies. Move it above the media query."
+                            )
+
             for (sel, prop), entries in decls.items():
                 if len(entries) < 2:
                     continue
