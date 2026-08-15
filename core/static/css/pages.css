@@ -1322,20 +1322,45 @@
   margin-bottom: 2rem;
   line-height: 1.65;
 }
+/* Cream ivory pill with brand-green text — blends into the section by
+   returning its own colors (cream from the palette, green from the brand)
+   and echoing the amber ::before radial glow with a warm ambient shadow. */
 .info-cta-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  background: var(--amber);
-  color: #fff;
+  justify-content: center;
+  gap: 0.55rem;
+  background: linear-gradient(180deg, #fdfbf5 0%, #f4ecd8 100%);
+  color: #0b4d2e;
   font-weight: 700;
-  font-size: 0.97rem;
-  padding: 0.9rem 2.2rem;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+  padding: 0.95rem 2.25rem;
   border-radius: 999px;
   text-decoration: none;
-  transition: background 0.2s, transform 0.2s;
+  border: 1px solid rgba(245, 217, 138, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 8px 22px rgba(0, 0, 0, 0.28),
+    0 0 22px rgba(245, 217, 138, 0.18);
+  transition: transform 0.18s, box-shadow 0.22s, background 0.22s, color 0.22s;
+  will-change: transform;
 }
-.info-cta-btn:hover { background: var(--amber-light); transform: translateY(-2px); }
+.info-cta-btn:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f9f1de 100%);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 28px rgba(0, 0, 0, 0.32),
+    0 0 28px rgba(245, 217, 138, 0.28);
+}
+.info-cta-btn:active {
+  transform: translateY(0);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.08),
+    0 4px 10px rgba(0, 0, 0, 0.22);
+}
+.info-cta-btn svg { color: var(--amber); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    INFOP — Premium Delivery / FAQ / Policies page  (new class namespace)
