@@ -31,12 +31,12 @@
         <div class="auth-field">
           <label for="id_name">Full Name</label>
           <input type="text" id="id_name" name="name" value="{{ form_data.name|default:'' }}"
-                 placeholder="Ram Sharma" required autocomplete="name" data-autofocus/>
+                 placeholder="Your full name" required autocomplete="name" data-autofocus/>
         </div>
         <div class="auth-field">
           <label for="id_email">Email <span class="auth-opt">optional</span></label>
           <input type="email" id="id_email" name="email" value="{{ form_data.email|default:'' }}"
-                 placeholder="ram@email.com" autocomplete="email"/>
+                 placeholder="you@email.com" autocomplete="email"/>
         </div>
       </div>
 
@@ -55,7 +55,7 @@
       <div class="auth-field">
         <label for="id_address">Delivery Address</label>
         <textarea id="id_address" name="address" rows="2" required maxlength="300"
-                  placeholder="e.g. Newroad, Kathmandu">{{ form_data.address|default:'' }}</textarea>
+                  placeholder="Area, landmark, city">{{ form_data.address|default:'' }}</textarea>
       </div>
 
       <div class="auth-grid-2">
