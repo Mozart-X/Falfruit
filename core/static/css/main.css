@@ -2251,3 +2251,23 @@ body.f11-mode .hero-left {
 .zone-empty { color: var(--muted); font-size: 0.88rem; text-align: center; padding: 0.75rem 0; margin: 0; }
 .zone-foot { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 1rem 0 0; }
 .zone-foot a { color: var(--green); font-weight: 600; }
+
+/* ── On-screen keyboard: overlays must fit the space ABOVE it ─────────────
+   --vvh is the visual viewport height, kept up to date by main.js. Without
+   this an overlay sized to the layout viewport keeps its full height when
+   the keyboard opens, so its content sits underneath the keyboard. */
+#checkout-overlay,
+#zone-overlay {
+  height: var(--vvh, 100%);
+  max-height: var(--vvh, 100%);
+}
+/* Centred modals get pushed off-screen once the keyboard takes half the
+   display, so anchor them to the top while it is open. */
+body.kb-open #checkout-overlay,
+body.kb-open #zone-overlay {
+  align-items: flex-start;
+  padding-top: 0.5rem;
+}
+body.kb-open .checkout-modal {
+  max-height: calc(var(--vvh, 100%) - 1rem);
+}

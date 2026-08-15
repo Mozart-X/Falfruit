@@ -1705,3 +1705,44 @@ window.submitFeedback     = submitFeedback;
 })();
 
 })();
+
+// ── ON-SCREEN KEYBOARD HANDLING ───────────────────────────────────────────
+// While a modal is open we set body{position:fixed} to lock the page. That
+// also removes the browser's ability to scroll a focused input into view, so
+// on Android the keyboard slides up and simply covers the field being typed
+// into. Two parts fix it:
+//   1. track the VISUAL viewport (what is left above the keyboard) and expose
+//      it as --vvh, so overlays size themselves to the space that remains
+//   2. when a field is focused, scroll it into the middle of its own
+//      scrollable container
+(function () {
+  const vv = window.visualViewport;
+
+  function syncViewportHeight() {
+    const h = vv ? vv.height : window.innerHeight;
+    document.documentElement.style.setProperty("--vvh", h + "px");
+    // Anchor overlays to the top once the keyboard has eaten enough height,
+    // otherwise a vertically-centred modal is pushed off screen.
+    const shrunk = vv ? (window.innerHeight - vv.height) > 120 : false;
+    document.body.classList.toggle("kb-open", shrunk);
+  }
+
+  if (vv) {
+    vv.addEventListener("resize", syncViewportHeight);
+    vv.addEventListener("scroll", syncViewportHeight);
+  }
+  window.addEventListener("orientationchange", syncViewportHeight);
+  document.addEventListener("DOMContentLoaded", syncViewportHeight);
+  syncViewportHeight();
+
+  // Keep the focused field visible. The delay lets the keyboard finish
+  // animating, otherwise we scroll to a position that is about to change.
+  document.addEventListener("focusin", function (e) {
+    const el = e.target;
+    if (!el || !el.matches || !el.matches("input, textarea, select")) return;
+    setTimeout(function () {
+      try { el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      catch (_) { el.scrollIntoView(false); }
+    }, 300);
+  });
+})();
