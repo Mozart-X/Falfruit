@@ -212,11 +212,12 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 #navbar ul .nav-cta {
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
   background: rgba(255,255,255,0.18); color: rgba(255,255,255,0.92) !important;
-  padding: 0.78rem 2.2rem !important;
+  padding: 0.92rem 2.6rem !important;
   border-radius: 50px !important;
   font-family: 'DM Sans', sans-serif;
-  font-size: 0.95rem !important; font-weight: 600 !important; letter-spacing: 0.02em;
+  font-size: 1.02rem !important; font-weight: 700 !important; letter-spacing: 0.02em;
   line-height: 1 !important;
+  min-height: 48px;
   border: 2px solid rgba(255,255,255,0.65) !important;
   white-space: nowrap;
   box-shadow: 0 2px 12px rgba(0,0,0,0.12);
@@ -245,13 +246,15 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 .nav-mobile-cta {
   display: none;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.85rem;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.68rem 1.25rem;
+  min-height: 46px;
   border-radius: 999px;
   background: rgba(255,255,255,0.18);
-  border: 1.5px solid rgba(255,255,255,0.6);
+  border: 2px solid rgba(255,255,255,0.65);
   color: #fff;
-  font-size: 0.82rem;
+  font-size: 0.95rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   text-decoration: none;
@@ -1899,11 +1902,11 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   #navbar { padding-left: 3.5vw; padding-right: 3.5vw; gap: 0.4rem; }
   .logo-img { height: 48px !important; }
   .nav-mobile-cta {
-    padding: 0.42rem 0.7rem;
-    font-size: 0.78rem;
-    gap: 0.32rem;
-    border-width: 1px;
-    max-width: 36vw;
+    padding: 0.6rem 1rem;
+    font-size: 0.88rem;
+    gap: 0.35rem;
+    min-height: 44px;
+    max-width: 38vw;
   }
   .nav-mobile-cta--user { padding: 0.28rem 0.65rem 0.28rem 0.28rem; }
   .nav-mobile-cta--user .nav-mobile-cta-avatar { width: 24px; height: 24px; font-size: 0.72rem; }

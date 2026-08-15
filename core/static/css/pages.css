@@ -2663,6 +2663,43 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   background: linear-gradient(90deg, transparent, rgba(11,77,46,0.08) 20%, rgba(11,77,46,0.08) 80%, transparent);
   margin: 0.7rem 0.8rem;
 }
+/* Route back to the shop from under the order list. Essential on phones,
+   where .dash-sidebar-footer (the only other shop link) is display:none. */
+.dash-reorder {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px dashed rgba(11,77,46,0.14);
+}
+.dash-reorder-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  background: var(--green);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.85rem 1.9rem;
+  border-radius: 999px;
+  text-decoration: none;
+  min-height: 48px;
+  box-shadow: 0 4px 14px rgba(11,77,46,0.18);
+  transition: background 0.2s, transform 0.16s, box-shadow 0.2s;
+}
+.dash-reorder-btn:hover,
+.dash-reorder-btn:focus-visible {
+  background: #093b23;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(11,77,46,0.28);
+  outline: none;
+}
+.dash-reorder-btn:active { transform: translateY(0); }
+@media (max-width: 560px) {
+  .dash-reorder-btn { width: 100%; }
+}
+
 .dash-sidebar-footer {
   padding: 0.6rem 0.8rem 0.8rem;
   border-top: 1px solid rgba(11,77,46,0.06);
