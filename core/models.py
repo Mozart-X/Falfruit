@@ -1337,6 +1337,13 @@ class VacancyListing(models.Model):
         ("part_time", "Part Time"),
         ("contract",  "Contract"),
     ]
+    # Purely structural: lets the admin edit roles INSIDE the Vacancy Page
+    # screen instead of a second, disconnected sidebar entry. Nullable so no
+    # existing row can break; the view still queries listings directly.
+    page         = models.ForeignKey(
+        "VacancyPage", on_delete=models.CASCADE, related_name="listings",
+        null=True, blank=True, default=1,
+    )
     title        = models.CharField(max_length=100,
                                     help_text="e.g. Delivery Rider, Packing Staff")
     job_type     = models.CharField(max_length=20, choices=TYPE_CHOICES, default="full_time")

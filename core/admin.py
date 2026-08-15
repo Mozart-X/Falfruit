@@ -34,7 +34,7 @@ _GROUPS = [
                    "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission",
-                   "SmsSettings", "Otp", "VacancyPage", "VacancyListing",
+                   "SmsSettings", "Otp", "VacancyPage",
                    "ContactMessage", "ErrorLog"]),
     ("USERS",     ["User", "Group", "UserProfile", "DeliveryZone"]),
 ]
@@ -1077,14 +1077,32 @@ class UserProfileAdmin(admin.ModelAdmin):
 # 16. VACANCY PAGE
 # ══════════════════════════════════════════════════════════════════════════════
 
+class VacancyListingInline(admin.StackedInline):
+    """
+    Job openings edited INSIDE the Vacancy Page screen. Previously they were a
+    separate sidebar entry, so managing one page meant visiting two screens
+    ("Vacancy Page" and "Vacancies") with no hint that they were related.
+    Same pattern as About Page's image gallery inline.
+    """
+    model   = VacancyListing
+    extra   = 0
+    ordering = ("-created_at",)
+    readonly_fields = ("created_at",)
+    fields  = (("title", "is_active"), ("job_type", "location"),
+               "description", "how_to_apply")
+
+
 @admin.register(VacancyPage, site=falfruit_admin)
 class VacancyPageAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {
-            "description": "Controls the /vacancy/ page. Toggle 'Is hiring' to show or hide open roles.",
+            "description": "Controls the /vacancy/ page. Turn 'Is hiring' OFF to show "
+                           "the 'no open positions' message and hide every role below, "
+                           "without deleting them.",
             "fields": ("is_hiring", "intro_text"),
         }),
     )
+    inlines = [VacancyListingInline]
 
     def changelist_view(self, request, extra_context=None):
         obj = VacancyPage.load()
@@ -1100,27 +1118,8 @@ class VacancyPageAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(VacancyListing, site=falfruit_admin)
-class VacancyListingAdmin(admin.ModelAdmin):
-    list_display  = ("title", "job_type", "location", "is_active", "created_at")
-    list_editable = ("is_active",)
-    list_filter   = ("job_type", "is_active")
-    search_fields = ("title", "location")
-    readonly_fields = ("created_at",)
-    ordering      = ("-created_at",)
-
-    fieldsets = (
-        (None, {
-            "fields": ("title", ("job_type", "location"), "is_active"),
-        }),
-        ("Role Details", {
-            "fields": ("description", "how_to_apply"),
-        }),
-        ("Meta", {
-            "classes": ("collapse",),
-            "fields": ("created_at",),
-        }),
-    )
+# NOTE: VacancyListing has no standalone admin entry on purpose — roles are
+# edited as an inline inside Vacancy Page above, so one page = one screen.
 
 
 # ══════════════════════════════════════════════════════════════════════════════
