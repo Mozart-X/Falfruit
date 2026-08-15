@@ -55,6 +55,12 @@ def send_order_notification(order):
     if order.promo_code:
         body_lines.append(f"Promo Code : {order.promo_code}")
 
+    # Delivery address on its own labelled line. It used to reach the email
+    # only because it happened to be embedded inside items_summary, which
+    # printed it BETWEEN the "Items:" header and the actual items.
+    if getattr(order, "delivery_address", ""):
+        body_lines.append(f"Deliver to : {order.delivery_address}")
+
     body_lines += [
         "",
         "Items:",

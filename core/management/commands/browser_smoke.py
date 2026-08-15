@@ -103,6 +103,7 @@ class Command(BaseCommand):
         self._scan_orphan_onclick(r)        # onclick -> undefined JS function
         self._scan_css_media_overrides(r)   # later wider @media shadowing
         self._scan_static_freshness(r)      # collected css/js vs source
+        self._scan_site_url_config(r)       # SITE_URL vs ALLOWED_HOSTS
         self._scan_autofocus(r)             # phone keyboard opens on load
         self._scan_dead_models(r)           # admin-registered but unused
         self._scan_admin_visibility(r)      # staff can't see a registered model
@@ -1582,6 +1583,52 @@ class Command(BaseCommand):
             if not missing:
                 r.OK(f"[orphan-admin-content] every value set on {model_name} actually "
                      f"renders on {path} ({kind})")
+
+    def _scan_site_url_config(self, r):
+        """
+        settings.SITE_URL is used to build absolute links that leave the app —
+        the "View in admin" link in every order-notification email, canonical
+        tags, OG URLs. If it does not match a host the site actually answers
+        on, every one of those links is broken and nobody notices, because the
+        pages themselves work fine.
+
+        Real case: order emails linked to https://falfruit.com/godpanel/... on
+        a site served from falfruitnepal.com, because .env never set SITE_URL
+        and the default was wrong.
+        """
+        from django.conf import settings as dj
+        from urllib.parse import urlparse
+
+        site_url = (getattr(dj, "SITE_URL", "") or "").strip()
+        hosts = [h.strip().lower() for h in getattr(dj, "ALLOWED_HOSTS", []) if h.strip()]
+        if not site_url:
+            r.FAIL("[site-url] SITE_URL is empty — absolute links in emails and "
+                   "canonical tags will be malformed")
+            return
+        host = (urlparse(site_url).hostname or "").lower()
+        if not host:
+            r.FAIL(f"[site-url] SITE_URL={site_url!r} has no hostname")
+            return
+        if not hosts or "*" in hosts:
+            r.WARN(f"[site-url] SITE_URL host is {host!r}; ALLOWED_HOSTS is empty or "
+                   f"'*' so it can't be cross-checked")
+            return
+
+        def matches(h, allowed):
+            if allowed.startswith("."):
+                return h == allowed[1:] or h.endswith(allowed)
+            return h == allowed
+
+        if any(matches(host, a) for a in hosts):
+            r.OK(f"[site-url] SITE_URL host {host!r} is in ALLOWED_HOSTS — links "
+                 f"in order emails and canonical tags point at the real site")
+        else:
+            r.FAIL(
+                f"[site-url] SITE_URL is {site_url!r} but this site answers on "
+                f"{hosts}. Every absolute link built from it — the 'View in admin' "
+                f"link in ORDER EMAILS, canonical tags, OG urls — points at the "
+                f"wrong domain. Set SITE_URL in .env to the real https:// origin."
+            )
 
     def _scan_dead_models(self, r):
         """
