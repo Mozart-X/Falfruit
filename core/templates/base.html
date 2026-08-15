@@ -122,7 +122,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
-  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=7.2.1"/>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=7.2.2"/>
   <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.2.1"/>
 
   {% if settings.ga4_measurement_id %}
@@ -483,6 +483,21 @@
       var m = document.cookie.match('(^|;) ?csrftoken=([^;]*)(;|$)');
       return m ? m[2] : '';
     }
+  </script>
+  <script>
+  // Focus the first form field on POINTER devices only. The HTML autofocus
+  // attribute pops the on-screen keyboard the instant a phone loads /login/
+  // or /register/, which covers most of the form before the user has read
+  // anything. On a phone the keyboard should appear when they tap a field.
+  (function () {
+    var el = document.querySelector('[data-autofocus]');
+    if (!el) return;
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var touch  = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    var narrow = window.innerWidth < 900;
+    if (coarse || touch || narrow) return;   // phone / tablet: leave it alone
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  })();
   </script>
   <script src="{% static 'js/main.js' %}?v=7.0.8"></script>
 </body>

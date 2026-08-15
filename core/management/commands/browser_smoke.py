@@ -93,6 +93,7 @@ class Command(BaseCommand):
         self._scan_url_and_include_refs(r)  # {% url %} / include / extends
         self._scan_orphan_onclick(r)        # onclick -> undefined JS function
         self._scan_css_media_overrides(r)   # later wider @media shadowing
+        self._scan_autofocus(r)             # phone keyboard opens on load
         self._scan_dead_models(r)           # admin-registered but unused
         self._scan_admin_visibility(r)      # staff can't see a registered model
         self._scan_missing_migrations(r)    # makemigrations --check
@@ -1247,6 +1248,38 @@ class Command(BaseCommand):
                      f"{res['pct']}% of screen ({kind})")
         finally:
             page.set_viewport_size(vp)
+
+    def _scan_autofocus(self, r):
+        """
+        A bare `autofocus` attribute pops the on-screen keyboard the moment a
+        phone loads the page, covering most of the form before the customer
+        has read it. Use data-autofocus + the pointer-gated focus in base.html.
+        """
+        import re
+        # Must look like a real HTML attribute: whitespace before, and end of
+        # attribute after (space, /, >, or =). The word appearing in a JS or
+        # HTML comment must not count — that false-positived on this very
+        # scanner's own explanatory comment in base.html.
+        attr = re.compile(r"\sautofocus(?=[\s/>=]|$)")
+        hits = []
+        for path, lines in self._iter_templates(self._template_roots()):
+            for i, line in enumerate(lines, 1):
+                stripped = line.strip()
+                if stripped.startswith(("//", "*", "<!--", "#", "{#")):
+                    continue
+                if "data-autofocus" in line:
+                    continue
+                # only consider the part of the line that is inside a tag
+                in_tag = re.sub(r"//.*$", "", line)
+                if attr.search(in_tag):
+                    hits.append((path, i, stripped[:80]))
+        for path, ln, snip in hits:
+            r.FAIL(f"[autofocus] {path}:{ln} bare `autofocus` opens the phone keyboard "
+                   f"on page load and hides the form. Use data-autofocus (base.html "
+                   f"focuses it on pointer devices only). Line: {snip!r}")
+        if not hits:
+            r.OK("[autofocus] no bare autofocus attributes (phone keyboard won't "
+                 "open until the user taps a field)")
 
     def _scan_dead_models(self, r):
         """
