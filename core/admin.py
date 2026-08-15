@@ -951,7 +951,7 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
             ),
         }),
         ("Coverage & Timing", {
-            "fields": ("areas_covered", "delivery_time"),
+            "fields": ("areas_covered",),
         }),
         ("Charges", {
             "description": "The charge is HIDDEN by default. Only tick 'Show delivery "

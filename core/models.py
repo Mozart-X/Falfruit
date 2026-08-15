@@ -1208,11 +1208,6 @@ class DeliveryInfo(models.Model):
         # the browser builds a real unclosed <iframe> that eats the Save button.
         help_text="Optional: paste an &lt;iframe&gt; embed code from Google Maps. Leave blank to hide.",
     )
-    delivery_time   = models.CharField(
-        max_length=120,
-        default="Same day (order before 2 PM), next day otherwise",
-        help_text="Short delivery time description shown on the Info page.",
-    )
     show_delivery_charge = models.BooleanField(
         default=False,
         help_text="Tick to show the delivery charge on the Delivery & FAQ page. "
