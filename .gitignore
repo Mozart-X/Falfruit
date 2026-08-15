@@ -60,3 +60,15 @@ _archive_stale_templates/
 smoke_report.html
 smoke_screens/
 smoke_report.html
+
+# Local backups / dumps / raw originals — never commit
+*.backup-*
+*.sql
+*.tar.gz
+*.tar
+db.sqlite3-shm
+db.sqlite3-wal
+media_backup_originals/
+vps_full.json
+local.py
+run-falfruit.bat
