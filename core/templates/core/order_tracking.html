@@ -31,11 +31,22 @@
 {% endcomment %}
 <section class="claim-page">
   <div class="claim-card">
-    <h2 class="claim-title">Save this order to an account</h2>
-    <div class="claim-user">
-      <span class="claim-user-label">Username</span>
-      <span class="claim-user-value">{{ claim_username }}</span>
+    <h2 class="claim-title">Save this order &amp; track it live</h2>
+
+    <label class="claim-field-label" for="claim-name">Name</label>
+    <div class="claim-pw-row">
+      <input type="text" id="claim-name" class="claim-input" value="{{ order.customer_name }}"
+             maxlength="60" readonly aria-label="Your name"/>
+      <button type="button" class="claim-edit" onclick="editClaimName(this)">Edit</button>
     </div>
+
+    <label class="claim-field-label" for="claim-user-shown">Username</label>
+    <div class="claim-user">
+      <span class="claim-user-value" id="claim-user-shown">{{ claim_username }}</span>
+      <span class="claim-user-note">your phone number</span>
+    </div>
+
+    <label class="claim-field-label" for="claim-password">Password</label>
     <div class="claim-pw-row">
       <input type="text" id="claim-password" class="claim-input"
              placeholder="Choose a password" autocomplete="new-password"
@@ -53,6 +64,11 @@
 </section>
 <script>
   window._claimOrderCode = "{{ order.order_code|escapejs }}";
+  function editClaimName(btn) {
+    var i = document.getElementById('claim-name');
+    i.readOnly = false; i.focus(); i.select();
+    btn.style.display = 'none';
+  }
   function toggleClaimPw(btn) {
     var i = document.getElementById('claim-password');
     var hidden = i.type === 'password';

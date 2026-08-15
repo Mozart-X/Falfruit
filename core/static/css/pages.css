@@ -5194,3 +5194,20 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 }
 .claim-btn-wide:hover:not(:disabled) { background: #093b23; }
 .claim-btn-wide:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* claim card: labelled fields, locked name with an inline Edit */
+.claim-field-label {
+  display: block; margin: 0.85rem 0 0.3rem;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--muted);
+}
+.claim-field-label:first-of-type { margin-top: 0; }
+.claim-input[readonly] { background: #f4f8f5; color: var(--text); }
+.claim-edit {
+  flex: 0 0 auto; background: none; border: none;
+  color: var(--green); font-family: inherit; font-size: 0.85rem; font-weight: 600;
+  text-decoration: underline; cursor: pointer; padding: 0 0.4rem; min-height: 46px;
+}
+.claim-edit:hover { color: #093b23; }
+.claim-user { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+.claim-user-note { font-size: 0.76rem; color: var(--muted); }

@@ -1204,10 +1204,19 @@ def claim_account_api(request):
     if User.objects.filter(username=phone).exists():
         return JsonResponse({"error": "An account already exists for this number. Please sign in."}, status=400)
 
+    # They may have corrected their name on the claim card.
+    typed_name = (data.get("name") or "").strip()
+    if typed_name:
+        cleaned, name_err = validate_customer_name(typed_name)
+        if name_err:
+            return JsonResponse({"error": name_err}, status=400)
+        display_name = cleaned
+    else:
+        display_name = order.customer_name or ""
     try:
         user = User.objects.create_user(
             username=phone, password=password,
-            first_name=(order.customer_name or "")[:30],
+            first_name=display_name[:30],
         )
     except IntegrityError:
         return JsonResponse({"error": "An account already exists for this number. Please sign in."}, status=400)

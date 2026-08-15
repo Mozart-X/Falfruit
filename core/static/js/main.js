@@ -1107,7 +1107,8 @@ async function claimAccount() {
       method: "POST",
       headers: { "Content-Type": "application/json",
                  "X-CSRFToken": csrfEl ? csrfEl.value : "" },
-      body: JSON.stringify({ order_code: window._claimOrderCode, password: pw }),
+      body: JSON.stringify({ order_code: window._claimOrderCode, password: pw,
+                             name: (document.getElementById("claim-name") || {}).value || "" }),
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
