@@ -1661,8 +1661,22 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 }
 /* Contact list — icon prefix, tight, single-column but visually scannable */
 .footer-contact-list { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; margin: 0; padding: 0; }
-.footer-contact-list li { display: flex; align-items: flex-start; gap: 0.55rem; padding: 5px 0; font-size: 0.86rem; line-height: 1.4; color: rgba(255,255,255,0.65); }
-.footer-contact-list li .fc-icon { flex: 0 0 auto; opacity: 0.85; font-size: 0.85rem; line-height: 1.4; }
+.footer-contact-list li {
+  display: grid;                      /* fixed icon column keeps every row's
+                                         text starting at the same x */
+  grid-template-columns: 1.35em 1fr;
+  align-items: center;                /* was flex-start, so glyphs of different
+                                         heights sat off the text baseline */
+  gap: 0.5rem;
+  padding: 5px 0;
+  font-size: 0.86rem; line-height: 1.45;
+  color: rgba(255,255,255,0.65);
+}
+.footer-contact-list li .fc-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.9rem; line-height: 1; opacity: 0.85;
+  font-style: normal;
+}
 .footer-contact-list li a { color: inherit; text-decoration: none; transition: color 0.2s; }
 .footer-contact-list li a:hover { color: var(--amber-light); }
 
@@ -1726,28 +1740,13 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   .footer-brand,
   .footer-col--contact { grid-column: 1 / -1; }
   .footer-desc { max-width: 100%; font-size: 0.85rem; }
-  /* Contact spans both columns, so its content used to sit hard left and
-     leave a dead half-width gap to the right. Lay it out internally: title
-     across the top, details bottom-left, social icons filling what was the
-     empty space. Nothing in the footer is blank now. */
-  .footer-col--contact {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "title   title"
-      "details socials";
-    column-gap: 1rem;
-    align-items: start;
-  }
-  .footer-col--contact > .footer-col-title      { grid-area: title; }
-  .footer-col--contact > .footer-contact-list   { grid-area: details; }
+  /* Socials sit BELOW the contact details, same as desktop. Putting them in a
+     right-hand column filled the gap but read as a separate, unrelated block. */
   .footer-col--contact > .footer-contact-socials {
-    grid-area: socials;
-    display: grid;
-    grid-template-columns: repeat(3, auto);
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
-    align-content: start;
-    margin-top: 0.3rem;
+    margin-top: 0.9rem;
   }
   .footer-col-title { font-size: 0.95rem; margin-bottom: 0.5rem; }
   .footer-col ul a { padding: 5px 0; min-height: 30px; line-height: 20px; font-size: 0.84rem; }

@@ -2441,11 +2441,16 @@
 
 /* ── Footer links ───────────────────────────────────────────────────────── */
 .auth-links {
+  /* One line: "Forgot password? · Create account". This was column-flex, which
+     pushed the separator onto its own row and left the two links floating far
+     apart. Wraps to two lines only if the viewport is genuinely too narrow. */
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.7rem;
-  margin-top: 1.5rem;
+  justify-content: center;
+  gap: 0.1rem 0.35rem;
+  margin-top: 1.35rem;
 }
 .auth-link {
   /* min-height + padding = comfortable 24px+ mobile tap target (WCAG 2.5.5). */
