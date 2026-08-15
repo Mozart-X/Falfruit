@@ -1590,6 +1590,124 @@
   .infop-schedule-divider { width: 100%; height: 1px; margin: 0; }
 }
 
+/* ── Delivery windows — 2-panel comparison (Same Day vs Next Day) ──────── */
+.infop-windows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+  margin-bottom: 2rem;
+}
+.infop-window {
+  position: relative;
+  background: #fff;
+  border: 1px solid rgba(11,77,46,0.08);
+  border-radius: 20px;
+  padding: 1.6rem 1.7rem 1.5rem;
+  box-shadow: 0 6px 26px rgba(11,77,46,0.06), 0 1px 3px rgba(0,0,0,0.04);
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.infop-window:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 34px rgba(11,77,46,0.12), 0 2px 6px rgba(0,0,0,0.05);
+}
+.infop-window--sameday { border-top: 3px solid #2e7d32; }
+.infop-window--nextday { border-top: 3px solid var(--amber); }
+.infop-window-head { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.55rem; }
+.infop-window-badge {
+  display: inline-block;
+  background: #e8f5e9;
+  color: #1b5e20;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+}
+.infop-window-badge--amber { background: #fff4d6; color: #7a5a10; }
+.infop-window-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--green);
+  margin: 0;
+  line-height: 1.15;
+}
+.infop-window-time {
+  font-size: 0.95rem;
+  color: var(--text);
+  margin: 0.2rem 0 0.6rem;
+}
+.infop-window-time strong { color: var(--green); font-weight: 700; }
+.infop-window-note {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+.infop-window-feats {
+  list-style: none;
+  padding: 0.9rem 0 0;
+  margin: 0;
+  border-top: 1px dashed rgba(11,77,46,0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.infop-window-feats li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.infop-window-feats li span { font-size: 0.95rem; }
+@media (max-width: 640px) {
+  .infop-windows { grid-template-columns: 1fr; gap: 0.9rem; }
+  .infop-window { padding: 1.3rem 1.4rem 1.2rem; }
+}
+
+/* ── Help panel pill-tabs (merged FAQ + Policies) ──────────────────────── */
+.infop-help-tabs {
+  display: inline-flex;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  background: rgba(11,77,46,0.06);
+  border-radius: 999px;
+  margin: 0 auto 1.75rem;
+}
+.infop-section-header + .infop-help-tabs { display: flex; width: max-content; margin-left: auto; margin-right: auto; }
+.infop-help-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.6rem 1.15rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.infop-help-tab:hover { color: var(--green); }
+.infop-help-tab.is-active {
+  background: #fff;
+  color: var(--green);
+  box-shadow: 0 2px 8px rgba(11,77,46,0.10);
+}
+.infop-help-tab-icon { font-size: 0.95rem; line-height: 1; }
+.infop-help-panel { animation: infopHelpFade 0.25s ease; }
+@keyframes infopHelpFade {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 480px) {
+  .infop-help-tabs { width: 100%; justify-content: center; }
+  .infop-help-tab { flex: 1; justify-content: center; font-size: 0.85rem; padding: 0.55rem 0.7rem; }
+}
+
 /* ── Areas card ──────────────────────────────────────────────────────────── */
 .infop-areas-card {
   background: #fff;

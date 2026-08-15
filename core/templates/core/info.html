@@ -61,26 +61,35 @@
 
     <div class="infop-section-header">
       <span class="infop-eyebrow">We Come to You</span>
-      <h2 class="infop-heading">How delivery works</h2>
-      <p class="infop-sub">Two simple windows. Order early for same-day, or we'll bring it the next morning.</p>
+      <h2 class="infop-heading">Pick your delivery window</h2>
+      <p class="infop-sub">Order before 2 PM for same-day, later for tomorrow morning.</p>
     </div>
 
-    <!-- Schedule card -->
-    <div class="infop-schedule-card">
-      <div class="infop-schedule-row">
-        <span class="infop-schedule-dot infop-schedule-dot--green"></span>
-        <div>
-          <span class="infop-schedule-title">Same Day Delivery</span>
-          <span class="infop-schedule-note">{{ delivery.same_day_note|default:"Order before 2:00 PM" }}</span>
+    <!-- Two-panel comparison: Same Day vs Next Day -->
+    <div class="infop-windows">
+      <div class="infop-window infop-window--sameday">
+        <div class="infop-window-head">
+          <span class="infop-window-badge">TODAY</span>
+          <h3 class="infop-window-title">Same Day</h3>
         </div>
+        <div class="infop-window-time">Order by <strong>2:00 PM</strong></div>
+        <p class="infop-window-note">{{ delivery.same_day_note|default:"Placed before 2 PM. Hand-picked, packed, and at your door by evening." }}</p>
+        <ul class="infop-window-feats">
+          <li><span>🍎</span> Harvested this morning</li>
+          <li><span>⏱</span> Delivered by evening</li>
+        </ul>
       </div>
-      <div class="infop-schedule-divider"></div>
-      <div class="infop-schedule-row">
-        <span class="infop-schedule-dot infop-schedule-dot--amber"></span>
-        <div>
-          <span class="infop-schedule-title">Next Day Delivery</span>
-          <span class="infop-schedule-note">{{ delivery.next_day_note|default:"Orders placed after 2:00 PM" }}</span>
+      <div class="infop-window infop-window--nextday">
+        <div class="infop-window-head">
+          <span class="infop-window-badge infop-window-badge--amber">TOMORROW</span>
+          <h3 class="infop-window-title">Next Day</h3>
         </div>
+        <div class="infop-window-time">Order after <strong>2:00 PM</strong></div>
+        <p class="infop-window-note">{{ delivery.next_day_note|default:"We'll bring your order the next morning, freshly picked at dawn." }}</p>
+        <ul class="infop-window-feats">
+          <li><span>🌅</span> Fresh morning slot</li>
+          <li><span>📦</span> Priority packed</li>
+        </ul>
       </div>
     </div>
 
@@ -103,123 +112,128 @@
   </div>
 </section>
 
-<!-- ── FAQ ────────────────────────────────────────────────────────────────── -->
-{% if faqs %}
-<section class="infop-section infop-section--alt" id="faq">
+<!-- ── HELP & ANSWERS (merged FAQ + Policies with pill tabs) ─────────────── -->
+{% if faqs or policy.terms_conditions or policy.refund_policy or policy.privacy_policy or policy.payment_policy %}
+<section class="infop-section infop-section--alt" id="help">
   <div class="infop-container">
 
     <div class="infop-section-header">
-      <span class="infop-eyebrow">Got Questions?</span>
-      <h2 class="infop-heading">Frequently Asked Questions</h2>
-      <p class="infop-sub">Can't find the answer? Reach us on WhatsApp and we'll help right away.</p>
+      <span class="infop-eyebrow">Help &amp; Answers</span>
+      <h2 class="infop-heading">Have questions?</h2>
+      <p class="infop-sub">Common questions and full policies. All in one place.</p>
     </div>
 
-    <div class="infop-faq-list">
-      {% for item in faqs %}
-      <div class="infop-faq-item" id="faq-{{ forloop.counter }}">
-        <button class="infop-faq-btn" onclick="toggleFAQ({{ forloop.counter }})" aria-expanded="false">
-          <span class="infop-faq-num">{{ forloop.counter }}</span>
-          <span class="infop-faq-q">{{ item.question }}</span>
-          <span class="infop-faq-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-        <div class="infop-faq-answer" id="faq-ans-{{ forloop.counter }}">
-          <div style="min-height: 0;">
-            <div class="infop-faq-answer-inner">{{ item.answer|linebreaks }}</div>
+    <div class="infop-help-tabs" role="tablist">
+      {% if faqs %}
+      <button class="infop-help-tab is-active" role="tab" aria-selected="true" data-tab="faq" onclick="showHelpTab('faq', this)">
+        <span class="infop-help-tab-icon">💬</span> Common Questions
+      </button>
+      {% endif %}
+      <button class="infop-help-tab {% if not faqs %}is-active{% endif %}" role="tab" aria-selected="{% if faqs %}false{% else %}true{% endif %}" data-tab="policies" onclick="showHelpTab('policies', this)">
+        <span class="infop-help-tab-icon">📄</span> Policies &amp; Terms
+      </button>
+    </div>
+
+    {% if faqs %}
+    <div class="infop-help-panel" data-panel="faq" role="tabpanel">
+      <div class="infop-faq-list">
+        {% for item in faqs %}
+        <div class="infop-faq-item" id="faq-{{ forloop.counter }}">
+          <button class="infop-faq-btn" onclick="toggleFAQ({{ forloop.counter }})" aria-expanded="false">
+            <span class="infop-faq-num">{{ forloop.counter }}</span>
+            <span class="infop-faq-q">{{ item.question }}</span>
+            <span class="infop-faq-chevron">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="infop-faq-answer" id="faq-ans-{{ forloop.counter }}">
+            <div style="min-height: 0;">
+              <div class="infop-faq-answer-inner">{{ item.answer|linebreaks }}</div>
+            </div>
           </div>
         </div>
+        {% endfor %}
       </div>
-      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="infop-help-panel" data-panel="policies" role="tabpanel" {% if faqs %}style="display:none;"{% endif %}>
+      <div class="infop-policy-list">
+
+        {% if policy.terms_conditions %}
+        <div class="infop-policy-item">
+          <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+            <span class="infop-policy-badge">📋</span>
+            <span>Terms &amp; Conditions</span>
+            <span class="infop-policy-chevron">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="infop-policy-body">
+            <div style="min-height: 0;">
+              <div class="infop-policy-body-inner">{{ policy.terms_conditions|linebreaks }}</div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if policy.refund_policy %}
+        <div class="infop-policy-item">
+          <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+            <span class="infop-policy-badge">↩️</span>
+            <span>Refund &amp; Return Policy</span>
+            <span class="infop-policy-chevron">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="infop-policy-body">
+            <div style="min-height: 0;">
+              <div class="infop-policy-body-inner">{{ policy.refund_policy|linebreaks }}</div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if policy.privacy_policy %}
+        <div class="infop-policy-item">
+          <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+            <span class="infop-policy-badge">🔒</span>
+            <span>Privacy Policy</span>
+            <span class="infop-policy-chevron">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="infop-policy-body">
+            <div style="min-height: 0;">
+              <div class="infop-policy-body-inner">{{ policy.privacy_policy|linebreaks }}</div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if policy.payment_policy %}
+        <div class="infop-policy-item">
+          <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
+            <span class="infop-policy-badge">💳</span>
+            <span>Payment Policy</span>
+            <span class="infop-policy-chevron">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="infop-policy-body">
+            <div style="min-height: 0;">
+              <div class="infop-policy-body-inner">{{ policy.payment_policy|linebreaks }}</div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+      </div>
     </div>
 
   </div>
 </section>
 {% endif %}
-
-<!-- ── POLICIES ───────────────────────────────────────────────────────────── -->
-<section class="infop-section" id="policies">
-  <div class="infop-container">
-
-    <div class="infop-section-header">
-      <span class="infop-eyebrow">Our Commitments</span>
-      <h2 class="infop-heading">Terms &amp; Policies</h2>
-      <p class="infop-sub">We believe in full transparency with our customers.</p>
-    </div>
-
-    <div class="infop-policy-list">
-
-      {% if policy.terms_conditions %}
-      <div class="infop-policy-item">
-        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
-          <span class="infop-policy-badge">📋</span>
-          <span>Terms &amp; Conditions</span>
-          <span class="infop-policy-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-        <div class="infop-policy-body">
-          <div style="min-height: 0;">
-            <div class="infop-policy-body-inner">{{ policy.terms_conditions|linebreaks }}</div>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-      {% if policy.refund_policy %}
-      <div class="infop-policy-item">
-        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
-          <span class="infop-policy-badge">↩️</span>
-          <span>Refund &amp; Return Policy</span>
-          <span class="infop-policy-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-        <div class="infop-policy-body">
-          <div style="min-height: 0;">
-            <div class="infop-policy-body-inner">{{ policy.refund_policy|linebreaks }}</div>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-      {% if policy.privacy_policy %}
-      <div class="infop-policy-item">
-        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
-          <span class="infop-policy-badge">🔒</span>
-          <span>Privacy Policy</span>
-          <span class="infop-policy-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-        <div class="infop-policy-body">
-          <div style="min-height: 0;">
-            <div class="infop-policy-body-inner">{{ policy.privacy_policy|linebreaks }}</div>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-      {% if policy.payment_policy %}
-      <div class="infop-policy-item">
-        <button class="infop-policy-btn" onclick="togglePolicy(this)" aria-expanded="false">
-          <span class="infop-policy-badge">💳</span>
-          <span>Payment Policy</span>
-          <span class="infop-policy-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-        <div class="infop-policy-body">
-          <div style="min-height: 0;">
-            <div class="infop-policy-body-inner">{{ policy.payment_policy|linebreaks }}</div>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-    </div>
-  </div>
-</section>
 
 <!-- ── CTA ────────────────────────────────────────────────────────────────── -->
 <section class="info-cta-section">
@@ -251,6 +265,17 @@ function togglePolicy(btn) {
   var open = btn.getAttribute('aria-expanded') === 'true';
   btn.setAttribute('aria-expanded', open ? 'false' : 'true');
   btn.closest('.infop-policy-item').classList.toggle('infop-policy-item--open', !open);
+}
+
+function showHelpTab(name, clickedTab) {
+  document.querySelectorAll('.infop-help-tab').forEach(function(t) {
+    var on = t.getAttribute('data-tab') === name;
+    t.classList.toggle('is-active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.infop-help-panel').forEach(function(p) {
+    p.style.display = p.getAttribute('data-panel') === name ? '' : 'none';
+  });
 }
 </script>
 
