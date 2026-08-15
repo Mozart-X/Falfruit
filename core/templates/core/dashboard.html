@@ -142,19 +142,12 @@
             <input type="email" name="email" value="{{ user.email }}" maxlength="254" autocomplete="email"/>
           </div>
           <div class="auth-field">
-            <label>Active Delivery Location &nbsp;<span class="auth-opt">(Required for one-click checkout)</span></label>
-            <textarea name="address" rows="2" maxlength="300" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu">{{ profile.address }}</textarea>
+            <label>Delivery Address</label>
+            <textarea name="address" rows="2" maxlength="300" required
+                      placeholder="e.g. Newroad, Kathmandu">{{ profile.address }}</textarea>
           </div>
           <div class="auth-grid-2">
-            <div class="auth-field">
-               <label>Delivery Zone</label>
-               <select name="delivery_zone" style="width:100%; padding:0.8rem; border-radius:8px; border:1px solid #c2ccce; background:#f9fbfa;">
-                  <option value="">-- Select Zone --</option>
-                  {% for zone in delivery_zones %}
-                     <option value="{{ zone.id }}" {% if profile.delivery_zone.id == zone.id %}selected{% endif %}>{{ zone.name }}</option>
-                  {% endfor %}
-               </select>
-            </div>
+
             <div class="auth-field">
               <label>Google Maps Link <span class="auth-opt">(optional)</span></label>
               <input type="url" name="map_link" placeholder="Paste your map link here" value="{{ profile.map_link }}" maxlength="500"/>

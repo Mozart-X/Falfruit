@@ -758,6 +758,16 @@ def register_view(request):
         form_data = {"name": name, "email": email, "address": address,
                      "phone": phone_raw, "country_code": country_code}
 
+        # Delivery address is the whole point of the account — it is what makes
+        # one-click reordering work, and a rider cannot deliver without it.
+        # It used to be marked "optional" on the form.
+        addr_clean, addr_err = validate_delivery_address(address)
+        if addr_err:
+            error = addr_err
+            address = ""
+        else:
+            address = addr_clean
+
         if not name:
             error = "Full name is required."
         elif country_code == "+977" and len(phone_username) != 10:
@@ -814,24 +824,25 @@ def dashboard_view(request):
             name    = request.POST.get("name", "").strip()
             email   = request.POST.get("email", "").strip()
             address = request.POST.get("address", "").strip()
-            zone_id = request.POST.get("delivery_zone", "")
             map_link = request.POST.get("map_link", "").strip()
-            if not name:
-                request.session["dash_error"] = "Name cannot be empty."
+            name_clean, name_err = validate_customer_name(name)
+            addr_clean, addr_err = validate_delivery_address(address)
+            if name_err:
+                request.session["dash_error"] = name_err
+            elif addr_err:
+                request.session["dash_error"] = addr_err
             else:
-                request.user.first_name = name
+                request.user.first_name = name_clean
                 request.user.email      = email
                 request.user.save(update_fields=["first_name", "email"])
-                profile.address = address
+                profile.address = addr_clean
                 profile.map_link = map_link[:500]
-                if zone_id and zone_id.isdigit():
-                    try:
-                        zone = DeliveryZone.objects.get(pk=int(zone_id), is_active=True)
-                        profile.delivery_zone = zone
-                    except DeliveryZone.DoesNotExist:
-                        pass
-                else:
-                    profile.delivery_zone = None
+                # The zone is worked out FROM the address, never asked for.
+                # Reading it from POST here would wipe it to None now that the
+                # picker is gone from the form.
+                inferred = infer_delivery_zone(addr_clean)
+                if inferred:
+                    profile.delivery_zone = inferred
                 profile.save(update_fields=["address", "map_link", "delivery_zone"])
                 request.session["dash_success"] = "Profile updated successfully."
 

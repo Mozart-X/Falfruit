@@ -123,7 +123,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
   <link rel="stylesheet" href="{% static 'css/main.css' %}?v=7.3.0"/>
-  <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.5.0"/>
+  <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=7.6.0"/>
 
   {% if settings.ga4_measurement_id %}
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ settings.ga4_measurement_id|urlencode }}"></script>
@@ -445,7 +445,7 @@
 
         <div class="checkout-field">
           <label for="co-address">Delivery Location</label>
-          <textarea id="co-address" placeholder="e.g. Lazimpat, near Himalayan Bank, Kathmandu..." required rows="3" maxlength="400"></textarea>
+          <textarea id="co-address" placeholder="e.g. Newroad, Kathmandu" required rows="3" maxlength="400"></textarea>
         </div>
 
         <p id="checkout-error" class="checkout-error" style="display:none;"></p>
@@ -546,6 +546,6 @@
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
   })();
   </script>
-  <script src="{% static 'js/main.js' %}?v=7.5.0"></script>
+  <script src="{% static 'js/main.js' %}?v=7.6.0"></script>
 </body>
 </html>

@@ -53,9 +53,9 @@
       </div>
 
       <div class="auth-field">
-        <label for="id_address">Delivery Address <span class="auth-opt">optional</span></label>
-        <textarea id="id_address" name="address" rows="2"
-                  placeholder="Lazimpat, near Himalayan Bank, Kathmandu">{{ form_data.address|default:'' }}</textarea>
+        <label for="id_address">Delivery Address</label>
+        <textarea id="id_address" name="address" rows="2" required maxlength="300"
+                  placeholder="e.g. Newroad, Kathmandu">{{ form_data.address|default:'' }}</textarea>
       </div>
 
       <div class="auth-grid-2">
