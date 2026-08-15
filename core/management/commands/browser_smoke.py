@@ -139,6 +139,15 @@ class Command(BaseCommand):
             self._scan_animations(anon, base, r, kind)
             self._scan_orphan_save_buttons(anon, base, r, kind)
             self._scan_radio_tab_visibility(anon, base, r, kind, "/forgot-password/")
+            self._scan_csrf_failure_wired(anon, base, r, kind)
+            # Crawl every internal link from home + about; dedupe across pages
+            # via self._checked_links, so this stays O(unique-URLs) not O(pages).
+            if self._goto(anon, base + "/"):
+                anon.wait_for_timeout(600)
+                self._scan_internal_links(anon, base, r, kind, "home links")
+            if self._goto(anon, base + "/about/"):
+                anon.wait_for_timeout(400)
+                self._scan_internal_links(anon, base, r, kind, "about links")
             # Verify the about-page marquee is actively animating (its own
             # class, separate from the homepage marquee — was paused by
             # prefers-reduced-motion until this commit).
@@ -221,6 +230,10 @@ class Command(BaseCommand):
             r.FAIL(f"[{name}] page didn't load")
             return
         page.wait_for_timeout(400)
+        # Ten-check DOM health audit on every visited page (images, dup ids,
+        # csrf, a11y names, dead anchors, meta, button-type, form labels,
+        # touch targets on mobile).
+        self._audit_page_health(page, r, kind, name)
         title = page.title() or ""
         if not title:
             r.WARN(f"[{name}] empty <title>")
@@ -772,6 +785,256 @@ class Command(BaseCommand):
             )
         if not result:
             r.OK(f"[{path}] every radio-tab group visually differentiates its selected state ({kind})")
+
+    def _scan_csrf_failure_wired(self, page, base, r, kind):
+        """
+        Sanity-check that CSRF_FAILURE_VIEW resolves to a real friendly page,
+        not the default "Forbidden (CSRF cookie not set)" Django dump. Does a
+        POST to /login/ with no cookies/token and inspects the response.
+        """
+        try:
+            resp = page.request.post(
+                base + "/login/",
+                data={"phone": "0", "password": "x"},
+                headers={"Referer": base + "/login/"},
+            )
+        except Exception as e:
+            r.WARN(f"[csrf] couldn't POST to /login/ without token: {e} ({kind})")
+            return
+        if resp.status != 403:
+            r.FAIL(f"[csrf] tokenless POST /login/ returned {resp.status}, expected 403 ({kind})")
+            return
+        body = resp.text() or ""
+        # Look for the friendly page's key markers, not Django's default.
+        if "csrfReloadBtn" not in body or "session refreshed" not in body.lower():
+            r.FAIL(f"[csrf] 403 body is NOT the friendly csrf_failure.html — CSRF_FAILURE_VIEW not wired ({kind})")
+        else:
+            r.OK(f"[csrf] tokenless POST → friendly session-expired page with reload button ({kind})")
+
+    def _audit_page_health(self, page, r, kind, name):
+        """
+        One fast JS pass that catches TEN bug classes on any page:
+          1. Broken <img> (naturalWidth === 0)
+          2. Broken <video>/<source> (networkState=3 or error)
+          3. Duplicate id="…" in the DOM
+          4. Interactive elements with NO accessible name (icon-only buttons)
+          5. Dead <a> — href="#" / javascript:void(0) with no click handler
+          6. POST forms missing csrfmiddlewaretoken
+          7. Meta essentials missing (description, viewport)
+          8. <button> inside <form> without an explicit type attribute
+             (defaults to submit — silent form-submit trap)
+          9. Non-hidden form controls with no associated label/aria
+         10. Mobile: touch targets < 32px (hard to tap)
+        """
+        try:
+            page.wait_for_load_state("domcontentloaded", timeout=3000)
+        except Exception:
+            pass
+        try:
+            audit = page.evaluate("""(isMobile) => {
+              const out = {
+                broken_imgs: [], broken_media: [], dup_ids: [], no_a11y: [],
+                dead_links: [], forms_no_csrf: [], meta_missing: [],
+                btn_no_type: [], inputs_no_label: [], tiny_touch: [],
+              };
+              // 1. Broken images
+              document.querySelectorAll('img').forEach(img => {
+                if (img.getAttribute('loading') === 'lazy' && !img.complete) return;
+                if (img.offsetParent === null) return;             // hidden
+                if (img.complete && img.naturalWidth === 0) {
+                  out.broken_imgs.push({
+                    src: (img.currentSrc || img.src || '').slice(0, 140),
+                    alt: (img.alt || '').slice(0, 40),
+                  });
+                }
+              });
+              // 2. Broken <video>/<source>
+              document.querySelectorAll('video').forEach(v => {
+                if (v.error) out.broken_media.push({src: (v.currentSrc || '').slice(0, 140), code: v.error.code});
+                else if (v.networkState === 3) out.broken_media.push({src: (v.currentSrc || '').slice(0, 140), code: 'NO_SOURCE'});
+              });
+              // 3. Duplicate IDs
+              const idMap = {};
+              document.querySelectorAll('[id]').forEach(el => {
+                (idMap[el.id] ||= []).push(el.tagName.toLowerCase());
+              });
+              Object.entries(idMap).forEach(([id, tags]) => {
+                if (tags.length > 1) out.dup_ids.push({id, count: tags.length, tags: tags.slice(0, 3)});
+              });
+              // 4. Accessible name check
+              function accName(el) {
+                const text = (el.textContent || '').trim();
+                if (text) return text;
+                const aria = el.getAttribute('aria-label') || el.getAttribute('title');
+                if (aria && aria.trim()) return aria.trim();
+                const img = el.querySelector('img[alt]');
+                if (img && img.getAttribute('alt') && img.getAttribute('alt').trim()) return img.getAttribute('alt').trim();
+                return '';
+              }
+              document.querySelectorAll('button, a').forEach(el => {
+                if (el.offsetParent === null) return;
+                const b = el.getBoundingClientRect();
+                if (b.width < 4 || b.height < 4) return;
+                if (accName(el)) return;
+                out.no_a11y.push({
+                  tag: el.tagName.toLowerCase(),
+                  cls: (el.className && String(el.className).split(' ')[0]) || '',
+                  html: el.outerHTML.slice(0, 90).replace(/\\s+/g, ' '),
+                });
+              });
+              // 5. Dead anchors
+              document.querySelectorAll('a[href]').forEach(a => {
+                if (a.offsetParent === null) return;
+                const h = a.getAttribute('href') || '';
+                const isDead = h === '#' || h === '' || h.startsWith('javascript:void');
+                if (!isDead) return;
+                if (a.hasAttribute('onclick')) return;
+                if (a.dataset && (a.dataset.toggle || a.dataset.action || a.dataset.nav)) return;
+                out.dead_links.push({
+                  href: h,
+                  text: (a.textContent || '').trim().slice(0, 40),
+                });
+              });
+              // 6. CSRF token in POST forms
+              document.querySelectorAll('form').forEach(f => {
+                const method = (f.getAttribute('method') || 'get').toLowerCase();
+                if (method !== 'post') return;
+                if (f.querySelector('input[name=csrfmiddlewaretoken]')) return;
+                out.forms_no_csrf.push({
+                  action: f.getAttribute('action') || '(current)',
+                  id: f.id || '',
+                });
+              });
+              // 7. Meta essentials
+              if (!document.querySelector('meta[name=viewport]')) out.meta_missing.push('viewport');
+              const desc = document.querySelector('meta[name=description]');
+              if (!desc || !(desc.getAttribute('content') || '').trim()) out.meta_missing.push('description');
+              // 8. Button without type attribute inside form (defaults to submit)
+              document.querySelectorAll('form button').forEach(b => {
+                if (b.hasAttribute('type')) return;
+                if (b.offsetParent === null) return;
+                out.btn_no_type.push({
+                  text: (b.textContent || '').trim().slice(0, 40),
+                  form: (b.closest('form').getAttribute('action') || '(current)'),
+                });
+              });
+              // 9. Form controls without associated label
+              document.querySelectorAll('form input, form select, form textarea').forEach(el => {
+                const type = (el.type || '').toLowerCase();
+                if (['hidden', 'submit', 'button', 'reset', 'image'].includes(type)) return;
+                if (el.offsetParent === null) return;
+                if (el.getAttribute('aria-label')) return;
+                if (el.getAttribute('aria-labelledby')) return;
+                if (el.closest('label')) return;
+                if (el.id && document.querySelector(`label[for="${el.id}"]`)) return;
+                out.inputs_no_label.push({
+                  tag: el.tagName.toLowerCase(),
+                  type: type || '(none)',
+                  name: el.name || '(unnamed)',
+                });
+              });
+              // 10. Touch targets on mobile
+              if (isMobile) {
+                document.querySelectorAll('a, button, input[type=submit], input[type=button], [role=button]').forEach(el => {
+                  if (el.offsetParent === null) return;
+                  const b = el.getBoundingClientRect();
+                  if (b.width === 0 || b.height === 0) return;
+                  if (b.height < 32 || b.width < 32) {
+                    out.tiny_touch.push({
+                      tag: el.tagName.toLowerCase(),
+                      text: (el.textContent || el.value || '').trim().slice(0, 30),
+                      w: Math.round(b.width),
+                      h: Math.round(b.height),
+                    });
+                  }
+                });
+              }
+              return out;
+            }""", kind != "desktop")
+        except Exception:
+            return   # page navigated mid-scan
+
+        # Emit findings — dedupe touch targets to top 5 offenders per page
+        for i in audit["broken_imgs"]:
+            r.FAIL(f"[{name}] broken <img> src={i['src']!r} alt={i['alt']!r} ({kind})")
+        for m in audit["broken_media"]:
+            r.FAIL(f"[{name}] broken <video> src={m['src']!r} error={m['code']} ({kind})")
+        for d in audit["dup_ids"]:
+            r.FAIL(f"[{name}] duplicate id='{d['id']}' — appears {d['count']}× on {d['tags']} ({kind})")
+        for a in audit["no_a11y"][:10]:
+            r.WARN(f"[{name}] {a['tag']}.{a['cls']} has no accessible name — screen readers see nothing: {a['html']!r} ({kind})")
+        for a in audit["dead_links"]:
+            r.WARN(f"[{name}] dead <a href='{a['href']}'> text={a['text']!r} — no handler, no target ({kind})")
+        for f in audit["forms_no_csrf"]:
+            r.FAIL(f"[{name}] POST <form action='{f['action']}'> missing {{% csrf_token %}} — every submit will 403 ({kind})")
+        for m in audit["meta_missing"]:
+            r.WARN(f"[{name}] missing <meta name='{m}'> ({kind})")
+        for b in audit["btn_no_type"]:
+            r.WARN(f"[{name}] <button>{b['text']!r} in form {b['form']!r} has no type — defaults to submit ({kind})")
+        for i in audit["inputs_no_label"]:
+            r.WARN(f"[{name}] <{i['tag']} type='{i['type']}' name='{i['name']}'> has no <label> or aria-label ({kind})")
+        for t in audit["tiny_touch"][:5]:
+            r.WARN(f"[{name}] tiny touch target <{t['tag']}>{t['text']!r} = {t['w']}×{t['h']}px (min 32) ({kind})")
+
+        # OK badges to make it clear the checks ran and passed.
+        clean = (not audit["broken_imgs"] and not audit["broken_media"]
+                 and not audit["dup_ids"] and not audit["forms_no_csrf"])
+        if clean:
+            r.OK(f"[{name}] health audit: images/media/ids/csrf all clean ({kind})")
+
+    def _scan_internal_links(self, page, base, r, kind, name):
+        """
+        Collect every internal <a href> on the page and HEAD each one exactly
+        once across the whole run (dedupe on self._checked_links). Catches
+        broken navigation links, typo'd URLs, and 404'd category slugs.
+        """
+        if not hasattr(self, "_checked_links"):
+            self._checked_links = {}   # url -> status
+        try:
+            links = page.evaluate("""(base) => {
+              const out = new Set();
+              document.querySelectorAll('a[href]').forEach(a => {
+                const h = a.getAttribute('href') || '';
+                if (!h) return;
+                if (h.startsWith('#')) return;
+                if (h.startsWith('mailto:') || h.startsWith('tel:') || h.startsWith('javascript:')) return;
+                if (h.startsWith('http') && !h.startsWith(base)) return;   // external
+                out.add(new URL(h, base + '/').href);
+              });
+              return [...out];
+            }""", base)
+        except Exception:
+            return
+
+        import urllib.request, urllib.error
+        broken = []
+        for url in links:
+            if url in self._checked_links:
+                status = self._checked_links[url]
+            else:
+                try:
+                    req = urllib.request.Request(url, method="HEAD")
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        status = resp.status
+                except urllib.error.HTTPError as e:
+                    status = e.code
+                except Exception:
+                    # Some servers refuse HEAD; retry GET.
+                    try:
+                        req = urllib.request.Request(url, method="GET")
+                        with urllib.request.urlopen(req, timeout=6) as resp:
+                            status = resp.status
+                    except urllib.error.HTTPError as e:
+                        status = e.code
+                    except Exception:
+                        status = 0
+                self._checked_links[url] = status
+            if status >= 400 or status == 0:
+                broken.append((url, status))
+        for url, status in broken:
+            r.FAIL(f"[{name}] internal link {url} → HTTP {status or 'unreachable'} ({kind})")
+        if links and not broken:
+            r.OK(f"[{name}] {len(links)} internal links all resolve 2xx/3xx ({kind})")
 
     def _scan_dashboard_panels(self, page, base, r, kind):
         """
