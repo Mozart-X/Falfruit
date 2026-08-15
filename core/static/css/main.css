@@ -239,6 +239,61 @@ body:has(.auth-page) .hamburger span { background: #fff; }
 #navbar ul .nav-cta::after { display: none !important; }
 
 
+/* Always-visible mobile CTA pill (Login or Account avatar). Sits between
+   the collapsed <ul> and the hamburger so it's the FIRST thing a mobile
+   user sees after the logo. Kills the 'nobody finds the hamburger' bug. */
+.nav-mobile-cta {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.18);
+  border: 1.5px solid rgba(255,255,255,0.6);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  line-height: 1;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: background 0.2s, transform 0.15s, border-color 0.2s;
+  white-space: nowrap;
+}
+.nav-mobile-cta:hover,
+.nav-mobile-cta:focus-visible {
+  background: rgba(255,255,255,0.32);
+  border-color: rgba(255,255,255,0.9);
+  transform: translateY(-1px);
+  outline: none;
+}
+.nav-mobile-cta:active { transform: scale(0.96); }
+.nav-mobile-cta svg { flex: 0 0 auto; }
+/* On scrolled/opaque nav, invert the palette so it stays legible */
+#navbar.scrolled .nav-mobile-cta {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+#navbar.scrolled .nav-mobile-cta:hover { background: #093b23; }
+body:has(.dash-page) .nav-mobile-cta {
+  background: var(--green); border-color: var(--green); color: #fff;
+}
+/* Logged-in variant: circular avatar + tiny 'Account' label */
+.nav-mobile-cta--user { padding: 0.35rem 0.85rem 0.35rem 0.35rem; }
+.nav-mobile-cta-avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: #fff; color: var(--green);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.78rem;
+  font-family: 'Playfair Display', serif;
+  flex: 0 0 auto;
+}
+#navbar.scrolled .nav-mobile-cta--user .nav-mobile-cta-avatar {
+  background: #fff; color: var(--green);
+}
+
 .hamburger {
   display: none;
   flex-direction: column;
@@ -1778,7 +1833,37 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 }
 @media (max-width: 1100px) {
   #navbar ul { display: none; flex-direction: column; } /* match #navbar ul specificity so this actually wins */
-  .hamburger { display: flex; }
+  #navbar { gap: 0.5rem; }
+  .hamburger { display: flex; position: relative; }
+  .nav-mobile-cta { display: inline-flex; }
+  /* Tiny 'MENU' word under the icon so users know it's a menu, not decoration */
+  .hamburger::after {
+    content: 'MENU';
+    position: absolute;
+    top: 100%; left: 50%;
+    transform: translateX(-50%);
+    margin-top: 3px;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: rgba(255,255,255,0.9);
+    pointer-events: none;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  }
+  #navbar.scrolled .hamburger::after,
+  body:has(.dash-page) .hamburger::after,
+  body:has(.auth-page) .hamburger::after,
+  body:has(.auth-scene) .hamburger::after {
+    color: var(--green);
+    text-shadow: none;
+  }
+}
+@media (max-width: 400px) {
+  /* Squeeze the pill down slightly so both fit next to the logo */
+  .nav-mobile-cta { padding: 0.42rem 0.7rem; font-size: 0.78rem; gap: 0.3rem; }
+  .nav-mobile-cta--user .nav-mobile-cta-text { display: none; }
+  .nav-mobile-cta--user { padding: 0.3rem; }
 }
 @media (max-width: 640px) {
   .hero-left { padding: 5.5rem 6vw 3rem; }
