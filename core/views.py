@@ -288,6 +288,18 @@ def order_api(request):
                 return JsonResponse({"error": "All fields are required."}, status=400)
             # Junk guest orders ("JUST 4 U" / "Fxgf") cost a rider a phone call
             # and a failed delivery, so reject them at the door.
+            # A number that already has an account must not place an orphan
+            # guest order — the customer would never see it in their history
+            # and the shop would hold two identities for one person. Ask them
+            # to sign in instead, WITHOUT creating anything yet.
+            existing = _normalize_phone(phone)
+            if len(existing) == 10 and User.objects.filter(username=existing).exists():
+                return JsonResponse({
+                    "needs_login": True,
+                    "phone": existing,
+                    "error": "This number already has an account. Sign in to place the order.",
+                }, status=409)
+
             name, err = validate_customer_name(name)
             if err:
                 return JsonResponse({"error": err}, status=400)
@@ -995,6 +1007,56 @@ def cancel_order_api(request, order_code):
     order.status_updated_at = timezone.now()
     order.save(update_fields=["status", "status_updated_at"])
     return JsonResponse({"success": True})
+
+
+# ── INLINE LOGIN DURING CHECKOUT ───────────────────────────────────────────────
+
+@require_POST
+def checkout_login_api(request):
+    """
+    Sign a returning customer in WITHOUT leaving the checkout.
+
+    Navigating to /login/ mid-checkout is how carts get lost: the cart lives
+    in localStorage on the page they would be leaving, and they rarely come
+    back. This authenticates in place so the order can be submitted straight
+    after, cart intact.
+
+    Same rate limit as the real login form so it cannot be used as a softer
+    password-guessing endpoint.
+    """
+    ip = _get_client_ip(request)
+    if not _rate_check(f"rl_login_{ip}", 15, 900):
+        return JsonResponse({"error": "Too many attempts. Please try again later."}, status=429)
+    if request.user.is_authenticated:
+        return JsonResponse({"success": True})
+
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+
+    phone    = _normalize_phone(data.get("phone") or "")
+    password = data.get("password") or ""
+    if len(phone) != 10 or not password:
+        return JsonResponse({"error": "Enter your password to continue."}, status=400)
+
+    user = authenticate(request, username=phone, password=password)
+    if user is None:
+        return JsonResponse({"error": "Wrong password. Try again, or use Forgot password."}, status=400)
+
+    login(request, user)
+    # login() rotates the CSRF token. The page still holds the pre-login one,
+    # so the very next POST (the order itself) would be rejected with 403 and
+    # the customer would lose the order they just authenticated to place.
+    # Hand back the fresh token so the client can update its forms.
+    from django.middleware.csrf import get_token
+    profile = getattr(user, "profile", None)
+    return JsonResponse({
+        "success": True,
+        "has_zone": bool(profile and profile.delivery_zone_id),
+        "name": user.get_full_name() or user.username,
+        "csrf_token": get_token(request),
+    })
 
 
 # ── CLAIM ACCOUNT AFTER A GUEST ORDER ──────────────────────────────────────────

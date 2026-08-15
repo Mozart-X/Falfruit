@@ -5118,3 +5118,35 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   color: var(--muted); font-size: 0.84rem; text-decoration: none;
 }
 .order-wa-link:hover { color: #25d366; }
+
+/* ── Inline sign-in inside checkout (returning customer) ─────────────────── */
+.signin-box {
+  margin: 0.9rem 0 0.2rem; padding: 0.95rem 1rem;
+  background: #f2f8f4; border: 1px solid rgba(11,77,46,0.16); border-radius: 12px;
+}
+.signin-head { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.7rem; }
+.signin-head strong { color: var(--green); font-size: 0.95rem; }
+.signin-head span { color: var(--muted); font-size: 0.83rem; line-height: 1.45; }
+.signin-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.signin-input {
+  flex: 1 1 150px; min-width: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(11,77,46,0.22); border-radius: 10px;
+  font-size: 16px;              /* >=16px or iOS zooms the page on focus */
+  font-family: inherit; background: #fff; color: var(--text);
+}
+.signin-input:focus { outline: 2px solid var(--green); outline-offset: 1px; border-color: var(--green); }
+.signin-btn {
+  flex: 0 0 auto; background: var(--green); color: #fff; border: none;
+  padding: 0.7rem 1.15rem; border-radius: 10px; min-height: 44px;
+  font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  transition: background 0.2s;
+}
+.signin-btn:hover:not(:disabled) { background: #093b23; }
+.signin-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.signin-error { margin: 0.55rem 0 0; font-size: 0.82rem; color: #c0392b; }
+.signin-forgot {
+  display: inline-block; margin-top: 0.6rem;
+  font-size: 0.82rem; color: var(--muted); text-decoration: underline;
+}
+.signin-forgot:hover { color: var(--green); }

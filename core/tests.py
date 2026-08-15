@@ -890,12 +890,24 @@ class ClaimAccountAfterOrderTests(TestCase):
         user = User.objects.get(username="9841234567")
         self.assertIn("Lazimpat", user.profile.address)
 
-    def test_cannot_claim_a_number_that_already_has_an_account(self):
+    def test_a_number_with_an_account_is_asked_to_sign_in_not_left_as_a_guest(self):
+        # Superseded behaviour: the order used to go through as a guest order
+        # and only the CLAIM was refused, leaving an orphan order the customer
+        # would never see in their history. Now nothing is created at all and
+        # the client is told to sign in.
         User.objects.create_user(username="9841234567", password="Existing1")
-        data = self._place_order()
-        self.assertFalse(data["can_claim"])
-        r = self._claim(data["order_code"])
-        self.assertEqual(r.status_code, 400)
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Ram Sharma", "phone": "9841234567",
+                "address": "Lazimpat, near Himalayan Bank, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(r.json()["needs_login"])
+        self.assertEqual(Order.objects.count(), 0)
 
     def test_cannot_claim_with_a_made_up_order_code(self):
         r = self._claim("FF-DOESNOTEXIST")

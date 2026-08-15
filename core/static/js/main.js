@@ -930,18 +930,13 @@ async function submitOrderDirectly() {
     cart = [];
     updateCartUI();
 
-    // Show inline green-tick success in the cart drawer (stay open)
-    const footer    = document.querySelector(".cart-footer");
-    const itemsList = document.getElementById("cart-items-list");
-    const success   = document.getElementById("cart-order-success");
-    const codeEl    = document.getElementById("cart-order-success-code");
-    const trackLink = document.getElementById("cart-order-success-track");
+    // One confirmation UI for both flows. The old code here hid .cart-footer
+    // and then set #cart-order-success to block — but that panel is a CHILD of
+    // the footer, so hiding the parent hid the success message too. Logged-in
+    // customers saw an empty drawer after a successful order.
+    const success = document.getElementById("cart-order-success");
     if (success) {
-      if (codeEl && resData.order_code) codeEl.textContent = `Order #${resData.order_code}`;
-      if (trackLink && resData.order_code) trackLink.href  = `/orders/${resData.order_code}/`;
-      if (itemsList) itemsList.style.display = "none";
-      if (footer)    footer.style.display    = "none";
-      success.style.display = "block";
+      showOrderSuccess(resData.order_code || "", { canClaim: false });
       showToast("Order placed successfully!", "premium");
     } else {
       showToast("Order placed successfully!", "premium");
@@ -1025,6 +1020,21 @@ async function submitOrder(e) {
       body: JSON.stringify(orderPayload),
     });
     const resData = await res.json();
+    if (res.status === 409 && resData.needs_login) {
+      // Returning customer. Sign them in RIGHT HERE — no navigation, so the
+      // cart in localStorage survives — then place the order for real.
+      const box = document.getElementById("checkout-signin");
+      if (box) {
+        box.style.display = "block";
+        window._pendingLoginPhone = resData.phone || phone;
+        const pw = document.getElementById("signin-password");
+        if (pw) pw.focus();
+      }
+      errEl.style.display = "none";
+      btn.disabled = false;
+      btn.innerHTML = _checkoutBtnLabel;
+      return;
+    }
     if (!res.ok || !resData.success) {
       // The server REJECTED this order (bad name/address, empty cart, rate
       // limit). Previously the code ignored the response and opened WhatsApp
@@ -1140,6 +1150,65 @@ async function claimAccount() {
     errEl.style.display = "block";
     btn.disabled = false;
     btn.textContent = label;
+  }
+}
+
+// Sign a returning customer in from inside the checkout modal, then place the
+// order they were already trying to place. Never navigates, so the cart is
+// never lost.
+async function checkoutSignIn() {
+  const pw    = (document.getElementById("signin-password").value || "");
+  const errEl = document.getElementById("signin-error");
+  const btn   = document.getElementById("signin-btn");
+  if (!errEl || !btn) return;
+  if (!pw) {
+    errEl.textContent = "Enter your password to continue.";
+    errEl.style.display = "block";
+    return;
+  }
+  errEl.style.display = "none";
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Signing in…";
+  try {
+    const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
+    const res = await fetch("/api/checkout-login/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json",
+                 "X-CSRFToken": csrfEl ? csrfEl.value : "" },
+      body: JSON.stringify({ phone: window._pendingLoginPhone, password: pw }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      errEl.textContent = data.error || "Could not sign you in.";
+      errEl.style.display = "block";
+      btn.disabled = false; btn.textContent = label;
+      return;
+    }
+    // Now authenticated. The order API takes name/phone/address from the
+    // PROFILE for logged-in users, and refuses without a delivery zone — so
+    // collect that first rather than letting the order fail after login.
+    // Refresh every CSRF input: login() rotated the token, so the order POST
+    // that follows would 403 with the stale one.
+    if (data.csrf_token) {
+      document.querySelectorAll("[name=csrfmiddlewaretoken]").forEach(function (el) {
+        el.value = data.csrf_token;
+      });
+    }
+    const root = document.getElementById("app-root");
+    if (root) { root.dataset.loggedIn = "true"; if (data.has_zone) root.dataset.hasZone = "true"; }
+    document.getElementById("checkout-signin").style.display = "none";
+    btn.disabled = false; btn.textContent = label;
+
+    if (!data.has_zone && typeof openZonePicker === "function") {
+      closeCheckoutModal();
+      if (openZonePicker()) return;
+    }
+    closeCheckoutModal();
+    await submitOrderDirectly();
+  } catch (_) {
+    errEl.textContent = "Network error. Please try again.";
+    errEl.style.display = "block";
+    btn.disabled = false; btn.textContent = label;
   }
 }
 
@@ -1508,6 +1577,7 @@ window.handleCheckoutOverlayClick = handleCheckoutOverlayClick;
 window.closeCheckoutModal = closeCheckoutModal;
 window.submitOrder = submitOrder;
 window.claimAccount = claimAccount;
+window.checkoutSignIn = checkoutSignIn;
 window.dismissClaim = dismissClaim;
 window.showOrderSuccess = showOrderSuccess;
 window.filterProducts = filterProducts;
