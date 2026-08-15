@@ -101,6 +101,33 @@ def validate_delivery_address(raw):
     return addr, None
 
 
+def infer_delivery_zone(address):
+    """
+    Match a typed address against the configured zones so the customer is not
+    asked for something they already told us.
+
+    Nepali addresses are written specific -> general ("Lazimpat, near Nabil
+    Bank, Kathmandu"), so when several zones appear the EARLIEST one is the
+    precise one. Picking the longest name would choose "Kathmandu" over
+    "Lazimpat" and lose the detail.
+    """
+    if not address:
+        return None
+    low = address.lower()
+    hits = []
+    for zone in DeliveryZone.objects.filter(is_active=True):
+        name = (zone.name or "").strip().lower()
+        if not name:
+            continue
+        pos = low.find(name)
+        if pos != -1:
+            hits.append((pos, zone))
+    if not hits:
+        return None
+    hits.sort(key=lambda h: h[0])
+    return hits[0][1]
+
+
 def _is_jibberish(text):
     t = text.strip()
     if len(t) < 15:
@@ -272,14 +299,31 @@ def order_api(request):
 
             name  = request.user.get_full_name() or request.user.username
             phone = profile.phone
-            if profile.delivery_zone:
-                address = profile.delivery_zone.name
-                if profile.address:
-                    address += f" — {profile.address}"
-                if profile.map_link:
-                    address += f" | Maps: {profile.map_link}"
-            else:
-                return JsonResponse({"error": "Please set your delivery zone in your profile before ordering."}, status=400)
+            zone = profile.delivery_zone
+            if not zone and profile.address:
+                # They already gave us an address; don't make them pick a zone
+                # from a list that the address usually names outright. Infer it
+                # and save it, so this is asked at most once, silently.
+                zone = infer_delivery_zone(profile.address)
+                if zone:
+                    profile.delivery_zone = zone
+                    profile.save(update_fields=["delivery_zone"])
+
+            parts = []
+            if zone:
+                parts.append(zone.name)
+            if profile.address:
+                parts.append(profile.address)
+            if not parts:
+                # Genuinely nothing to deliver to — this is the only case that
+                # still needs asking.
+                return JsonResponse({
+                    "error": "Please add your delivery address before ordering.",
+                    "needs_zone": True,
+                }, status=400)
+            address = " — ".join(parts)
+            if profile.map_link:
+                address += f" | Maps: {profile.map_link}"
         else:
             name    = data.get("name", "").strip()
             phone   = data.get("phone", "").strip()

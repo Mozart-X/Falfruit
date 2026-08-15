@@ -936,3 +936,74 @@ class ClaimAccountAfterOrderTests(TestCase):
         r = self._claim(data["order_code"])
         self.assertEqual(r.status_code, 400)
         self.assertEqual(User.objects.count(), 0)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class DeliveryZoneInferenceTests(TestCase):
+    """
+    A logged-in order used to hard-fail with "set your delivery zone" even
+    when the customer's saved address already named the zone. That forced a
+    picker in the middle of checkout for information we already had.
+    """
+    def setUp(self):
+        cache.clear()
+        for n in ("Lazimpat", "Kathmandu", "Lalitpur", "Bhaktapur"):
+            DeliveryZone.objects.get_or_create(name=n, defaults={"is_active": True})
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=self.cat, price=100,
+                                            unit="kg", description="x", is_active=True)
+        self.user = User.objects.create_user(username="9841234567", password="Pass1234")
+
+    def _order(self):
+        self.client.login(username="9841234567", password="Pass1234")
+        return self.client.post(
+            reverse("order-api"),
+            data=json.dumps({"items": [{"id": self.apple.id, "qty": 1}], "total": 100}),
+            content_type="application/json",
+        )
+
+    def test_specific_zone_wins_over_the_general_one(self):
+        from core.views import infer_delivery_zone
+        # Addresses are written specific -> general, so the EARLIEST match is
+        # the precise one. Longest-name matching would pick Kathmandu here.
+        z = infer_delivery_zone("Lazimpat, near Himalayan Bank, Kathmandu")
+        self.assertEqual(z.name, "Lazimpat")
+
+    def test_order_succeeds_without_a_zone_when_the_address_names_one(self):
+        UserProfile.objects.update_or_create(
+            user=self.user,
+            defaults={"phone": "9841234567", "delivery_zone": None,
+                      "address": "Jawalakhel, Lalitpur"})
+        r = self._order()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_the_inferred_zone_is_saved_so_it_is_only_worked_out_once(self):
+        UserProfile.objects.update_or_create(
+            user=self.user,
+            defaults={"phone": "9841234567", "delivery_zone": None,
+                      "address": "Jawalakhel, Lalitpur"})
+        self._order()
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.delivery_zone.name, "Lalitpur")
+
+    def test_unmatched_address_still_places_the_order(self):
+        # No zone matched, but we know WHERE to deliver — that is enough.
+        UserProfile.objects.update_or_create(
+            user=self.user,
+            defaults={"phone": "9841234567", "delivery_zone": None,
+                      "address": "Somewhere unusual, Pokhara"})
+        r = self._order()
+        self.assertEqual(r.status_code, 200)
+
+    def test_only_a_completely_empty_address_is_refused(self):
+        UserProfile.objects.update_or_create(
+            user=self.user,
+            defaults={"phone": "9841234567", "delivery_zone": None, "address": ""})
+        r = self._order()
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(r.json().get("needs_zone"))
