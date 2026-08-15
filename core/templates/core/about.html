@@ -217,22 +217,19 @@
       <h2 class="about-heading" style="color:#fff;">Your Trust,<br>Our Promise</h2>
       <div class="about-body" style="color:rgba(255,255,255,0.82);">{{ about.online_presence_text|linebreaks }}</div>
       <div class="about-trust-list">
-        <div class="about-trust-item">
-          <div class="about-trust-item-dot"></div>
-          <div><strong>Direct from Himalayan farms.</strong> No middlemen, no cold-storage layovers.</div>
-        </div>
-        <div class="about-trust-item">
-          <div class="about-trust-item-dot"></div>
-          <div><strong>Order by 2 PM, home by evening.</strong> After that, tomorrow morning.</div>
-        </div>
-        <div class="about-trust-item">
-          <div class="about-trust-item-dot"></div>
-          <div><strong>WhatsApp goes straight to us.</strong> Usually a reply within the hour.</div>
-        </div>
-        <div class="about-trust-item">
-          <div class="about-trust-item-dot"></div>
-          <div><strong>Send anything back that's not right.</strong> We pick it up. No forms.</div>
-        </div>
+        {% for bullet in about.trust_bullets %}
+          <div class="about-trust-item">
+            <div class="about-trust-item-dot"></div>
+            <div><strong>{{ bullet.title }}{% if not bullet.title|slice:"-1:" == "." %}.{% endif %}</strong> {{ bullet.body }}</div>
+          </div>
+        {% empty %}
+          {% if user.is_staff %}
+          <div class="about-trust-item" style="opacity:.55;font-style:italic;">
+            <div class="about-trust-item-dot"></div>
+            <div><strong>Add bullets in Admin.</strong> About Page → Trust bullets 1–4.</div>
+          </div>
+          {% endif %}
+        {% endfor %}
       </div>
     </div>
   </div>

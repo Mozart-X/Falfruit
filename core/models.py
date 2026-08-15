@@ -1020,6 +1020,41 @@ class AboutPage(models.Model):
         default="",
         help_text="Online ordering info, social presence, how customers can reach us online.",
     )
+    # ── TRUST BULLETS (Section 4 — appears next to the 'Your Trust' photo) ───
+    # Each bullet is a bold title + a short supporting line. Leave title blank
+    # to hide that bullet. Up to 4 shown; write your own copy in your voice.
+    trust_1_title = models.CharField(
+        max_length=80, blank=True, default="",
+        help_text="Bullet 1 — bold title (e.g. 'Direct from Himalayan farms'). Blank = hide this bullet.",
+    )
+    trust_1_body  = models.CharField(
+        max_length=180, blank=True, default="",
+        help_text="Bullet 1 — supporting line (e.g. 'No middlemen, no cold-storage layovers').",
+    )
+    trust_2_title = models.CharField(
+        max_length=80, blank=True, default="",
+        help_text="Bullet 2 — bold title. Blank = hide.",
+    )
+    trust_2_body  = models.CharField(
+        max_length=180, blank=True, default="",
+        help_text="Bullet 2 — supporting line.",
+    )
+    trust_3_title = models.CharField(
+        max_length=80, blank=True, default="",
+        help_text="Bullet 3 — bold title. Blank = hide.",
+    )
+    trust_3_body  = models.CharField(
+        max_length=180, blank=True, default="",
+        help_text="Bullet 3 — supporting line.",
+    )
+    trust_4_title = models.CharField(
+        max_length=80, blank=True, default="",
+        help_text="Bullet 4 — bold title. Blank = hide.",
+    )
+    trust_4_body  = models.CharField(
+        max_length=180, blank=True, default="",
+        help_text="Bullet 4 — supporting line.",
+    )
     # ── SECTION PHOTOS ────────────────────────────────────────────────────────
     photo_farmers        = models.ImageField(
         upload_to="about/sections/", blank=True, null=True,
@@ -1052,6 +1087,18 @@ class AboutPage(models.Model):
 
     def __str__(self):
         return "About Page Content"
+
+    @property
+    def trust_bullets(self):
+        """Yield only the trust bullets whose title is filled in. Template
+        loops this — blank slots hide themselves automatically."""
+        out = []
+        for i in (1, 2, 3, 4):
+            title = (getattr(self, f"trust_{i}_title") or "").strip()
+            body  = (getattr(self, f"trust_{i}_body")  or "").strip()
+            if title:
+                out.append({"title": title, "body": body})
+        return out
 
     def save(self, *args, **kwargs):
         self.pk = 1

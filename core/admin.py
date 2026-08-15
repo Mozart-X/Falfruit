@@ -881,8 +881,17 @@ class AboutPageAdmin(admin.ModelAdmin):
             "fields": ("quality_pricing_text", "photo_quality"),
         }),
         ("Section 4 — Your Trust, Our Promise", {
-            "description": "Photo appears on the LEFT, text + trust points on the RIGHT.",
+            "description": "Photo appears on the LEFT, text + trust bullets on the RIGHT.",
             "fields": ("online_presence_text", "photo_trust"),
+        }),
+        ("Section 4 — Trust Bullets (up to 4, leave title blank to hide)", {
+            "description": "Each bullet has a bold title and a short supporting line. Write in your own voice. Leave a title blank to hide that bullet on the site.",
+            "fields": (
+                ("trust_1_title", "trust_1_body"),
+                ("trust_2_title", "trust_2_body"),
+                ("trust_3_title", "trust_3_body"),
+                ("trust_4_title", "trust_4_body"),
+            ),
         }),
         ("Team & Branch Photos Section", {
             "description": "Text shown alongside the staff/branch photos gallery at the bottom. Add gallery images using the panel below.",
