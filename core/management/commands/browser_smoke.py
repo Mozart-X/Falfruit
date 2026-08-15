@@ -79,6 +79,11 @@ class Command(BaseCommand):
         base = opts["url"].rstrip("/")
         r = R()
 
+        # Static source scan first — no browser needed, covers every template
+        # on disk including pages the crawler never visits.
+        print("====== TEMPLATE SOURCE SCAN ======")
+        self._scan_template_sources(r)
+
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             # Two mobile presets because iOS Safari behaves differently to
@@ -786,6 +791,71 @@ class Command(BaseCommand):
         if not result:
             r.OK(f"[{path}] every radio-tab group visually differentiates its selected state ({kind})")
 
+    def _scan_template_sources(self, r):
+        """
+        Static scan of every .html template on disk. No browser needed, so it
+        covers pages the crawler never reaches (emails, admin, error pages).
+
+        Catches:
+          a) Multi-line {# ... #} — Django's short comment is SINGLE-LINE only.
+             A multi-line one renders its body as literal text on the page.
+          b) Unbalanced {% %} / {{ }} braces on a line.
+        """
+        import os
+        from django.conf import settings as dj_settings
+
+        roots = []
+        for cfg in getattr(dj_settings, "TEMPLATES", []):
+            roots.extend(str(d) for d in cfg.get("DIRS", []))
+        # App template dirs too (core/templates, etc.)
+        from django.apps import apps
+        for app_cfg in apps.get_app_configs():
+            cand = os.path.join(app_cfg.path, "templates")
+            if os.path.isdir(cand):
+                roots.append(cand)
+
+        seen_files = set()
+        bad_comments, bad_braces = [], []
+        for root in roots:
+            for dirpath, _dirnames, filenames in os.walk(root):
+                if "site-packages" in dirpath or "venv" in dirpath:
+                    continue
+                for fn in filenames:
+                    if not fn.endswith(".html"):
+                        continue
+                    path = os.path.join(dirpath, fn)
+                    if path in seen_files:
+                        continue
+                    seen_files.add(path)
+                    try:
+                        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                            lines = fh.read().split("\n")
+                    except Exception:
+                        continue
+                    rel = os.path.relpath(path).replace("\\", "/")
+                    for i, line in enumerate(lines, 1):
+                        # (a) a line that OPENS {# but never closes it
+                        opens = line.count("{#")
+                        closes = line.count("#}")
+                        if opens > closes:
+                            bad_comments.append((rel, i, line.strip()[:90]))
+                        # (b) unbalanced {% %} tag on one line. NOTE: we do NOT
+                        # check {{ }} — CSS ("@keyframes x{0%{") and JSON-LD
+                        # ('[{"@type"') legitimately unbalance those braces.
+                        if line.count("{%") != line.count("%}"):
+                            bad_braces.append((rel, i, "{% %}", line.strip()[:90]))
+
+        for rel, ln, snippet in bad_comments:
+            r.FAIL(
+                f"[template-src] {rel}:{ln} multi-line {{# #}} comment — Django's "
+                f"short comment is SINGLE-LINE; body renders as visible text. "
+                f"Use {{% comment %}}. Line: {snippet!r}"
+            )
+        for rel, ln, kind_, snippet in bad_braces:
+            r.WARN(f"[template-src] {rel}:{ln} unbalanced {kind_} on one line: {snippet!r}")
+        if seen_files and not bad_comments:
+            r.OK(f"[template-src] {len(seen_files)} templates scanned, no multi-line {{# #}} leaks")
+
     def _scan_csrf_failure_wired(self, page, base, r, kind):
         """
         Sanity-check that CSRF_FAILURE_VIEW resolves to a real friendly page,
@@ -836,7 +906,33 @@ class Command(BaseCommand):
                 broken_imgs: [], broken_media: [], dup_ids: [], no_a11y: [],
                 dead_links: [], forms_no_csrf: [], meta_missing: [],
                 btn_no_type: [], inputs_no_label: [], tiny_touch: [],
+                raw_template: [],
               };
+              // 0. RAW TEMPLATE SYNTAX leaking into rendered output.
+              //    Django's {# #} comment is SINGLE-LINE ONLY — a multi-line
+              //    one renders as literal text on the page. Same for an
+              //    unclosed {% %} or {{ }}. Catch every variant.
+              (function () {
+                const walker = document.createTreeWalker(
+                  document.body, NodeFilter.SHOW_TEXT, null
+                );
+                const marks = ['{#', '#}', '{%', '%}', '{{', '}}'];
+                const hasMark = s => marks.some(m => s.indexOf(m) !== -1);
+                let n;
+                while ((n = walker.nextNode())) {
+                  const p = n.parentElement;
+                  if (!p) continue;
+                  const tag = p.tagName;
+                  if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
+                  const txt = (n.nodeValue || '').trim();
+                  if (!txt || !hasMark(txt)) continue;
+                  out.raw_template.push({
+                    text: txt.split(/\\s+/).join(' ').slice(0, 120),
+                    parent: tag.toLowerCase(),
+                    cls: (p.className && String(p.className).split(' ')[0]) || '',
+                  });
+                }
+              })();
               // 1. Broken images
               document.querySelectorAll('img').forEach(img => {
                 if (img.getAttribute('loading') === 'lazy' && !img.complete) return;
@@ -955,6 +1051,12 @@ class Command(BaseCommand):
             return   # page navigated mid-scan
 
         # Emit findings — dedupe touch targets to top 5 offenders per page
+        for t in audit["raw_template"]:
+            r.FAIL(
+                f"[{name}] RAW TEMPLATE SYNTAX rendered as visible text in "
+                f"<{t['parent']}{'.' + t['cls'] if t['cls'] else ''}>: {t['text']!r} "
+                f"— Django {{# #}} is SINGLE-LINE only; use {{% comment %}} ({kind})"
+            )
         for i in audit["broken_imgs"]:
             r.FAIL(f"[{name}] broken <img> src={i['src']!r} alt={i['alt']!r} ({kind})")
         for m in audit["broken_media"]:
@@ -978,7 +1080,8 @@ class Command(BaseCommand):
 
         # OK badges to make it clear the checks ran and passed.
         clean = (not audit["broken_imgs"] and not audit["broken_media"]
-                 and not audit["dup_ids"] and not audit["forms_no_csrf"])
+                 and not audit["dup_ids"] and not audit["forms_no_csrf"]
+                 and not audit["raw_template"])
         if clean:
             r.OK(f"[{name}] health audit: images/media/ids/csrf all clean ({kind})")
 

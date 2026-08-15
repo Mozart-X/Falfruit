@@ -167,9 +167,11 @@
       {% endif %}
     </ul>
 
-    {# Always-visible on mobile: Login (or Account avatar). Kills the
-       'hidden behind hamburger' UX problem — hamburger only holds
-       secondary nav (Home, About, Products, Branches, Info). #}
+    {% comment %}
+      Always-visible on mobile: Login (or Account avatar). Kills the
+      'hidden behind hamburger' UX problem; hamburger only holds
+      secondary nav (Home, About, Products, Branches, Info).
+    {% endcomment %}
     {% if user.is_authenticated %}
       <a href="/dashboard/" class="nav-mobile-cta nav-mobile-cta--user" aria-label="Your account">
         <span class="nav-mobile-cta-avatar">{{ user.first_name|default:user.username|first_word|first|upper }}</span>
