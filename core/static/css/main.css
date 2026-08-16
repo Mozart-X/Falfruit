@@ -1776,7 +1776,8 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   width: 100%; max-width: 460px;
   box-shadow: 0 24px 64px rgba(0,0,0,0.18);
   animation: fadeUp 0.3s ease;
-  max-height: 92svh; overflow-y: auto;
+  /* svh does not shrink when the keyboard opens; --vvh does. */
+  max-height: var(--vvh, 92svh); overflow-y: auto;
   overscroll-behavior: contain;
 }
 
@@ -2261,7 +2262,13 @@ body.f11-mode .hero-left {
    this an overlay sized to the layout viewport keeps its full height when
    the keyboard opens, so its content sits underneath the keyboard. */
 #checkout-overlay,
-#zone-overlay {
+#zone-overlay,
+.creds-overlay {
+  /* These are `inset: 0`, which pins BOTH top and bottom — and that pair
+     decides the height, so a `height` declaration alone was silently ignored
+     and the overlay kept its full layout-viewport height, centring the modal
+     behind the keyboard. Releasing the bottom edge lets the height apply. */
+  bottom: auto;
   height: var(--vvh, 100%);
   max-height: var(--vvh, 100%);
 }
@@ -2285,4 +2292,32 @@ body.kb-open .checkout-modal {
 .loc-link {
   display: inline-flex; align-items: center;
   min-height: 36px; padding: 8px 0;
+}
+
+/* ── Compact checkout while the keyboard is open ──────────────────────────
+   With the keyboard up an iPhone X leaves ~313px of usable height. The modal
+   at full padding plus its header/subtitle only left ~120px for the actual
+   fields, so the form scrolled inside a cramped box and felt broken. When
+   body.kb-open is set, reclaim the decoration and give the space to inputs. */
+body.kb-open .checkout-modal {
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 16px;
+}
+body.kb-open .checkout-modal-header { margin-bottom: 0.6rem; }
+body.kb-open .checkout-modal-title  { font-size: 1.02rem; }
+body.kb-open .checkout-modal-sub    { display: none; }
+body.kb-open .checkout-field        { margin-bottom: 0.6rem; }
+body.kb-open .checkout-field label  { margin-bottom: 0.2rem; font-size: 0.78rem; }
+body.kb-open #co-address            { min-height: 42px; height: 42px; }
+body.kb-open .checkout-submit-btn   { padding: 0.75rem 1.2rem; }
+
+/* A floating card clipped by the keyboard reads as broken. Anchored to the
+   top edge, full width, square bottom corners, it reads as a sheet — the
+   pattern every native iOS form uses. Same space, deliberate instead of
+   accidental. */
+body.kb-open #checkout-overlay { padding: 0; align-items: flex-start; }
+body.kb-open .checkout-modal {
+  max-width: 100%;
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.22);
 }
