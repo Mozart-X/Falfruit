@@ -2274,3 +2274,44 @@ body.f11-mode .hero-left {
   min-height: 36px; padding: 8px 0;
 }
 
+
+/* ── Hero scroll cue ──────────────────────────────────────────────────────
+   Paired with the 82% mobile hero (set in main.js applySize): the page cut
+   off mid-marquee proves there is more below; this arrow says where to go
+   and is tappable. Plain anchor to #products — html{scroll-behavior:smooth}
+   does the animation, no JS. */
+.hero-scroll-cue {
+  /* DESKTOP ONLY (hidden under 900px, see below). On a phone the hero copy
+     fills the width and there is no free corner — every placement I measured
+     collided with the CTA row. The 82% hero already cuts the marquee mid-way,
+     and visible cut-off content is a stronger scroll signal than an arrow, so
+     phones rely on that instead. */
+  position: absolute;
+  left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 3;
+  width: 46px; height: 46px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.16);
+  border: 1.5px solid rgba(255,255,255,0.55);
+  color: #fff;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: heroCueBounce 1.9s ease-in-out infinite;
+  transition: background 0.2s;
+}
+.hero-scroll-cue:hover { background: rgba(255,255,255,0.3); }
+@keyframes heroCueBounce {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50%      { transform: translateX(-50%) translateY(8px); }
+}
+/* Hidden on phones — and animation:none with it, so the compositor is not
+   animating an invisible element (the animation scan flags exactly that). */
+@media (max-width: 900px) { .hero-scroll-cue { display: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-scroll-cue { animation: none; } }
+/* CSS fallback for the pre-JS first paint on phones (JS then sets the exact
+   zoom-corrected pixel height). Media-after-base order, per the css-order rule. */
+@media (max-width: 768px) {
+  #hero { height: 82svh; }
+}
