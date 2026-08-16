@@ -2,6 +2,7 @@
 core/models.py
 All website content is managed here and editable via Django Admin.
 """
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.core.files.base import ContentFile
 from django.db.models.signals import post_save, post_delete
@@ -268,6 +269,19 @@ class HeroVideo(models.Model):
     label  = models.CharField(max_length=100, blank=True, help_text="Internal label only (e.g. 'Farm sunrise')")
     device = models.CharField(max_length=10, choices=DEVICE_CHOICES, default=DEVICE_ALL,
                               help_text="Serve this video only to the selected device type. Upload a smaller compressed MP4 for Mobile.")
+    playback_speed = models.FloatField(
+        default=1.0,
+        validators=[MinValueValidator(0.25), MaxValueValidator(2.0)],
+        help_text="How fast this clip plays. 1 = normal, 0.5 = half speed (calm, "
+                  "dreamy), 2 = double. Between 0.25 and 2.",
+    )
+    hold_last_frame = models.BooleanField(
+        default=False,
+        help_text="Play once, then freeze on the last frame until the visitor "
+                  "reloads. Use this for a clip with a one-off action — someone "
+                  "dropping berries into a bowl looks silly on a loop, because "
+                  "they drop, and drop, and drop again. Leave unticked to loop.",
+    )
     is_active = models.BooleanField(default=True)
     order  = models.PositiveSmallIntegerField(default=0)
 

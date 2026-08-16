@@ -152,6 +152,32 @@ function showToast(message, type = "premium") {
 
   var url        = urls[Math.floor(Math.random() * urls.length)];
   var originalBg = hero.getAttribute("style") || "";
+
+  // ── Per-clip settings (admin: Hero Video → speed / hold last frame) ────────
+  // Keyed by the same /media/ URL data-videos carries. A clip with a one-off
+  // action — someone tipping berries into a bowl — looks absurd looping, so it
+  // can be told to play once and hold on its final frame instead.
+  var VID_SETTINGS = (function () {
+    var el = document.getElementById("hero-video-settings");
+    if (!el) return {};
+    try { return JSON.parse(el.textContent) || {}; } catch (e) { return {}; }
+  })();
+
+  var playRate = 1, holdLastFrame = false;
+
+  function applyClipSettings(u) {
+    var s = VID_SETTINGS[u] || {};
+    var r = parseFloat(s.rate);
+    // Clamp defensively: the model validates 0.25-2, but a stale cached page
+    // could carry anything and playbackRate = 0 freezes the hero silently.
+    playRate = (isFinite(r) && r > 0) ? Math.min(Math.max(r, 0.25), 4) : 1;
+    holdLastFrame = !!s.hold;
+  }
+  applyClipSettings(url);
+
+  // load() resets playbackRate to 1, so it has to be re-applied on every
+  // readiness event rather than set once at creation.
+  function pushRate(v) { try { if (v) v.playbackRate = playRate; } catch (e) {} }
   var XFADE      = 2.0;   // dissolve duration (seconds)
   var PRESTART   = 3.0;   // start idle playing this many seconds before dissolve begins
   var crossfading = false;
@@ -180,6 +206,12 @@ function showToast(message, type = "premium") {
     v.style.zIndex     = zIdx;
     v.style.willChange = "opacity";
     v.style.transform  = "translateZ(0)";
+    v.playbackRate     = playRate;
+    // Re-assert on every readiness event: load() and a source swap both reset
+    // playbackRate back to 1, which silently discards the admin's setting.
+    v.addEventListener("loadeddata", function () { pushRate(v); });
+    v.addEventListener("canplay",    function () { pushRate(v); });
+    v.addEventListener("play",       function () { pushRate(v); });
     return v;
   }
 
@@ -203,12 +235,17 @@ function showToast(message, type = "premium") {
 
   function onTimeUpdate() {
     if (this !== active || !this.duration) return;
+    // "Hold last frame" clips never cross-fade — the whole point is that they
+    // stop, so there is no second cycle to dissolve into.
+    if (holdLastFrame) return;
     var remaining = this.duration - this.currentTime;
-    if (this.duration < (XFADE + PRESTART + 1)) return; // video too short
+    // remaining is media time; XFADE/PRESTART are wall-clock seconds. At 0.5x
+    // speed a 3s prestart must begin 6 media-seconds out, so scale by the rate.
+    if (this.duration < (XFADE + PRESTART + 1) * playRate) return; // too short
 
     // Phase 1 — pre-start idle (opacity 0, already rendering frames)
     // so there is zero decode lag when the dissolve begins
-    if (!prestarted && remaining <= PRESTART) {
+    if (!prestarted && remaining <= PRESTART * playRate) {
       prestarted = true;
       idle.style.transition = "none";
       idle.style.opacity    = "0";
@@ -216,7 +253,7 @@ function showToast(message, type = "premium") {
     }
 
     // Phase 2 — dissolve: idle is already playing, just fade the layers
-    if (!crossfading && remaining <= XFADE) {
+    if (!crossfading && remaining <= XFADE * playRate) {
       // ...unless it is NOT actually playing. idle carries preload="none", and
       // its prestart play() is caught silently, so on a slow connection the
       // dissolve could fade a rendering video out and a BLANK element in —
@@ -293,6 +330,7 @@ function showToast(message, type = "premium") {
   // right now and does this every time it is picked.
   function onEnded() {
     if (this !== active || crossfading) return;
+    if (holdLastFrame) return;   // freeze on the final frame until reload
     this.currentTime = 0;
     this.play().catch(function () {});
   }
@@ -429,6 +467,7 @@ function showToast(message, type = "premium") {
     }
     if (next === null) { restorePhoto(); return; }   // every source failed
     triedUrls.push(next);
+    applyClipSettings(next);
     // Both layers must share a source or the crossfade dissolves to a
     // different clip than the one on screen.
     vidB.src = next;

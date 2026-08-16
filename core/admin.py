@@ -273,8 +273,12 @@ class HeroVideoAdmin(admin.ModelAdmin):
     Hero background videos — played when hero_video_enabled is ON.
     If no video exists or video is off, Hero Photos are shown instead.
     """
-    list_display  = ("video_preview", "label", "device", "is_active", "order")
-    list_editable = ("label", "device", "is_active", "order")
+    list_display  = ("video_preview", "label", "device", "playback_speed",
+                     "hold_last_frame", "is_active", "order")
+    # Speed and hold are edited straight from the list: they are settings you
+    # tune by watching the result and nudging, not once-at-upload decisions.
+    list_editable = ("label", "device", "playback_speed", "hold_last_frame",
+                     "is_active", "order")
     ordering      = ("order",)
 
     def video_preview(self, obj):

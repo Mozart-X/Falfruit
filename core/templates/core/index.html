@@ -10,6 +10,13 @@
   data-videos-mobile="{% if hero_videos_mobile %}{% for v in hero_videos_mobile %}/media/{{ v }}{% if not forloop.last %}|{% endif %}{% endfor %}{% endif %}"
   data-photos="{% if hero_photos %}{% for p in hero_photos %}/media/{{ p }}{% if not forloop.last %}|{% endif %}{% endfor %}{% endif %}"
   data-photos-mobile="{% if hero_photos_mobile %}{% for p in hero_photos_mobile %}/media/{{ p }}{% if not forloop.last %}|{% endif %}{% endfor %}{% endif %}">
+
+{% comment %}
+  Per-clip speed / hold settings, keyed by the same /media/ URL as data-videos.
+  json_script escapes it properly — hand-building JSON inside an HTML attribute
+  is how quoting bugs get shipped.
+{% endcomment %}
+{{ hero_video_settings|json_script:"hero-video-settings" }}
   <div class="hero-left">
     <div class="hero-badge">{{ settings.hero_badge_text }}</div>
     <h1 class="hero-title">{{ settings.formatted_hero_headline }}</h1>

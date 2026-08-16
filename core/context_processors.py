@@ -39,6 +39,15 @@ def site_settings(request):
             "hero_photos":         list(HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True)),
             "hero_photos_mobile":  list(HeroPhoto.objects.filter(is_active=True).exclude(device="desktop").values_list("photo", flat=True)),
             "hero_photo_fallback": HeroPhoto.objects.filter(is_active=True).exclude(device="mobile").values_list("photo", flat=True).first(),
+            # Per-clip playback settings, keyed by the same /media/ URL the
+            # data-videos attribute carries. Kept SEPARATE from those lists so
+            # the existing pipe-joined contract is untouched — the player looks
+            # a clip up here and falls back to sane defaults when absent.
+            "hero_video_settings": {
+                f"/media/{v.video}": {"rate": v.playback_speed, "hold": v.hold_last_frame}
+                for v in HeroVideo.objects.filter(is_active=True).only(
+                    "video", "playback_speed", "hold_last_frame")
+            },
         }
     except Exception:
         # DB unavailable — return safe empty context so 404/500 pages still render
@@ -48,6 +57,7 @@ def site_settings(request):
             "footer_nav_products": [], "delivery_zones": [],
             "hero_videos": [], "hero_videos_mobile": [],
             "hero_photos": [], "hero_photos_mobile": [], "hero_photo_fallback": None,
+            "hero_video_settings": {},
         }
         return ctx
 
