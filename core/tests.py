@@ -1086,3 +1086,69 @@ class PhoneAccountKeyTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(r.status_code, 400)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class ShortNepalPhoneTests(TestCase):
+    """
+    Registration demanded exactly 10 digits for Nepal. Mobiles are 10, but
+    landlines are shorter, so anyone with only a landline could not sign up.
+    8-10 is now accepted, and the SAME key must come out of every form or the
+    account and its orders drift apart again.
+    """
+    def setUp(self):
+        cache.clear()
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=self.cat, price=100,
+                                            unit="kg", description="x", is_active=True)
+
+    def test_an_eight_digit_number_can_register(self):
+        r = self.client.post(reverse("register"), {
+            "name": "Sita Karki", "phone": "44123456", "country_code": "+977",
+            "address": "Newroad, Kathmandu",
+            "password": "SecretPass1", "password2": "SecretPass1",
+        })
+        self.assertTrue(User.objects.filter(username="44123456").exists(), r.content[:200])
+
+    def test_an_eight_digit_number_can_order(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Sita Karki", "phone": "44123456", "country_code": "+977",
+                "address": "Newroad, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+
+    def test_registering_then_ordering_yields_the_same_key(self):
+        # The whole point: the account must be recognised at checkout.
+        User.objects.create_user(username="44123456", password="SecretPass1")
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Sita Karki", "phone": "44123456", "country_code": "+977",
+                "address": "Newroad, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(r.json()["needs_login"])
+
+    def test_too_short_is_still_refused(self):
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 1}], "total": 100,
+                "name": "Sita Karki", "phone": "4412", "country_code": "+977",
+                "address": "Newroad, Kathmandu",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 400)

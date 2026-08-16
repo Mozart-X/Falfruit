@@ -1087,10 +1087,11 @@ async function submitOrder(e) {
 }
 
 async function claimAccount() {
-  const pw    = (document.getElementById("claim-password").value || "");
+  const pwEl  = document.getElementById("claim-password");
   const errEl = document.getElementById("claim-error");
   const btn   = document.getElementById("claim-btn");
-  if (!errEl || !btn) return;
+  if (!pwEl || !errEl || !btn) return;
+  const pw = pwEl.value || "";
 
   if (pw.length < 8 || !/\d/.test(pw)) {
     errEl.textContent = "Password must be at least 8 characters and include a number.";
@@ -1101,33 +1102,72 @@ async function claimAccount() {
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Creating…";
+
+  // ONLY the network call is guarded. A bug in the code that runs afterwards
+  // used to fall into this same catch and report "Network error" for an
+  // account that had in fact been created — the customer was told it failed,
+  // then told it already existed when they retried.
+  let res, data;
   try {
     const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
-    const res = await fetch("/api/claim-account/", {
+    res = await fetch("/api/claim-account/", {
       method: "POST",
       headers: { "Content-Type": "application/json",
                  "X-CSRFToken": csrfEl ? csrfEl.value : "" },
-      body: JSON.stringify({ order_code: window._claimOrderCode, password: pw,
-                             name: (document.getElementById("claim-name") || {}).value || "" }),
+      body: JSON.stringify({
+        order_code: window._claimOrderCode,
+        password: pw,
+        name: (document.getElementById("claim-name") || {}).value || "",
+      }),
     });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      errEl.textContent = data.error || "Could not create the account. Please try again.";
-      errEl.style.display = "block";
-      btn.disabled = false;
-      btn.textContent = label;
-      return;
-    }
-    document.getElementById("claim-account").style.display = "none";
-    const done = document.getElementById("claim-done");
-    if (done) done.style.display = "block";
+    data = await res.json().catch(function () { return {}; });
   } catch (_) {
-    errEl.textContent = "Network error. Please try again.";
+    errEl.textContent = "Network error. Please check your connection and try again.";
     errEl.style.display = "block";
     btn.disabled = false;
     btn.textContent = label;
+    return;
+  }
+
+  if (!res.ok || !data.success) {
+    errEl.textContent = data.error || "Could not create the account. Please try again.";
+    errEl.style.display = "block";
+    btn.disabled = false;
+    btn.textContent = label;
+    return;
+  }
+
+  // Created and signed in. Show the credentials ONCE — this is the only
+  // moment the password can be displayed, since the server stores a hash.
+  btn.textContent = "Account created ✓";
+  const ov = document.getElementById("creds-overlay");
+  const cu = document.getElementById("creds-user");
+  const cp = document.getElementById("creds-pass");
+  if (ov && cu && cp) {
+    const shown = document.getElementById("claim-user-shown");
+    cu.textContent = shown ? (shown.textContent || "").trim() : "";
+    cp.textContent = pw;
+    ov.classList.add("open");
+    lockBodyScroll();
+  } else {
+    // Modal missing for any reason — never strand them on a dead screen.
+    window.location.href = (data.redirect || "/dashboard/");
   }
 }
+
+function closeCreds() {
+  const ov = document.getElementById("creds-overlay");
+  if (!ov || !ov.classList.contains("open")) return;
+  ov.classList.remove("open");
+  unlockBodyScroll();
+  // The claim card is done with — replace it with a quiet confirmation so the
+  // page does not still invite them to create the account they just created.
+  const card = document.querySelector(".claim-page");
+  if (card) card.innerHTML =
+    '<div class="claim-card claim-card--done">✅ Signed in. ' +
+    '<a href="/dashboard/">Your dashboard →</a></div>';
+}
+
 
 // Sign a returning customer in from inside the checkout modal, then place the
 // order they were already trying to place. Never navigates, so the cart is
@@ -1380,14 +1420,14 @@ function attachPhoneCounter(inputId) {
 }
 
 function validatePhone(phone, errEl, countryCode) {
-  // Nepal numbers are exactly 10 digits. Customers abroad sending gifts home
-  // have their own lengths (UAE 9, India 10, UK 10-11), so only the local
-  // format can be pinned down precisely.
+  // Nepal: 8-10 digits. Mobiles are 10 (98XXXXXXXX) but landlines are shorter,
+  // and insisting on 10 turned away anyone who only has one. Customers abroad
+  // sending gifts home have their own lengths entirely (UAE 9, UK 10-11).
   const digits = digitsOnly(phone);
   const cc = digitsOnly(countryCode || "+977") || "977";
   if (cc === "977") {
-    if (digits.length !== 10) {
-      if (errEl) { errEl.textContent = "Phone number must be exactly 10 digits."; errEl.style.display = "block"; }
+    if (digits.length < 8 || digits.length > 10) {
+      if (errEl) { errEl.textContent = "Please enter a valid phone number (8-10 digits)."; errEl.style.display = "block"; }
       return false;
     }
     return true;
@@ -1565,6 +1605,7 @@ window.handleCheckoutOverlayClick = handleCheckoutOverlayClick;
 window.closeCheckoutModal = closeCheckoutModal;
 window.submitOrder = submitOrder;
 window.claimAccount = claimAccount;
+window.closeCreds   = closeCreds;
 window.checkoutSignIn = checkoutSignIn;
 window.filterProducts = filterProducts;
 window.toggleViewMode = toggleViewMode;

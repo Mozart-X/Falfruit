@@ -5211,3 +5211,67 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 .claim-edit:hover { color: #093b23; }
 .claim-user { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
 .claim-user-note { font-size: 0.76rem; color: var(--muted); }
+
+/* ── One-time credentials modal (after account creation) ─────────────────── */
+.creds-overlay {
+  display: none;
+  position: fixed; inset: 0; z-index: 2600;
+  background: rgba(0,0,0,0.58);
+  align-items: center; justify-content: center;
+  padding: 1rem;
+  height: var(--vvh, 100%);          /* sit above the keyboard, like the other overlays */
+}
+.creds-overlay.open { display: flex; }
+body.kb-open .creds-overlay { align-items: flex-start; padding-top: 0.5rem; }
+.creds-box {
+  background: #fff; border-radius: 20px;
+  width: 100%; max-width: 420px;
+  padding: 1.75rem 1.5rem;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+  max-height: calc(var(--vvh, 100%) - 2rem);
+  overflow-y: auto;
+}
+.creds-tick {
+  width: 56px; height: 56px; margin: 0 auto 0.85rem;
+  border-radius: 50%; background: #2e7d32; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.7rem; font-weight: 700;
+  box-shadow: 0 6px 20px rgba(46,125,50,0.32);
+}
+.creds-title {
+  font-family: 'Playfair Display', serif; font-size: 1.3rem;
+  color: var(--green); margin: 0 0 0.35rem;
+}
+.creds-lead { font-size: 0.9rem; color: var(--muted); line-height: 1.5; margin: 0 0 1.1rem; }
+.creds-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem;
+  background: #f4f8f5; border-radius: 10px;
+  padding: 0.7rem 0.9rem; margin-bottom: 0.55rem;
+  text-align: left;
+}
+.creds-label {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--muted); flex: 0 0 auto;
+}
+.creds-value {
+  font-size: 1rem; font-weight: 700; color: var(--green);
+  word-break: break-all; text-align: right;
+}
+.creds-warn { font-size: 0.78rem; color: #b8860b; margin: 0.7rem 0 1.1rem; }
+.creds-actions { display: flex; flex-direction: column; gap: 0.55rem; }
+.creds-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0.8rem 1.2rem; border-radius: 10px;
+  font-family: inherit; font-size: 0.95rem; font-weight: 600;
+  cursor: pointer; text-decoration: none; border: none;
+}
+.creds-btn--primary { background: var(--green); color: #fff; }
+.creds-btn--primary:hover { background: #093b23; }
+.creds-btn--ghost {
+  background: transparent; color: var(--green);
+  border: 1.5px solid rgba(11,77,46,0.28);
+}
+.creds-btn--ghost:hover { background: rgba(11,77,46,0.06); }
+.claim-card--done { text-align: center; font-size: 0.95rem; }
+.claim-card--done a { color: var(--green); font-weight: 700; }

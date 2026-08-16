@@ -57,9 +57,41 @@
     <p class="claim-hint">8+ characters, including a number.</p>
     <button type="button" id="claim-btn" class="claim-btn-wide" onclick="claimAccount()">Create account</button>
     <p id="claim-error" class="claim-error" style="display:none;"></p>
-    <div id="claim-done" class="claim-done" style="display:none;">
-      ✅ Account created. <a href="/dashboard/">Go to your dashboard →</a>
+  </div>
+</section>
+
+{% comment %}
+  Shown once, right after the account is created. It is the only moment the
+  customer sees the password written down — after this it is a hash and even
+  we cannot show it again. Both fields are plain text on purpose: this is
+  their own device, and a masked password they cannot read is useless to note.
+{% endcomment %}
+<div id="creds-overlay" class="creds-overlay" role="dialog" aria-modal="true"
+     aria-labelledby="creds-title">
+  <div class="creds-box">
+    <div class="creds-tick">✓</div>
+    <h3 class="creds-title" id="creds-title">Your account is ready</h3>
+    <p class="creds-lead">Next time you visit Falfruit, sign in with these. Keep them safe.</p>
+
+    <div class="creds-row">
+      <span class="creds-label">Username</span>
+      <span class="creds-value" id="creds-user"></span>
     </div>
+    <div class="creds-row">
+      <span class="creds-label">Password</span>
+      <span class="creds-value" id="creds-pass"></span>
+    </div>
+
+    <p class="creds-warn">This is the only time we can show your password.</p>
+
+    <div class="creds-actions">
+      <a href="/dashboard/" class="creds-btn creds-btn--primary">Go to dashboard</a>
+      <button type="button" class="creds-btn creds-btn--ghost" onclick="closeCreds()">Back to my order</button>
+    </div>
+  </div>
+</div>
+
+<div style="display:none;">
   </div>
 </section>
 <script>

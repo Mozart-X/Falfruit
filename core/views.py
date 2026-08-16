@@ -380,12 +380,13 @@ def order_api(request):
 
         if not items:
             return JsonResponse({"error": "Your cart is empty."}, status=400)
-        # Nepal numbers are exactly 10 digits. Customers abroad ordering gifts
-        # for family here have other lengths, so only Nepal can be pinned down.
+        # 8-10 digits for Nepal: mobiles are 10 (98XXXXXXXX) but landlines are
+        # shorter, and demanding 10 turned away people who only have one.
+        # Customers abroad have their own lengths entirely.
         _digits = _clean_phone(phone)
         if re.sub(r"\D", "", country_code or "") in ("", "977"):
-            if len(_digits) != 10:
-                return JsonResponse({"error": "Phone number must be exactly 10 digits."}, status=400)
+            if not (8 <= len(_digits) <= 10):
+                return JsonResponse({"error": "Please enter a valid phone number (8-10 digits)."}, status=400)
         elif not (6 <= len(_digits) <= 15):
             return JsonResponse({"error": "Please enter a valid phone number."}, status=400)
 
@@ -792,7 +793,7 @@ def register_view(request):
 
         if not name:
             error = "Full name is required."
-        elif country_code == "+977" and len(phone_username) != 10:
+        elif country_code == "+977" and not (8 <= len(phone_username) <= 10):
             error = "Please enter a valid 10-digit Nepal phone number."
         elif country_code != "+977" and (len(phone_local) < 6 or len(phone_local) > 14):
             error = "Please enter a valid phone number for the selected country."
