@@ -71,7 +71,7 @@
   <div class="creds-box">
     <div class="creds-tick">✓</div>
     <h3 class="creds-title" id="creds-title">Your account is ready</h3>
-    <p class="creds-lead">Next time you visit Falfruit, sign in with these. Keep them safe.</p>
+    <p class="creds-lead">You are signed in already. Use these next time you visit.</p>
 
     <div class="creds-row">
       <span class="creds-label">Username</span>
@@ -84,16 +84,17 @@
 
     <p class="creds-warn">This is the only time we can show your password.</p>
 
+    {% comment %}
+      One button. claim_account_api() already called login(), so they are signed
+      in the moment this appears — offering "Back to my order" alongside it just
+      asked them to decide something that does not matter, at the exact moment
+      they need to note a password down.
+    {% endcomment %}
     <div class="creds-actions">
       <a href="/dashboard/" class="creds-btn creds-btn--primary">Go to dashboard</a>
-      <button type="button" class="creds-btn creds-btn--ghost" onclick="closeCreds()">Back to my order</button>
     </div>
   </div>
 </div>
-
-<div style="display:none;">
-  </div>
-</section>
 <script>
   window._claimOrderCode = "{{ order.order_code|escapejs }}";
   function editClaimName(btn) {
@@ -126,24 +127,19 @@
     <!-- Status Timeline -->
     <div style="background:var(--surface);border-radius:16px;padding:2rem;margin-bottom:2rem;box-shadow: 0 4px 20px rgba(0,0,0,0.05);">
       <h3 style="margin:0 0 1.5rem;font-size:1.1rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);border-bottom: 2px solid var(--border);padding-bottom: 0.5rem;">Order Status</h3>
-      <div style="position:relative; margin-left:1rem; margin-top:1rem;">
-        <!-- Vertical connecting line -->
-        <div style="position:absolute;top:0;bottom:0;left:18px;width:4px;background:#e0e0e0;z-index:0;border-radius:2px;"></div>
-        
+      {% comment %}
+        Horizontal stepper: Pending - Confirmed - Delivered reads as progress
+        left to right. The vertical list it replaced spent three tall rows
+        saying the same thing. Always exactly 3 stages, so it fits any phone.
+      {% endcomment %}
+      <ol class="order-steps">
         {% for stage in stages %}
-        <div style="display:flex;align-items:center;margin-bottom:{% if not forloop.last %}2rem{% else %}0{% endif %};position:relative;z-index:2;">
-          <div style="width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-right:1.2rem;
-                      background:{% if stage.done %}#2e7d32{% else %}#e0e0e0{% endif %};
-                      color:{% if stage.done %}white{% else %}#757575{% endif %};
-                      font-size:1.2rem;font-weight:bold;box-shadow: 0 0 0 6px var(--surface);">
-            {% if stage.done %}✓{% else %}{{ forloop.counter }}{% endif %}
-          </div>
-          <div style="font-size:1.15rem;color:{% if stage.done %}#2e7d32{% else %}#757575{% endif %};font-weight:{% if stage.done %}700{% else %}500{% endif %};">
-            {{ stage.label }}
-          </div>
-        </div>
+        <li class="order-step{% if stage.done %} is-done{% endif %}">
+          <span class="order-step-dot">{% if stage.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+          <span class="order-step-label">{{ stage.label }}</span>
+        </li>
         {% endfor %}
-      </div>
+      </ol>
     </div>
     {% endif %}
 
@@ -174,10 +170,10 @@
           <div style="color:var(--muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">Order Date</div>
           <div style="margin-top:0.25rem;">{{ order.created_at|date:"d M Y, g:i A" }}</div>
         </div>
-        <div>
-          <div style="color:var(--muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">Status</div>
-          <div style="margin-top:0.25rem;font-weight:600;">{{ order.get_status_display }}</div>
-        </div>
+        {% comment %}
+          Status deliberately NOT repeated here — the stepper above already
+          states it, and showing it twice on one screen read as two facts.
+        {% endcomment %}
         {% if order.branch %}
         <div>
           <div style="color:var(--muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">Branch</div>
@@ -187,43 +183,57 @@
       </div>
     </div>
 
-    <!-- Cancel Order -->
+    {% comment %}
+      Cancel and WhatsApp sit on ONE row. They were two separate cards, each
+      with its own sentence of explanation, which made two ordinary buttons
+      look like two decisions to weigh. The cancel window is stated as a short
+      note under the row instead of a lead-in paragraph.
+    {% endcomment %}
     {% if can_cancel %}
-    <div style="background:var(--surface);border-radius:16px;padding:1.5rem;margin-bottom:2rem;text-align:center;">
-      <p style="color:var(--muted);margin:0 0 1rem;font-size:0.9rem;">Changed your mind? You can cancel this order within 1 hour of placing it.</p>
-      <button id="cancel-btn" onclick="confirmCancel()"
-              style="display:inline-flex;align-items:center;gap:0.5rem;background:#d32f2f;color:white;padding:0.75rem 1.75rem;border-radius:10px;border:none;cursor:pointer;font-weight:600;font-size:0.95rem;">
-        ✕ Cancel Order
-      </button>
-      <p id="cancel-msg" style="margin-top:0.75rem;font-size:0.85rem;min-height:1.2em;"></p>
+    <div class="order-actions-card">
+      <div class="order-actions">
+        <button id="cancel-btn" onclick="confirmCancel()" class="order-action order-action--cancel">
+          ✕ Cancel Order
+        </button>
+        <a href="https://wa.me/{{ settings.whatsapp_clean }}?text=Hi! I need help with order {{ order.order_code }}."
+           target="_blank" rel="noopener" class="order-action order-action--wa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          Help on WhatsApp
+        </a>
+      </div>
+      <p class="order-actions-note">You can cancel within 1 hour of ordering.</p>
+      <p id="cancel-msg" style="margin-top:0.5rem;font-size:0.85rem;min-height:1.2em;text-align:center;"></p>
     </div>
     {% elif too_late %}
-    <div style="background:var(--surface);border-radius:16px;padding:1.5rem;margin-bottom:2rem;text-align:center;">
-      <p style="color:var(--muted);margin:0 0 0.75rem;font-size:0.9rem;">The 1-hour self-cancellation window has passed.</p>
-      <button disabled
-              style="display:inline-flex;align-items:center;gap:0.5rem;background:var(--border);color:var(--muted);padding:0.75rem 1.75rem;border-radius:10px;border:none;font-weight:600;font-size:0.95rem;cursor:not-allowed;margin-bottom:0.75rem;">
-        ✕ Cancel Order
-      </button>
-      <br/>
-      <a href="https://wa.me/{{ settings.whatsapp_clean }}?text=Hi! I'd like to cancel order {{ order.order_code }}."
-         target="_blank" rel="noopener"
-         style="display:inline-flex;align-items:center;gap:0.5rem;background:#25d366;color:white;padding:0.65rem 1.4rem;border-radius:10px;text-decoration:none;font-weight:600;font-size:0.9rem;margin-top:0.5rem;">
-        <svg style="width:18px;height:18px;fill:white;" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-        Contact on WhatsApp to Cancel
-      </a>
+    <div class="order-actions-card">
+      <div class="order-actions">
+        <button disabled class="order-action order-action--cancel" aria-disabled="true">
+          ✕ Cancel Order
+        </button>
+        <a href="https://wa.me/{{ settings.whatsapp_clean }}?text=Hi! I'd like to cancel order {{ order.order_code }}."
+           target="_blank" rel="noopener" class="order-action order-action--wa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          Ask us to cancel
+        </a>
+      </div>
+      <p class="order-actions-note">The 1-hour self-cancellation window has passed.</p>
+    </div>
+    {% else %}
+    {% comment %}
+      Neither cancellable nor recently late (confirmed / delivered): the row
+      above never renders, so WhatsApp needs its own button here. Without this
+      branch a delivered order would offer no way to reach anyone.
+    {% endcomment %}
+    <div class="order-actions-card">
+      <div class="order-actions">
+        <a href="https://wa.me/{{ settings.whatsapp_clean }}?text=Hi! I need help with order {{ order.order_code }}."
+           target="_blank" rel="noopener" class="order-action order-action--wa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          Help on WhatsApp
+        </a>
+      </div>
     </div>
     {% endif %}
-
-    <!-- Help CTA -->
-    <div style="text-align:center;padding:1.5rem;background:var(--surface);border-radius:16px;">
-      <p style="color:var(--muted);margin-bottom:1rem;">Need help with your order?</p>
-      <a href="https://wa.me/{{ settings.whatsapp_clean }}?text=Hi! I need help with order {{ order.order_code }}."
-         target="_blank" rel="noopener"
-         style="display:inline-flex;align-items:center;gap:0.5rem;background:#25d366;color:white;padding:0.75rem 1.5rem;border-radius:10px;text-decoration:none;font-weight:600;">
-        <svg style="width:20px;height:20px;fill:white;" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-        Contact Us on WhatsApp
-      </a>
-    </div>
 
   </div>
 </div>

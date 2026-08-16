@@ -5287,3 +5287,108 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   display: inline-flex; align-items: center;
   min-height: 36px; padding: 8px 0;
 }
+
+/* ===== Order tracking: horizontal status stepper + action row ==============
+   Replaces a vertical timeline that spent three tall rows saying
+   Pending / Confirmed / Delivered, and two separate cards that each wrapped a
+   single button in its own explanatory sentence. */
+.order-steps {
+  display: flex;
+  align-items: flex-start;
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+}
+.order-step {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  text-align: center;
+}
+/* The connector is drawn by each step except the first, reaching back to the
+   previous one. Doing it this way means no trailing line after "Delivered". */
+.order-step + .order-step::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  right: 50%;
+  left: -50%;
+  height: 3px;
+  background: #e0e0e0;
+  border-radius: 2px;
+  z-index: 0;
+}
+.order-step.is-done + .order-step.is-done::before { background: #2e7d32; }
+.order-step-dot {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #e0e0e0;
+  color: #757575;
+  font-weight: 700;
+  font-size: 0.95rem;
+  box-shadow: 0 0 0 5px var(--surface);
+}
+.order-step.is-done .order-step-dot { background: #2e7d32; color: #fff; }
+.order-step-label {
+  font-size: 0.85rem;
+  color: #757575;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.order-step.is-done .order-step-label { color: #2e7d32; font-weight: 700; }
+
+.order-actions-card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 1.25rem;
+  margin-bottom: 2rem;
+}
+.order-actions { display: flex; gap: 0.6rem; }
+.order-action {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.order-action svg { width: 18px; height: 18px; fill: currentColor; flex-shrink: 0; }
+.order-action--cancel { background: #d32f2f; color: #fff; }
+.order-action--cancel:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+.order-action--wa { background: #25d366; color: #fff; }
+.order-actions-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+  margin: 0.75rem 0 0;
+}
+
+/* Phones report ~300-330 media px here (body{zoom:0.9} scales the ruler), so
+   this fires on real handsets, not just tiny ones. Labels shrink rather than
+   the row wrapping, because a wrapped stepper stops reading as progress. */
+@media (max-width: 380px) {
+  .order-step-label { font-size: 0.75rem; }
+  .order-step-dot { width: 30px; height: 30px; font-size: 0.85rem; }
+  .order-step + .order-step::before { top: 15px; }
+  .order-action { font-size: 0.82rem; padding: 0.7rem 0.5rem; }
+}
