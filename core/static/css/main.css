@@ -2263,7 +2263,6 @@ body.f11-mode .hero-left {
    the keyboard opens, so its content sits underneath the keyboard. */
 #checkout-overlay,
 #zone-overlay,
-#cart-drawer,
 .creds-overlay {
   /* These are `inset: 0`, which pins BOTH top and bottom — and that pair
      decides the height, so a `height` declaration alone was silently ignored

@@ -5289,16 +5289,3 @@ body.kb-open .creds-overlay { align-items: flex-start; padding-top: 0.5rem; }
   display: inline-flex; align-items: center;
   min-height: 36px; padding: 8px 0;
 }
-
-/* ── Room to scroll the last fields above the keyboard ────────────────────
-   On a short iPhone the password fields sit near the bottom of the auth card
-   with nothing beneath them, so the page has nowhere left to scroll and the
-   keyboard covers them however hard the focus handler tries. Reserving space
-   below while the keyboard is open gives it somewhere to go. */
-body.kb-open .auth-page,
-body.kb-open .auth-scene,
-body.kb-open .dash-page {
-  padding-bottom: 60vh;
-}
-/* Also let the browser keep a focused field clear of the keyboard by itself. */
-html { scroll-padding-bottom: 6rem; }
