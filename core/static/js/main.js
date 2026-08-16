@@ -740,6 +740,18 @@ function updateProductQty(id, delta) {
   }
 }
 
+// ── ANALYTICS ─────────────────────────────────────────────────────────────
+// GA4 only records pageviews today, and the whole shop (browse, cart,
+// checkout) happens on "/" without a navigation — so the funnel is invisible.
+// These three events make it measurable. Deliberately fail-safe: if gtag is
+// absent (no measurement id configured) or throws, the caller is unaffected.
+function track(name, params) {
+  try {
+    if (typeof gtag !== "function") return;
+    gtag("event", name, params || {});
+  } catch (_) { /* analytics must never break a sale */ }
+}
+
 function addToCartFromBtn(btn) {
   const d = btn.dataset;
   addToCartFromEl(
@@ -765,7 +777,13 @@ function addToCartFromEl(id, name, emoji, image_url, price, price_main, price_un
     cart.push({ id, name, emoji, image_url, price, price_main, price_unit, qty });
     showToast(`${name} added to your cart!`, "premium");
   }
-  
+
+  track("add_to_cart", {
+    currency: "NPR",
+    value: (parseInt(String(price_main || "0").replace(/\D/g, "")) || 0) * qty,
+    items: [{ item_id: String(id), item_name: name, quantity: qty }],
+  });
+
   updateCartUI();
 }
 
@@ -816,6 +834,13 @@ function closeCart(e) {
 
 function startCheckout() {
   if (cart.length === 0) return;
+
+  track("begin_checkout", {
+    currency: "NPR",
+    items: cart.map(function (i) {
+      return { item_id: String(i.id), item_name: i.name, quantity: i.qty };
+    }),
+  });
 
   const root = document.getElementById("app-root");
   const isLoggedIn = root.dataset.loggedIn === "true";
@@ -943,6 +968,12 @@ async function submitOrderDirectly() {
 
     // Both flows land on the order page. Confirmation used to be rendered
     // inside the cart drawer, which is why this branched — that panel is gone.
+    track("purchase", {
+      transaction_id: resData.order_code || "",
+      currency: "NPR",
+      value: cartTotal,
+    });
+
     showToast("Order placed successfully!", "premium");
     toggleCart(false);
     window.location.href = resData.order_code
@@ -1078,6 +1109,12 @@ async function submitOrder(e) {
   document.getElementById("checkout-form").reset();
   btn.disabled = false;
   btn.innerHTML = _checkoutBtnLabel;
+
+  track("purchase", {
+    transaction_id: orderCode,
+    currency: "NPR",
+    value: cartTotal,
+  });
 
   toggleCart(false);
   // A dedicated page, not a success state inside the cart drawer. The drawer
