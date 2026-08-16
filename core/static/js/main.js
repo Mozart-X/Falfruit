@@ -184,6 +184,15 @@ function showToast(message, type = "premium") {
   }
 
   function restorePhoto() {
+    // There may be no photo to restore. With every HeroPhoto inactive the hero
+    // has no --hero-bg and no data-photos, so removing the <video> elements
+    // trades a video that might still recover for a permanently bare gradient.
+    // In that case keep the elements and let the retries keep working.
+    var hasPhotoFallback = !!((hero.dataset.photos || "").trim() ||
+                              (hero.dataset.photosMobile || "").trim() ||
+                              hero.style.getPropertyValue("--hero-bg"));
+    if (!hasPhotoFallback) return;
+
     if (io) io.disconnect();
     if (active) active.remove();
     if (idle)   idle.remove();
@@ -208,6 +217,16 @@ function showToast(message, type = "premium") {
 
     // Phase 2 — dissolve: idle is already playing, just fade the layers
     if (!crossfading && remaining <= XFADE) {
+      // ...unless it is NOT actually playing. idle carries preload="none", and
+      // its prestart play() is caught silently, so on a slow connection the
+      // dissolve could fade a rendering video out and a BLANK element in —
+      // the hero going empty part-way through, with no error anywhere.
+      // Loop the current clip instead; the crossfade can happen next time.
+      if (idle.readyState < 3 || idle.paused) {
+        this.currentTime = 0;
+        prestarted = false;
+        return;
+      }
       crossfading = true;
       // Snap idle fully visible underneath (no flash — it's already playing)
       idle.style.transition = "none";
@@ -266,8 +285,32 @@ function showToast(message, type = "premium") {
   });
   vidA.addEventListener("timeupdate", onTimeUpdate);
   vidB.addEventListener("timeupdate", onTimeUpdate);
-  vidA.addEventListener("error", restorePhoto);
-  vidB.addEventListener("error", restorePhoto);
+
+  // Nothing loops these. Looping is a side effect of the crossfade swap, and
+  // onTimeUpdate bails out entirely when duration < XFADE+PRESTART+1 (6s) —
+  // so any clip shorter than that played ONCE and froze on its last frame
+  // forever, looking exactly like a broken video. 7660916-hd (5.12s) is active
+  // right now and does this every time it is picked.
+  function onEnded() {
+    if (this !== active || crossfading) return;
+    this.currentTime = 0;
+    this.play().catch(function () {});
+  }
+  vidA.addEventListener("ended", onEnded);
+  vidB.addEventListener("ended", onEnded);
+  // A failing source should cost us that SOURCE, not the whole hero. This used
+  // to call restorePhoto() directly, which removes both <video> elements — so
+  // one unreachable file killed the video permanently and the watchdog below
+  // had nothing left to retry with.
+  vidA.addEventListener("error", function () {
+    if (revealed) return;
+    if (hasUntriedSource()) { tryAnotherSource(); return; }
+    restorePhoto();
+  });
+  // The idle layer only matters at crossfade time, and Phase 2 already refuses
+  // to dissolve into a layer that is not playing. Tearing the hero down because
+  // the BACKGROUND layer failed threw away a video the visitor was watching.
+  vidB.addEventListener("error", function () { /* handled by the Phase 2 guard */ });
 
   window.addEventListener("offline", restorePhoto, { once: true });
 
@@ -327,7 +370,9 @@ function showToast(message, type = "premium") {
       document.removeEventListener('touchstart', onGesture, true);
       document.removeEventListener('click',      onGesture, true);
       playAttempted = true;
-      vidA.play().catch(restorePhoto);
+      vidA.play().catch(function () {
+        if (hasUntriedSource()) tryAnotherSource(); else restorePhoto();
+      });
     }
     document.addEventListener('touchstart', onGesture, { capture: true, once: true });
     document.addEventListener('click',      onGesture, { capture: true, once: true });
@@ -343,13 +388,75 @@ function showToast(message, type = "premium") {
         if (err && err.name === 'NotAllowedError') {
           // Policy block (Low Power Mode etc.) — retry on first tap
           retryOnGesture();
+        } else if (hasUntriedSource()) {
+          // A dead or undecodable file should cost us that FILE, not the hero.
+          // This branch used to go straight to restorePhoto(), which removes
+          // both <video> elements — so the retry below had nothing left to work
+          // with and the hero sat on the bare gradient for the whole visit.
+          tryAnotherSource();
         } else {
-          // NotSupportedError (bad codec/format) or any network error → photo fallback
+          // Every source failed → give the photo layer its chance
           restorePhoto();
         }
       });
     }
   }
+
+  // ── Watchdog ──────────────────────────────────────────────────────────────
+  // Every failure path above assumes the photo slideshow is there to fall back
+  // to. It usually is not: with no active HeroPhoto the hero has no --hero-bg
+  // and no data-photos, so a video that never starts leaves a bare green box.
+  // That is the "sometimes the video doesn't work on refresh" report.
+  //
+  // Nothing here fires an error in that case — play() simply never resolves
+  // into a "playing" event (a stalled fetch, decode contention, Low Power
+  // Mode). So watch the outcome rather than the errors: if no frame has been
+  // rendered in time, reload and try the OTHER video before giving up.
+  var triedUrls = [url];
+
+  function hasUntriedSource() {
+    for (var i = 0; i < urls.length; i++) {
+      if (triedUrls.indexOf(urls[i]) === -1) return true;
+    }
+    return false;
+  }
+
+  function tryAnotherSource() {
+    if (revealed || !active) return;
+    var next = null;
+    for (var i = 0; i < urls.length; i++) {
+      if (triedUrls.indexOf(urls[i]) === -1) { next = urls[i]; break; }
+    }
+    if (next === null) { restorePhoto(); return; }   // every source failed
+    triedUrls.push(next);
+    // Both layers must share a source or the crossfade dissolves to a
+    // different clip than the one on screen.
+    vidB.src = next;
+    vidA.src = next;
+    vidA.load();
+    playAttempted = false;
+    // Wait for data before play(). Calling play() straight after load() makes
+    // the browser reject it with AbortError ("interrupted by a new load
+    // request") — which counted as another failure and burned the last source.
+    vidA.addEventListener("canplay", function onReady() {
+      vidA.removeEventListener("canplay", onReady);
+      startVideo();
+    }, { once: true });
+  }
+
+  // "Not revealed yet" is NOT the same as "stuck" — a slow connection may be
+  // buffering perfectly well, and swapping the source there calls load(), which
+  // throws away that progress and restarts from zero. Only intervene when the
+  // clip has genuinely gone nowhere: no frames decoded AND no playback position.
+  function isStuck() {
+    return !revealed && active && active.currentTime === 0 && active.readyState < 3;
+  }
+
+  // 6s: enough for a slow Nepali mobile connection to decode a first frame of a
+  // ~1.5MB clip, short enough that a dead hero self-heals before the visitor
+  // has finished reading the headline.
+  setTimeout(function () { if (isStuck()) tryAnotherSource(); }, 6000);
+  setTimeout(function () { if (isStuck()) tryAnotherSource(); }, 13000);
 
   // Mobile (especially iOS): play immediately after DOM insertion — no delay.
   // Desktop: defer to idle so video doesn't compete with critical page resources.
