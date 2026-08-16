@@ -1196,10 +1196,6 @@ section { padding: 6rem 8vw; }
   box-sizing: border-box;
   min-width: 0; /* allow flex children to shrink */
 }
-/* Mobile: cap at 75vw — keeps overlay visible so close button at left:-62px remains accessible */
-@media (max-width: 768px) {
-  .cart-panel { width: 75vw; max-width: 75vw; }
-}
 @media (min-width: 1200px) {
   .cart-panel { max-width: 480px; }
 }
@@ -1232,6 +1228,33 @@ section { padding: 6rem 8vw; }
 }
 .cart-close:hover { opacity: 1; transform: translateY(-57%) translateX(-3px); }
 .cart-close-arrow { font-size: 2.1rem; line-height: 57px; display: block; width: 57px; text-align: center; }
+
+/* ── Mobile cart: full-width sheet, close button INSIDE ──────────────────
+   The 75vw cap existed only so the close button, floating OUTSIDE the panel
+   at left:-62px, had backdrop to sit on. On a phone the leftover dark strip
+   read as a rendering fault ("black band"). Full width kills the band; the
+   close button moves into the top-right corner like every mobile cart.
+   Desktop keeps the side-drawer + dim backdrop, which is the intended look.
+   NOTE: this block must stay BELOW the base .cart-close rules — same
+   specificity, so source order decides (the css-order scan enforces it). */
+@media (max-width: 768px) {
+  /* 100% of the DRAWER, not 100vw: body carries zoom:0.9, so vw units render
+     at 90% of the screen and left a 10% dark band. The drawer itself is
+     inset:0 and immune to the zoom, so percentages of it span the full
+     screen on every engine. */
+  .cart-panel { width: 100%; max-width: 100%; }
+  .cart-close {
+    left: auto; right: 0.6rem; top: 0.7rem;
+    transform: none;
+    width: 48px; height: 48px;   /* renders ~43px under the 0.9 zoom */
+    background: rgba(11,77,46,0.07);
+    box-shadow: none;
+    opacity: 1;
+  }
+  .cart-close:hover { transform: none; background: rgba(11,77,46,0.14); }
+  .cart-close-arrow { font-size: 1.5rem; line-height: 48px; width: 48px; }
+  .cart-header { padding-right: 4rem; }   /* keep the title clear of the X */
+}
 
 /* ── Cart items list ── */
 .cart-items {

@@ -1795,6 +1795,19 @@ window.submitFeedback     = submitFeedback;
 // field is already visible this does nothing, so iOS keeps its native
 // behaviour untouched.
 (function () {
+  // iOS: DO NOTHING. Safari already scrolls a focused field into view, and it
+  // does it better than we can. Worse, body carries zoom:0.9, and on WebKit
+  // getBoundingClientRect() (zoomed px) and visualViewport.height (real px)
+  // are not comparable — so this check judged VISIBLE fields as hidden and
+  // yanked the page on every tap. That was the "messy, laggy, jumps on every
+  // field" report from real iPhones. Tap, type, dismiss: all native.
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+             || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS) return;
+
+  // Android only: position:fixed on the body (our modal scroll-lock) blocks
+  // Chrome's native bring-into-view, so nudge — but only when the field is
+  // genuinely hidden, and by the smallest amount, with no animation.
   document.addEventListener("focusin", function (e) {
     const el = e.target;
     if (!el || !el.matches || !el.matches("input, textarea, select")) return;
