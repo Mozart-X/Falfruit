@@ -61,10 +61,21 @@ def send_order_notification(order):
     if getattr(order, "delivery_address", ""):
         body_lines.append(f"Deliver to : {order.delivery_address}")
 
+    # items_summary carries a leading "Location: ..." line, because the Excel
+    # export, the order-page receipt and a test all parse it from there. In the
+    # EMAIL that address is already on its own "Deliver to" line above, so
+    # printing the raw summary repeated it AND wedged it between the "Items:"
+    # header and the actual items. Strip just that line for the email.
+    summary = order.items_summary or ""
+    summary = "\n".join(
+        ln for ln in summary.split("\n")
+        if not ln.strip().startswith("Location:")
+    ).strip()
+
     body_lines += [
         "",
         "Items:",
-        order.items_summary,
+        summary,
         "",
         f"View in admin: {admin_url}",
     ]

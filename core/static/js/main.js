@@ -1783,8 +1783,18 @@ window.submitFeedback     = submitFeedback;
     const el = e.target;
     if (!el || !el.matches || !el.matches("input, textarea, select")) return;
     setTimeout(function () {
-      try { el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      // iOS Safari ALREADY scrolls a focused field into view. The first
+      // version of this ran unconditionally and re-centred on top of that,
+      // so on an iPhone the page visibly jumped twice on every tap. Only
+      // step in when the field is genuinely hidden behind the keyboard, and
+      // then move the SMALLEST possible amount with no animation.
+      const vv = window.visualViewport;
+      const visibleBottom = vv ? vv.height : window.innerHeight;
+      const r = el.getBoundingClientRect();
+      const fullyVisible = r.top >= 0 && r.bottom <= visibleBottom - 8;
+      if (fullyVisible) return;
+      try { el.scrollIntoView({ block: "nearest", behavior: "auto" }); }
       catch (_) { el.scrollIntoView(false); }
-    }, 300);
+    }, 250);
   });
 })();
