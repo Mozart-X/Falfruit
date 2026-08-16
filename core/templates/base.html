@@ -3,6 +3,22 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"/>
+  <script>
+  /* iOS Safari auto-zooms when a focused control RENDERS under 16px — and
+     body{zoom:0.9} scales every 16px input to 14.4px real, so each tap zoomed
+     in and each dismiss zoomed back out. Since iOS 10 Safari IGNORES
+     maximum-scale for user pinch (accessibility preserved) but still honours
+     it for that automatic focus zoom, so an iOS-only cap kills the jitter and
+     nothing else. Android keeps the original meta untouched. */
+  (function () {
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
+           || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!ios) return;
+    var m = document.querySelector('meta[name="viewport"]');
+    if (m) m.setAttribute("content",
+      "width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover");
+  })();
+  </script>
   
   {% block meta %}
   <title>{{ settings.meta_title }}</title>
@@ -122,7 +138,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
-  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=9.8.0"/>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=9.9.0"/>
   <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=9.7.0"/>
 
   {% if settings.ga4_measurement_id %}
@@ -510,6 +526,6 @@
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
   })();
   </script>
-  <script src="{% static 'js/main.js' %}?v=9.8.0"></script>
+  <script src="{% static 'js/main.js' %}?v=9.9.0"></script>
 </body>
 </html>

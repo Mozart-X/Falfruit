@@ -832,6 +832,19 @@ function closeCart(e) {
   }
 }
 
+// True on phones/tablets. Programmatic focus there pops the keyboard over
+// content the customer has not read yet ("Almost there!", the Welcome-back
+// note) — the exact bug the data-autofocus gate fixed on plain pages, which
+// re-entered here through JS focus calls. Desktop keeps the convenience.
+function keyboardOnDemand() {
+  // (pointer: coarse) asks whether the PRIMARY pointer is a finger. That is
+  // the right question: a Windows laptop with a touchscreen reports
+  // maxTouchPoints=10 while its primary pointer is a trackpad — checking
+  // touch capability there suppressed the desktop convenience focus.
+  return (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+      || window.innerWidth < 900;
+}
+
 function startCheckout() {
   if (cart.length === 0) return;
 
@@ -856,11 +869,14 @@ function startCheckout() {
   // Show delivery details modal — customer fills name/phone/location first
   document.getElementById("checkout-overlay").classList.add("open");
   lockBodyScroll();
-  // Pre-focus first field
-  setTimeout(() => {
-    const f = document.getElementById("co-name");
-    if (f) f.focus();
-  }, 120);
+  // Pre-focus first field — desktop only. On a phone this opened the keyboard
+  // over the form before the customer had seen what it asks for.
+  if (!keyboardOnDemand()) {
+    setTimeout(() => {
+      const f = document.getElementById("co-name");
+      if (f) f.focus();
+    }, 120);
+  }
 }
 
 // ── DELIVERY ZONE PICKER (logged-in checkout without a saved zone) ────────
@@ -1070,7 +1086,7 @@ async function submitOrder(e) {
         window._pendingLoginPhone = resData.phone || phone;
         window._pendingLoginCC = "+977";
         const pw = document.getElementById("signin-password");
-        if (pw) pw.focus();
+        if (pw && !keyboardOnDemand()) pw.focus();
       }
       errEl.style.display = "none";
       btn.disabled = false;
