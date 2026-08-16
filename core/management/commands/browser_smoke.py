@@ -730,6 +730,60 @@ class Command(BaseCommand):
             r.OK(f"[/ cart-drawer] opens on bubble click ({kind})")
         else:
             r.FAIL(f"[/ cart-drawer] bubble click did not open drawer: {state} ({kind})")
+        self._scan_cart_tools_row(page, r, kind)
+
+    def _scan_cart_tools_row(self, page, r, kind):
+        """
+        The Estimated Bill and Promo toggles must sit on ONE row, be equal
+        halves, and not ellipsis their labels.
+
+        Written as a permanent check because getting it right depended on the
+        zoom:0.9 ruler: media queries see ~0.8x the device width, so a 360px
+        breakpoint silently stacked every iPhone. A future tweak to font size,
+        padding or wording can re-break it invisibly.
+        """
+        try:
+            # The caller leaves the drawer OPEN, and its backdrop swallows the
+            # add-to-cart click. Close, add, then reopen.
+            page.evaluate("() => { if (typeof closeCart === 'function') closeCart(false); }")
+            page.wait_for_timeout(350)
+            page.click(".btn-add-cart", timeout=3000)
+            page.wait_for_timeout(400)
+            page.click("#cart-bubble", timeout=3000)
+            page.wait_for_timeout(500)
+        except Exception:
+            return  # nothing to add on this page; not a cart-layout problem
+
+        m = page.evaluate("""() => {
+          const bill = document.getElementById('cart-bill-toggle');
+          const promo = document.getElementById('promo-toggle-btn');
+          if (!bill || !promo) return null;
+          if (getComputedStyle(bill).display === 'none') return {skip: true};
+          const a = bill.getBoundingClientRect(), b = promo.getBoundingClientRect();
+          const clip = id => { const e = document.getElementById(id);
+            return e ? e.scrollWidth > e.clientWidth + 2 : false; };
+          return {
+            sameRow: Math.abs(a.top - b.top) < 6,
+            stacked: Math.abs(a.top - b.top) >= 6,
+            widthGap: Math.abs(a.width - b.width),
+            narrow: window.innerWidth <= 270,
+            clipped: clip('cart-bill-toggle-label') || clip('promo-toggle-label'),
+          };
+        }""")
+        if not m or m.get("skip"):
+            return
+
+        if m["sameRow"]:
+            r.OK(f"[/ cart-tools] bill + promo share one row ({kind})")
+            if m["widthGap"] > 6:
+                r.FAIL(f"[/ cart-tools] halves uneven by {m['widthGap']:.0f}px ({kind})")
+        elif m["narrow"]:
+            r.OK(f"[/ cart-tools] stacked below the 270px fallback ({kind})")
+        else:
+            r.FAIL(f"[/ cart-tools] toggles stacked on a {kind} that has room for a row")
+
+        if m["clipped"]:
+            r.FAIL(f"[/ cart-tools] a toggle label is ellipsised ({kind})")
 
     def _scan_forgot_flow(self, page, base, r, kind, phone_username):
         """End-to-end forgot-password: request OTP, read code from DB, submit reset."""

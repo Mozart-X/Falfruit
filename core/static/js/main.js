@@ -623,6 +623,13 @@ function updateCartUI() {
     if (breakdownEl) { breakdownEl.innerHTML = ""; breakdownEl.style.display = "none"; }
     if (toggleBtn) toggleBtn.style.display = "none";
     if (promoSection) promoSection.style.display = "none";
+    // The promo input now sits OUTSIDE #promo-section (it opens full width
+    // below the toggle row), so hiding the section no longer hides it. Without
+    // this, an open promo box lingered under an empty cart.
+    const promoArea = document.getElementById("promo-input-area");
+    if (promoArea) promoArea.style.display = "none";
+    const promoLabel = document.getElementById("promo-toggle-label");
+    if (promoLabel) { promoLabel.textContent = "Promo"; promoLabel.style.color = ""; }
     window._promoData = null;
     saveCart();
     return;
@@ -1302,7 +1309,10 @@ function toggleBillBreakdown() {
   const arrow      = document.getElementById("cart-bill-arrow");
   if (!breakdown) return;
   breakdown.style.display = _billOpen ? "block" : "none";
-  if (label) label.textContent = _billOpen ? "Hide Estimated Bill" : "View Estimated Bill";
+  // Label stays put now that the button only owns half a row: swapping
+  // View/Hide resized the button mid-tap and there is no width to spare.
+  // The arrow carries the open/closed state on its own.
+  if (label) label.textContent = "Est. Bill";
   if (arrow) arrow.textContent = _billOpen ? "▴" : "▾";
 }
 

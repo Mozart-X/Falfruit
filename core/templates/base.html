@@ -138,7 +138,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
-  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=10.0.1"/>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=10.1.0"/>
   <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=9.7.0"/>
 
   {% if settings.ga4_measurement_id %}
@@ -312,29 +312,36 @@
             <button class="cart-disclaimer-hide" id="cart-disclaimer-hide" aria-label="Hide this message">Hide</button>
           </div>
         </div>
-        <!-- Collapsible estimated bill -->
-        <button type="button" class="cart-bill-toggle" id="cart-bill-toggle" onclick="toggleBillBreakdown()" style="display:none;">
-          <span id="cart-bill-toggle-label">View Estimated Bill</span>
-          <span class="cart-bill-arrow" id="cart-bill-arrow">▾</span>
-        </button>
+        <!-- Two collapsible triggers share ONE row so the footer is not three
+             stacked bars. Their panels open full width UNDERNEATH the row —
+             a promo input squeezed into half a 75vw drawer is unusable. -->
+        <div class="cart-tools">
+          <button type="button" class="cart-tool cart-bill-toggle" id="cart-bill-toggle"
+                  onclick="toggleBillBreakdown()" style="display:none;">
+            <span class="cart-tool-label" id="cart-bill-toggle-label">Est. Bill</span>
+            <span class="cart-tool-arrow" id="cart-bill-arrow">▾</span>
+          </button>
+
+          <!-- Wrapper kept: updateCartUI() hides #promo-section on an empty cart. -->
+          <div id="promo-section" class="cart-tool-slot" style="display:none;">
+            <button type="button" class="cart-tool cart-promo-toggle" id="promo-toggle-btn"
+                    onclick="togglePromoInput()">
+              <span class="cart-tool-icon" aria-hidden="true">🏷</span>
+              <span class="cart-tool-label" id="promo-toggle-label">Promo</span>
+              <span class="cart-tool-arrow" id="promo-toggle-arrow">▾</span>
+            </button>
+          </div>
+        </div>
+
         <div id="cart-price-breakdown" class="cart-price-breakdown" style="display:none;"></div>
 
-        <!-- Promo Code (collapsed by default) -->
-        <div id="promo-section" style="margin-bottom:0.75rem;display:none;">
-          <button type="button" id="promo-toggle-btn" onclick="togglePromoInput()"
-                  style="background:none;border:none;color:var(--primary);font-size:0.82rem;cursor:pointer;padding:0.25rem 0;display:flex;align-items:center;gap:0.35rem;font-weight:500;width:100%;text-align:left;">
-            <span>🏷</span>
-            <span id="promo-toggle-label">Have a promo code?</span>
-            <span id="promo-toggle-arrow" style="margin-left:auto;font-size:0.7rem;transition:transform 0.2s;">▾</span>
-          </button>
-          <div id="promo-input-area" style="display:none;margin-top:0.45rem;">
-            <div style="display:flex;gap:0.5rem;">
-              <input id="promo-input" type="text" placeholder="Enter promo code" aria-label="Promo code"
-                     style="flex:1;padding:0.55rem 0.75rem;border:1px solid rgba(11,77,46,0.15);border-radius:8px;background:#fff;color:var(--text);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;"/>
-              <button onclick="applyPromo()" style="padding:0.55rem 0.9rem;background:var(--green);color:white;border:none;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;white-space:nowrap;">Apply</button>
-            </div>
-            <div id="promo-msg" style="font-size:0.8rem;margin-top:0.3rem;"></div>
+        <div id="promo-input-area" class="cart-promo-area" style="display:none;">
+          <div class="cart-promo-row">
+            <input id="promo-input" type="text" placeholder="Enter promo code" aria-label="Promo code"
+                   class="cart-promo-input"/>
+            <button onclick="applyPromo()" class="cart-promo-apply">Apply</button>
           </div>
+          <div id="promo-msg" class="cart-promo-msg"></div>
         </div>
 
         <div class="cart-total">
@@ -487,14 +494,16 @@
           window._promoData = {promo_id: data.promo_id, discount_amount: data.discount_amount};
           msg.textContent = data.message;
           msg.style.color = '#2e7d32';
-          document.getElementById('promo-toggle-label').textContent = '✓ Promo applied (−Rs. ' + data.discount_amount + ')';
+          // Short form: the label now shares a row, so the old
+          // "Promo applied (−Rs. X)" wording overflowed its half.
+          document.getElementById('promo-toggle-label').textContent = '✓ −Rs. ' + data.discount_amount;
           document.getElementById('promo-toggle-label').style.color = '#2e7d32';
           if (typeof updateCartUI === 'function') updateCartUI();
         } else {
           window._promoData = null;
           msg.textContent = data.message || 'Invalid code.';
           msg.style.color = '#e65100';
-          document.getElementById('promo-toggle-label').textContent = 'Have a promo code?';
+          document.getElementById('promo-toggle-label').textContent = 'Promo';
           document.getElementById('promo-toggle-label').style.color = '';
         }
       })
@@ -526,6 +535,6 @@
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
   })();
   </script>
-  <script src="{% static 'js/main.js' %}?v=10.0.0"></script>
+  <script src="{% static 'js/main.js' %}?v=10.1.0"></script>
 </body>
 </html>
