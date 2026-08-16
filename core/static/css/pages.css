@@ -5226,17 +5226,15 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   background: rgba(0,0,0,0.58);
   align-items: center; justify-content: center;
   padding: 1rem;
-  height: var(--vvh, 100%);          /* sit above the keyboard, like the other overlays */
 }
 .creds-overlay.open { display: flex; }
-body.kb-open .creds-overlay { align-items: flex-start; padding-top: 0.5rem; }
 .creds-box {
   background: #fff; border-radius: 20px;
   width: 100%; max-width: 420px;
   padding: 1.75rem 1.5rem;
   text-align: center;
   box-shadow: 0 24px 64px rgba(0,0,0,0.22);
-  max-height: calc(var(--vvh, 100%) - 2rem);
+  max-height: calc(100vh - 2rem);
   overflow-y: auto;
 }
 .creds-tick {

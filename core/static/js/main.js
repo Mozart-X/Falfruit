@@ -1785,51 +1785,24 @@ window.submitFeedback     = submitFeedback;
 
 })();
 
-// ── ON-SCREEN KEYBOARD HANDLING ───────────────────────────────────────────
-// While a modal is open we set body{position:fixed} to lock the page. That
-// also removes the browser's ability to scroll a focused input into view, so
-// on Android the keyboard slides up and simply covers the field being typed
-// into. Two parts fix it:
-//   1. track the VISUAL viewport (what is left above the keyboard) and expose
-//      it as --vvh, so overlays size themselves to the space that remains
-//   2. when a field is focused, scroll it into the middle of its own
-//      scrollable container
+// ── ON-SCREEN KEYBOARD ────────────────────────────────────────────────────
+// Deliberately minimal. An earlier version resized overlays to the visual
+// viewport and restyled the checkout modal into a sheet while the keyboard
+// was open; on iOS that produced a full-width panel stuck over the page with
+// no backdrop, and it did not always clear when the keyboard closed. Removed.
+// All that remains: if a focused field is genuinely hidden behind the
+// keyboard, nudge it into view by the smallest possible amount. When the
+// field is already visible this does nothing, so iOS keeps its native
+// behaviour untouched.
 (function () {
-  const vv = window.visualViewport;
-
-  function syncViewportHeight() {
-    const h = vv ? vv.height : window.innerHeight;
-    document.documentElement.style.setProperty("--vvh", h + "px");
-    // Anchor overlays to the top once the keyboard has eaten enough height,
-    // otherwise a vertically-centred modal is pushed off screen.
-    const shrunk = vv ? (window.innerHeight - vv.height) > 120 : false;
-    document.body.classList.toggle("kb-open", shrunk);
-  }
-
-  if (vv) {
-    vv.addEventListener("resize", syncViewportHeight);
-    vv.addEventListener("scroll", syncViewportHeight);
-  }
-  window.addEventListener("orientationchange", syncViewportHeight);
-  document.addEventListener("DOMContentLoaded", syncViewportHeight);
-  syncViewportHeight();
-
-  // Keep the focused field visible. The delay lets the keyboard finish
-  // animating, otherwise we scroll to a position that is about to change.
   document.addEventListener("focusin", function (e) {
     const el = e.target;
     if (!el || !el.matches || !el.matches("input, textarea, select")) return;
     setTimeout(function () {
-      // iOS Safari ALREADY scrolls a focused field into view. The first
-      // version of this ran unconditionally and re-centred on top of that,
-      // so on an iPhone the page visibly jumped twice on every tap. Only
-      // step in when the field is genuinely hidden behind the keyboard, and
-      // then move the SMALLEST possible amount with no animation.
       const vv = window.visualViewport;
       const visibleBottom = vv ? vv.height : window.innerHeight;
       const r = el.getBoundingClientRect();
-      const fullyVisible = r.top >= 0 && r.bottom <= visibleBottom - 8;
-      if (fullyVisible) return;
+      if (r.top >= 0 && r.bottom <= visibleBottom - 8) return;   // already fine
       try { el.scrollIntoView({ block: "nearest", behavior: "auto" }); }
       catch (_) { el.scrollIntoView(false); }
     }, 250);
