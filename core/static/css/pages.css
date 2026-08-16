@@ -2358,12 +2358,19 @@
 .auth-pw-wrap input { padding-right: 2.8rem; }
 .auth-pw-toggle {
   position: absolute;
-  right: 0.7rem;
+  right: 0.35rem;
   top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
   cursor: pointer;
+  /* 44x44 hit area — it was 26x26, well under the WCAG 2.5.5 minimum and
+     genuinely fiddly to hit on a phone. */
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 1rem;
   padding: 0.2rem;
   opacity: 0.45;
@@ -5275,3 +5282,10 @@ body.kb-open .creds-overlay { align-items: flex-start; padding-top: 0.5rem; }
 .creds-btn--ghost:hover { background: rgba(11,77,46,0.06); }
 .claim-card--done { text-align: center; font-size: 0.95rem; }
 .claim-card--done a { color: var(--green); font-weight: 700; }
+
+/* Contact-page branch links (phone / directions) were 76x20 — too small to
+   hit reliably on a phone, and they are how a customer actually calls. */
+.loc-link, .loc-row a {
+  display: inline-flex; align-items: center;
+  min-height: 36px; padding: 8px 0;
+}
