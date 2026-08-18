@@ -1878,7 +1878,7 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 @media (max-width: 900px) {
   #hero { grid-template-columns: 1fr; text-align: left; }
   .hero-left { padding: 7rem 5vw 4rem; align-items: flex-start; }
-  .hero-desc { margin: 0 0 3.75rem; }
+  .hero-desc { margin: 0 0 2.5rem; }
   .hero-actions { justify-content: flex-start; }
   .hero-stats { justify-content: flex-start; }
   /* .footer-grid intentionally NOT set here — this 900px block sits AFTER the
@@ -2328,7 +2328,7 @@ body.f11-mode .hero-left {
 /* CSS fallback for the pre-JS first paint on phones (JS then sets the exact
    zoom-corrected pixel height). Media-after-base order, per the css-order rule. */
 @media (max-width: 768px) {
-  #hero { height: 78svh; }
+  #hero { height: 82svh; }
 }
 
 /* ===== Cart footer: two toggles on ONE row ================================

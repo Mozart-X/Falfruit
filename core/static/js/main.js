@@ -1931,7 +1931,7 @@ window.submitFeedback     = submitFeedback;
     // GA4 recorded near-total homepage bounce — visitors had no idea there
     // was anything below. Visible cut-off content is a stronger scroll cue
     // than any arrow (the arrow is added too). Desktop keeps the full hero.
-    var heroRatio = window.innerWidth <= 768 ? 0.78 : 1;
+    var heroRatio = window.innerWidth <= 768 ? 0.82 : 1;
     if (hero) hero.style.height = (h * heroRatio / zoom) + 'px';
     // Sub-page heroes: same height on both pages (50% of viewport, zoom-corrected)
     var subRatio = window.innerWidth <= 768 ? 0.45 : 0.36;
