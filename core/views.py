@@ -202,6 +202,7 @@ def products_api(request):
         {
             "id":             p.id,
             "name":           p.name,
+            "slug":           p.slug,
             "category":       p.category.name if p.category else None,
             "category_slug":  p.category.slug if p.category else "all",
             "emoji":          p.emoji,

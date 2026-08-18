@@ -1570,13 +1570,15 @@ function renderProducts(products) {
 
     return `
       <div class="product-card fade-in ${!p.is_available ? 'out-of-stock' : ''}" data-name="${escapeHTML(p.name).toLowerCase()}" data-category="${escapeHTML(catSlug)}">
-        <div class="product-img">
-          ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" class="product-photo" loading="lazy" decoding="async"/>` : `<span class="product-emoji-span">${escapeHTML(p.emoji)}</span>`}
-          ${p.badge ? `<div class="product-badge ${escapeHTML(p.badge)}">${escapeHTML(p.badge.toUpperCase())}</div>` : ""}
-        </div>
+        <a href="/products/${escapeHTML(p.slug)}/" class="product-card-img-link">
+          <div class="product-img">
+            ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" class="product-photo" loading="lazy" decoding="async"/>` : `<span class="product-emoji-span">${escapeHTML(p.emoji)}</span>`}
+            ${p.badge ? `<div class="product-badge ${escapeHTML(p.badge)}">${escapeHTML(p.badge.toUpperCase())}</div>` : ""}
+          </div>
+        </a>
         <div class="product-body">
           <div class="product-category">${escapeHTML(p.category || "")}</div>
-          <div class="product-name">${escapeHTML(p.name)}</div>
+          <div class="product-name"><a href="/products/${escapeHTML(p.slug)}/" class="product-name-link">${escapeHTML(p.name)}</a></div>
           <div class="product-desc">${escapeHTML(p.desc)}</div>
           <div class="product-footer">
             ${p.is_available ? `
@@ -1929,7 +1931,7 @@ window.submitFeedback     = submitFeedback;
     // GA4 recorded near-total homepage bounce — visitors had no idea there
     // was anything below. Visible cut-off content is a stronger scroll cue
     // than any arrow (the arrow is added too). Desktop keeps the full hero.
-    var heroRatio = window.innerWidth <= 768 ? 0.82 : 1;
+    var heroRatio = window.innerWidth <= 768 ? 0.78 : 1;
     if (hero) hero.style.height = (h * heroRatio / zoom) + 'px';
     // Sub-page heroes: same height on both pages (50% of viewport, zoom-corrected)
     var subRatio = window.innerWidth <= 768 ? 0.45 : 0.36;
