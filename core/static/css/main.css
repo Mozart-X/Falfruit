@@ -2329,6 +2329,9 @@ body.f11-mode .hero-left {
    zoom-corrected pixel height). Media-after-base order, per the css-order rule. */
 @media (max-width: 768px) {
   #hero { height: 82svh; }
+  /* Phones use the mobile fallback photo, falling back to --hero-bg then
+     the gradient. Stops a desktop-only hero photo leaking onto mobile. */
+  #hero { background-image: var(--hero-bg-mobile, linear-gradient(135deg, #062a18 0%, #0b4d2e 60%, #0f5c36 100%)); }
 }
 
 /* ===== Cart footer: two toggles on ONE row ================================

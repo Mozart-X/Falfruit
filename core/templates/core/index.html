@@ -4,7 +4,7 @@
 {% block content %}
 <!-- HERO -->
 <section id="hero"
-  {% if hero_photo_fallback %}style="--hero-bg: url('/media/{{ hero_photo_fallback }}')"{% endif %}
+  {% if hero_photo_fallback or hero_photo_fallback_mobile %}style="{% if hero_photo_fallback %}--hero-bg: url('/media/{{ hero_photo_fallback }}');{% endif %}{% if hero_photo_fallback_mobile %}--hero-bg-mobile: url('/media/{{ hero_photo_fallback_mobile }}');{% endif %}"{% endif %}
   data-video-enabled="{{ settings.hero_video_enabled|yesno:'true,false' }}"
   data-videos="{% if hero_videos %}{% for v in hero_videos %}/media/{{ v }}{% if not forloop.last %}|{% endif %}{% endfor %}{% endif %}"
   data-videos-mobile="{% if hero_videos_mobile %}{% for v in hero_videos_mobile %}/media/{{ v }}{% if not forloop.last %}|{% endif %}{% endfor %}{% endif %}"
