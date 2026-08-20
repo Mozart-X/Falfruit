@@ -2,7 +2,7 @@
 core/models.py
 All website content is managed here and editable via Django Admin.
 """
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator, RegexValidator
 from django.db import models
 from django.core.files.base import ContentFile
 from django.db.models.signals import post_save, post_delete
@@ -355,6 +355,17 @@ class Category(models.Model):
     slug  = models.SlugField(unique=True)
     order = models.PositiveSmallIntegerField(default=0)
 
+    # ── CARD PILL (the little tag shown above a product's name) ────────────────
+    icon       = models.CharField(
+        max_length=8, blank=True, default="",
+        help_text="Optional emoji on the pill, e.g. 🍎 🥭 🍇. Leave blank for none.")
+    pill_color = models.CharField(
+        max_length=7, blank=True, default="",
+        validators=[RegexValidator(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                    "Enter a hex colour like #0b4d2e (or leave blank).")],
+        help_text="Pill background as a hex code, e.g. #0b4d2e. Blank = default green. "
+                  "Text colour (black/white) is chosen automatically for readability.")
+
     # ── RICH CONTENT ──────────────────────────────────────────────────────────
     description    = models.TextField(blank=True, default="",
                                       help_text="Rich paragraph about this category, shown on the category page.")
@@ -381,6 +392,23 @@ class Category(models.Model):
         verbose_name        = "Product Category"
         verbose_name_plural = "Product Categories"
         ordering = ["order", "name"]
+
+    @property
+    def pill_fg(self):
+        """Readable text colour for the pill: white on dark backgrounds, near-black
+        on light ones. Uses W3C relative-luminance so any hex the owner picks stays
+        legible without them thinking about contrast."""
+        h = (self.pill_color or "").lstrip("#")
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        if len(h) != 6:
+            return "#ffffff"  # default green pill → white text
+        try:
+            r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+        except ValueError:
+            return "#ffffff"
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return "#111111" if lum > 0.6 else "#ffffff"
 
     def __str__(self):
         return self.name

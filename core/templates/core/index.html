@@ -92,7 +92,7 @@
           </div>
         </a>
         <div class="product-body">
-          {% if p.category %}<div class="product-category"><a href="/category/{{ p.category.slug }}/" style="color:inherit;text-decoration:none;">{{ p.category }}</a></div>{% endif %}
+          {% if p.category %}<div class="product-category"{% if p.category.pill_color %} style="--pill-bg:{{ p.category.pill_color }};--pill-fg:{{ p.category.pill_fg }}"{% endif %}><a href="/category/{{ p.category.slug }}/">{% if p.category.icon %}<span class="pill-icon">{{ p.category.icon }}</span>{% endif %}{{ p.category.name }}</a></div>{% endif %}
           <div class="product-name"><a href="/products/{{ p.slug }}/" class="product-name-link">{{ p.name }}</a></div>
           <div class="product-desc">{{ p.description }}</div>
           <div class="product-footer">

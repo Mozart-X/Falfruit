@@ -3897,6 +3897,16 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
 .pd-breadcrumb--light a:hover { color: #fff; }
 .pd-breadcrumb--light .pd-breadcrumb-sep { color: rgba(255,255,255,0.3); }
 .pd-breadcrumb--light .pd-breadcrumb-current { color: #fff; font-weight: 600; }
+/* On a dark hero (category page) the breadcrumb is inline text, NOT the cream
+   top-strip it is on product pages. The base .pd-breadcrumb paints a cream
+   background with nav-height padding; --light only recoloured the text, so it
+   showed as a cream box with near-invisible white text. Reset the box here. */
+.pd-breadcrumb--light {
+  background: transparent;
+  border-bottom: none;
+  padding: 0;
+  margin-bottom: 0.75rem;
+}
 
 /* ── Main split layout ───────────────────────────────────────────────────── */
 .pd-main { padding: 3rem 5vw 2rem; }

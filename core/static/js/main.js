@@ -1577,7 +1577,7 @@ function renderProducts(products) {
           </div>
         </a>
         <div class="product-body">
-          <div class="product-category">${escapeHTML(p.category || "")}</div>
+          ${p.category ? `<div class="product-category"${p.category_color ? ` style="--pill-bg:${escapeHTML(p.category_color)};--pill-fg:${escapeHTML(p.category_fg||'#fff')}"` : ""}>${p.category_icon ? `<span class="pill-icon">${escapeHTML(p.category_icon)}</span>` : ""}${escapeHTML(p.category)}</div>` : ""}
           <div class="product-name"><a href="/products/${escapeHTML(p.slug)}/" class="product-name-link">${escapeHTML(p.name)}</a></div>
           <div class="product-desc">${escapeHTML(p.desc)}</div>
           <div class="product-footer">

@@ -315,6 +315,11 @@ class CategoryAdmin(admin.ModelAdmin):
         ("Tags", {
             "fields": (("category_type", "is_organic"),),
         }),
+        ("Card pill", {
+            "description": "The little tag shown above a product's name on its card. "
+                           "Pick an emoji and a hex colour; text colour is auto-chosen.",
+            "fields": (("icon", "pill_color"),),
+        }),
         ("Images", {
             "description": "Cover image shown on category cards. Hero image shown as full-width banner.",
             "fields": (

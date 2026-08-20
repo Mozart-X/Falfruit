@@ -866,7 +866,20 @@ section { padding: 6rem 8vw; }
 .product-badge.sale  { background: var(--rust); }
 .product-badge.new   { background: #7c3aed; }
 .product-body { padding: 1.2rem; display: flex; flex-direction: column; flex: 1; }
-.product-category { font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green-light); font-weight: 600; margin-bottom: 0.3rem; }
+/* Category pill above the product name. Colours are per-category (admin):
+   --pill-bg is the chosen hex, --pill-fg the auto-picked readable text colour.
+   Defaults keep the original subtle green look when no colour is set. */
+.product-category {
+  display: inline-flex; align-items: center; gap: 0.3em;
+  font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
+  padding: 0.3em 0.7em; border-radius: 999px;
+  background: var(--pill-bg, rgba(11,77,46,0.08));
+  color: var(--pill-fg, var(--green));
+  margin-bottom: 0.45rem; max-width: 100%;
+  line-height: 1.3;
+}
+.product-category a { color: inherit; text-decoration: none; }
+.product-category .pill-icon { font-size: 1.05em; line-height: 1; }
 .product-name { font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 900; color: var(--green); margin-bottom: 0.5rem; }
 .product-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.5; margin-bottom: 1rem; }
 @media (max-width: 640px) {
