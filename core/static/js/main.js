@@ -1154,8 +1154,11 @@ async function submitOrderDirectly() {
 
     showToast("Order placed successfully!", "premium");
     toggleCart(false);
+    // ?new=1 so the order page plays the success tick — this logged-in path
+    // (submitOrderDirectly) was missing it, so PC/logged-in orders showed no
+    // confirmation animation at all.
     window.location.href = resData.order_code
-      ? "/orders/" + encodeURIComponent(resData.order_code) + "/"
+      ? "/orders/" + encodeURIComponent(resData.order_code) + "/?new=1"
       : "/dashboard/";
   } catch (_) {
     showToast("Network error. Could not place order.", "error");

@@ -65,12 +65,7 @@
     </a>
     <span class="page-hero-badge">{% if just_ordered %}Order Placed{% else %}Order Tracking{% endif %}</span>
     <h1 class="order-hero-code">{{ order.order_code }}</h1>
-    <div class="order-hero-meta">
-      <span class="order-hero-by">{% if just_ordered %}Thanks {{ order.customer_name }}{% else %}Placed by {{ order.customer_name }}{% endif %}</span>
-      <span class="order-status-chip order-status-chip--{{ order.status }}">
-        <span class="order-status-dot"></span>{{ order.get_status_display }}
-      </span>
-    </div>
+    <p class="order-hero-by">{% if just_ordered %}Thanks {{ order.customer_name }} — we'll confirm shortly.{% else %}Placed by {{ order.customer_name }}{% endif %}</p>
   </div>
 </section>
 
