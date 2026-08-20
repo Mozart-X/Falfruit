@@ -734,7 +734,7 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order, site=falfruit_admin)
 class OrderAdmin(admin.ModelAdmin):
-    list_display        = ("order_code", "id", "customer_name", "customer_phone", "branch", "total_price", "order_preview", "status", "is_active", "created_at")
+    list_display        = ("order_code", "id", "customer_name", "customer_phone", "branch", "total_price", "order_preview", "status", "note_flag", "is_active", "created_at")
     list_editable       = ("status", "is_active")
     list_filter         = ("status", "is_active", "branch")
     search_fields       = ("order_code", "customer_name", "customer_phone", "items_summary")
@@ -763,11 +763,25 @@ class OrderAdmin(admin.ModelAdmin):
                            "for old orders that have no item rows.",
             "fields": ("items_summary",),
         }),
+        ("Internal notes (staff only)", {
+            "description": "Visible to staff here only — the customer NEVER sees this on "
+                           "their order page. Record why an order was cancelled, a bill "
+                           "number, delivery remarks, anything.",
+            "fields": ("bill_number", "admin_note"),
+        }),
         ("Meta", {
             "classes": ("collapse",),
             "fields": ("order_code", "user", "created_at", "status_updated_at"),
         }),
     )
+
+    @admin.display(description="Note")
+    def note_flag(self, obj):
+        # A quiet marker so staff can spot orders that carry an internal note.
+        marks = []
+        if (obj.bill_number or "").strip(): marks.append("🧾")
+        if (obj.admin_note or "").strip():  marks.append("📝")
+        return " ".join(marks) or "—"
 
     def save_related(self, request, form, formsets, change):
         # Runs after the inline item rows are saved — recompute the total and

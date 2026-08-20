@@ -835,6 +835,15 @@ class Order(models.Model):
         help_text="Promo code applied at checkout, if any.",
     )
 
+    # ── INTERNAL (staff only — NEVER rendered on the customer order page) ──────
+    admin_note  = models.TextField(
+        blank=True, default="",
+        help_text="Internal narration for staff only — the customer never sees this. "
+                  "Use it to record why an order was cancelled, delivery remarks, etc.")
+    bill_number = models.CharField(
+        max_length=50, blank=True, default="",
+        help_text="Internal bill / invoice reference. Staff only, not shown to the customer.")
+
     class Meta:
         verbose_name        = "Customer Order"
         verbose_name_plural = "Customer Orders"
