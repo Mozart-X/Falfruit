@@ -9,6 +9,50 @@
 
 {% block content %}
 
+{% if just_ordered %}
+{% comment %}
+  A brief success "tick" the moment an order lands. Logged-in customers used to
+  see nothing celebratory after checkout (guests at least got the account card),
+  so this gives everyone a confirming beat. It is pointer-events:none and
+  self-removes, so it never blocks the order page underneath — frictionless, but
+  not silent.
+{% endcomment %}
+<div class="order-pop" id="order-pop" role="status" aria-label="Order placed">
+  <div class="order-pop-card">
+    <svg class="order-pop-check" viewBox="0 0 52 52" aria-hidden="true">
+      <circle class="order-pop-ring" cx="26" cy="26" r="24"/>
+      <path class="order-pop-tick" fill="none" d="M15 27 l7 7 l15 -16"/>
+    </svg>
+    <p class="order-pop-title">Order placed</p>
+    <p class="order-pop-code">{{ order.order_code }}</p>
+  </div>
+</div>
+<style>
+  .order-pop{position:fixed;inset:0;z-index:4000;display:flex;align-items:center;justify-content:center;
+    background:rgba(6,26,15,.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+    pointer-events:none;animation:orderPopFade .45s ease .0s both, orderPopOut .5s ease 1.5s forwards;}
+  .order-pop-card{background:#fff;border-radius:20px;padding:1.6rem 2.2rem;text-align:center;
+    box-shadow:0 18px 50px rgba(0,0,0,.28);transform:scale(.85);animation:orderPopIn .5s cubic-bezier(.22,1,.36,1) both;}
+  .order-pop-check{width:64px;height:64px;display:block;margin:0 auto .5rem;}
+  .order-pop-ring{fill:none;stroke:#2e7d32;stroke-width:3;opacity:.25;}
+  .order-pop-tick{stroke:#2e7d32;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:40;stroke-dashoffset:40;animation:orderPopDraw .5s ease .35s forwards;}
+  .order-pop-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:800;color:#0b4d2e;margin:.1rem 0 .15rem;}
+  .order-pop-code{font-size:.8rem;letter-spacing:.06em;color:var(--muted);margin:0;}
+  @keyframes orderPopIn{to{transform:scale(1);}}
+  @keyframes orderPopFade{from{opacity:0;}to{opacity:1;}}
+  @keyframes orderPopOut{to{opacity:0;visibility:hidden;}}
+  @keyframes orderPopDraw{to{stroke-dashoffset:0;}}
+  @media (prefers-reduced-motion: reduce){
+    .order-pop-card,.order-pop-tick{animation:none;transform:none;stroke-dashoffset:0;}
+  }
+</style>
+<script>
+  // Remove after the fade so it never lingers in the DOM or trap focus.
+  setTimeout(function(){var e=document.getElementById('order-pop');if(e)e.remove();},2300);
+</script>
+{% endif %}
+
 <section class="shop-hero" style="padding:3rem 0 2rem;">
   <div class="shop-hero-content">
     <span class="page-hero-badge">{% if just_ordered %}Order Placed{% else %}Order Tracking{% endif %}</span>
