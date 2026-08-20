@@ -301,12 +301,12 @@ body:has(.dash-page) .nav-mobile-cta {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
   z-index: 10000;
   -webkit-tap-highlight-color: transparent;
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   background: rgba(255,255,255,0.12);
   border-radius: 14px;
   border: 1.5px solid rgba(255,255,255,0.5);
@@ -322,14 +322,14 @@ body:has(.dash-page) .nav-mobile-cta {
 .hamburger:active { transform: scale(0.94); }
 .hamburger span {
   display: block;
-  width: 22px;
-  height: 2px;
+  width: 26px;
+  height: 2.5px;
   background: #ffffff;
   border-radius: 3px;
   transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s, width 0.3s;
 }
-.hamburger span:nth-child(2) { width: 14px; align-self: flex-end; margin-right: 12px; }
-.hamburger:hover span:nth-child(2) { width: 22px; }
+.hamburger span:nth-child(2) { width: 18px; align-self: flex-end; margin-right: 13px; }
+.hamburger:hover span:nth-child(2) { width: 26px; }
 #navbar.scrolled .hamburger {
   background: rgba(255,255,255,0.95);
   border-color: rgba(11,77,46,0.14);
@@ -376,6 +376,9 @@ body:has(.dash-page) .nav-mobile-cta {
   margin: 0;
 }
 
+/* The always-visible .nav-mobile-cta already gives phones a Login/Account
+   button, so the same link inside the opened hamburger was a duplicate. */
+#navbar ul.mobile-open .nav-cta-li { display: none; }
 #navbar ul.mobile-open a {
   display: block;
   font-size: 1.05rem;
@@ -476,7 +479,7 @@ body:has(.dash-page) .nav-mobile-cta {
   /* Hide the text logo on mobile if we have an image logo to save space */
   .logo-img + .logo-text { display: none; }
   .logo-text { font-size: 1.45rem; }
-  .hamburger { width: 50px; height: 50px; }
+  .hamburger { width: 52px; height: 52px; }
   #navbar { padding: 1rem 4vw 0.5rem 4vw; }
   :root { --nav-height: 80px; }
 }
@@ -1966,7 +1969,7 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   }
   .nav-mobile-cta--user { padding: 0.28rem 0.65rem 0.28rem 0.28rem; }
   .nav-mobile-cta--user .nav-mobile-cta-avatar { width: 24px; height: 24px; font-size: 0.72rem; }
-  .hamburger { width: 44px; height: 44px; }
+  .hamburger { width: 50px; height: 50px; }
 }
 @media (max-width: 380px) {
   /* Absolute-smallest: avatar-only for auth'd, icon-only Login for anon */
