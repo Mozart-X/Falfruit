@@ -903,7 +903,7 @@ section { padding: 6rem 8vw; }
   box-shadow: 0 4px 14px rgba(13,92,54,0.22);
   -webkit-tap-highlight-color: transparent; user-select: none;
 }
-.btn-add-cart:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(13,92,54,0.32); }
+@media (hover: hover) { .btn-add-cart:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(13,92,54,0.32); } }
 .btn-add-cart:active { transform: scale(0.97); box-shadow: 0 2px 8px rgba(13,92,54,0.2); }
 
 /* content-visibility: auto removed — while it helps initial paint it causes burst
@@ -1334,8 +1334,8 @@ section { padding: 6rem 8vw; }
   transition: background 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
   flex-shrink: 0;
 }
-.cart-item-remove:hover { background: #e53935; color: white; transform: translateY(-1px); box-shadow: 0 3px 10px rgba(229,57,53,0.25); }
-.cart-item-remove:active { transform: translateY(0); }
+@media (hover: hover) { .cart-item-remove:hover { background: #e53935; color: white; transform: translateY(-1px); box-shadow: 0 3px 10px rgba(229,57,53,0.25); } }
+.cart-item-remove:active { background: #e53935; color: #fff; transform: scale(0.95); box-shadow: 0 2px 8px rgba(229,57,53,0.3); }
 
 /* ── Cart footer — non-scrolling area at bottom ── */
 .cart-footer {
@@ -1448,8 +1448,8 @@ section { padding: 6rem 8vw; }
   content: ''; position: absolute; inset: 0;
   background: rgba(255,255,255,0); transition: background 0.3s;
 }
-.cart-checkout-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(37,211,102,0.45), inset 0 1px 0 rgba(255,255,255,0.2); }
-.cart-checkout-btn:hover::before { background: rgba(255,255,255,0.1); }
+@media (hover: hover) { .cart-checkout-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(37,211,102,0.45), inset 0 1px 0 rgba(255,255,255,0.2); } }
+@media (hover: hover) { .cart-checkout-btn:hover::before { background: rgba(255,255,255,0.1); } }
 .cart-checkout-btn:active { transform: scale(0.98); box-shadow: 0 4px 16px rgba(37,211,102,0.3); }
 
 /* ── Responsive overrides ─────────────────────────────────────────────────── */
@@ -1530,7 +1530,8 @@ body:has(.auth-scene) #cart-bubble {
   box-shadow: 0 4px 18px rgba(13,92,54,0.28);
   min-width: 210px; /* Equalized length */
 }
-.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(13,92,54,0.38); background: var(--green-mid); }
+@media (hover: hover) { .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(13,92,54,0.38); background: var(--green-mid); } }
+.btn-primary:active { transform: scale(0.97); box-shadow: 0 3px 12px rgba(13,92,54,0.28); }
 .btn-order-now {
   border-radius: 50px;
   padding: 0.85rem 2rem;
@@ -1545,7 +1546,8 @@ body:has(.auth-scene) #cart-bubble {
   transition: color 0.2s, border-color 0.2s, background 0.2s;
   min-width: 210px; /* Matching Shop Now length */
 }
-.btn-outline:hover { color: #ffffff; border-color: rgba(255,255,255,0.95); background: rgba(255,255,255,0.08); }
+@media (hover: hover) { .btn-outline:hover { color: #ffffff; border-color: rgba(255,255,255,0.95); background: rgba(255,255,255,0.08); } }
+.btn-outline:active { transform: scale(0.97); background: rgba(255,255,255,0.12); }
 
 /* ── TESTIMONIALS & BRANCHES MINIMIZED ────────────────────────────────────── */
 #testimonials { background: var(--white); padding: 4rem 4vw; }

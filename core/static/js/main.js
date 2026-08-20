@@ -855,11 +855,19 @@ function updateCartUI() {
   });
 }
 
+// Gentle haptic feedback. Android/Chrome vibrate; iOS Safari has no vibrate
+// API so this is a silent no-op there — never throws.
+function haptic(pattern) {
+  try { if (window.navigator && navigator.vibrate) navigator.vibrate(pattern); } catch (_) {}
+}
+window.haptic = haptic;
+
 // Global click delegation for dynamically added products
 document.addEventListener("click", e => {
   const addBtn = e.target.closest(".btn-add-cart");
   if (addBtn) {
     e.stopPropagation();
+    haptic(14);            // instant tactile confirm on the tap itself
     addToCartFromBtn(addBtn);
     return;
   }
@@ -946,6 +954,7 @@ function updateCartItemQty(idx, delta) {
 }
 
 function removeCartItem(idx) {
+  haptic(10);
   cart.splice(idx, 1);
   updateCartUI();
 }
