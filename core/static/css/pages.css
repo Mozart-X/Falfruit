@@ -5402,3 +5402,62 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   .order-step + .order-step::before { top: 15px; }
   .order-action { font-size: 0.82rem; padding: 0.7rem 0.5rem; }
 }
+
+/* ===== Order page: premium header blend + a way back ======================
+   The order code, who placed it, and the live status now read as one unit in
+   the hero, and there is a clear route off the page (dashboard for members,
+   shop for guests) — it used to offer only Cancel / WhatsApp. */
+.order-back-link {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  color: rgba(255,255,255,0.72); text-decoration: none;
+  font-size: 0.82rem; font-weight: 600; letter-spacing: 0.02em;
+  margin-bottom: 1rem; transition: color 0.15s, transform 0.15s;
+}
+.order-back-link:active { transform: translateX(-2px); }
+@media (hover: hover) { .order-back-link:hover { color: #fff; } }
+.order-back-link svg { flex-shrink: 0; }
+
+.order-hero-code {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(1.7rem, 5vw, 2.4rem); font-weight: 800; color: #fff;
+  margin: 0.55rem 0 0.55rem; letter-spacing: 0.01em; line-height: 1.1;
+}
+.order-hero-meta {
+  display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
+}
+.order-hero-by { color: rgba(255,255,255,0.82); font-size: 0.95rem; }
+
+/* Status chip — blended into the header, colour-coded by state. */
+.order-status-chip {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.3rem 0.8rem; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em;
+  background: rgba(255,255,255,0.12); color: #fff;
+  border: 1px solid rgba(255,255,255,0.18);
+}
+.order-status-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: currentColor; box-shadow: 0 0 0 3px rgba(255,255,255,0.12);
+}
+.order-status-chip--pending   { background: rgba(200,149,32,0.22); border-color: rgba(200,149,32,0.5); color: #ffd97a; }
+.order-status-chip--confirmed { background: rgba(46,125,50,0.28);  border-color: rgba(120,220,150,0.4); color: #a9f0c0; }
+.order-status-chip--delivered { background: rgba(46,125,50,0.32);  border-color: rgba(120,220,150,0.5); color: #b7f5cb; }
+.order-status-chip--cancelled { background: rgba(211,47,47,0.22);  border-color: rgba(229,115,115,0.5); color: #ffb3b0; }
+/* Gentle pulse only while pending, so an in-progress order feels alive. */
+.order-status-chip--pending .order-status-dot { animation: orderDotPulse 1.6s ease-in-out infinite; }
+@keyframes orderDotPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .order-status-chip--pending .order-status-dot { animation: none; } }
+
+/* Primary "leave" button at the foot of the page. */
+.order-leave-btn {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  width: 100%; box-sizing: border-box;
+  padding: 0.95rem 1.2rem; margin-bottom: 2.5rem;
+  background: var(--green); color: #fff; text-decoration: none;
+  border-radius: 14px; font-weight: 700; font-size: 0.95rem;
+  box-shadow: 0 6px 20px rgba(11,77,46,0.18);
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.order-leave-btn:active { transform: scale(0.98); }
+@media (hover: hover) { .order-leave-btn:hover { background: #093b23; box-shadow: 0 10px 28px rgba(11,77,46,0.28); } }
+.order-leave-btn svg { flex-shrink: 0; }

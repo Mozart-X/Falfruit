@@ -53,14 +53,24 @@
 </script>
 {% endif %}
 
-<section class="shop-hero" style="padding:3rem 0 2rem;">
+<section class="shop-hero order-hero" style="padding:2.2rem 0 2.2rem;">
   <div class="shop-hero-content">
+    {% comment %}
+      Always give a way OUT. Logged-in customers go back to their orders list,
+      guests back to the shop. The page used to offer only Cancel / WhatsApp.
+    {% endcomment %}
+    <a href="{% if user.is_authenticated %}/dashboard/{% else %}/{% endif %}" class="order-back-link">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      {% if user.is_authenticated %}My orders{% else %}Continue shopping{% endif %}
+    </a>
     <span class="page-hero-badge">{% if just_ordered %}Order Placed{% else %}Order Tracking{% endif %}</span>
-    <h1 style="font-size:2rem;margin:0.5rem 0 0.25rem;color:#fff;">{{ order.order_code }}</h1>
-    <p style="color:rgba(255,255,255,0.82);">
-      {% if just_ordered %}Thanks {{ order.customer_name }} — we'll confirm shortly.
-      {% else %}Placed by {{ order.customer_name }}{% endif %}
-    </p>
+    <h1 class="order-hero-code">{{ order.order_code }}</h1>
+    <div class="order-hero-meta">
+      <span class="order-hero-by">{% if just_ordered %}Thanks {{ order.customer_name }}{% else %}Placed by {{ order.customer_name }}{% endif %}</span>
+      <span class="order-status-chip order-status-chip--{{ order.status }}">
+        <span class="order-status-dot"></span>{{ order.get_status_display }}
+      </span>
+    </div>
   </div>
 </section>
 
@@ -278,6 +288,12 @@
       </div>
     </div>
     {% endif %}
+
+    {% comment %} The clear, primary way off this page. {% endcomment %}
+    <a href="{% if user.is_authenticated %}/dashboard/{% else %}/{% endif %}" class="order-leave-btn">
+      {% if user.is_authenticated %}Back to my orders{% else %}Continue shopping{% endif %}
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </a>
 
   </div>
 </div>
