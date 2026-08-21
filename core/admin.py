@@ -13,7 +13,7 @@ from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.utils import timezone
 from .models import (
-    SiteSettings, Category, Product,
+    SiteSettings, Category, Product, ProductBadge,
     HowStep, Testimonial, FooterLink,
     Branch, BranchDetail, Order, OrderItem, ErrorLog, HeroVideo, HeroPhoto, FeedbackSubmission,
     SmsSettings, Otp,
@@ -29,7 +29,7 @@ from .models import (
 # ══════════════════════════════════════════════════════════════════════════════
 
 _GROUPS = [
-    ("STORE",     ["Product", "Category", "PricingExtra", "Order", "PromoCode"]),
+    ("STORE",     ["Product", "ProductBadge", "Category", "PricingExtra", "Order", "PromoCode"]),
     ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
                    "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
@@ -375,11 +375,29 @@ class PriceAdjustmentInline(admin.TabularInline):
     autocomplete_fields = ("source_product",)
 
 
+@admin.register(ProductBadge, site=falfruit_admin)
+class ProductBadgeAdmin(admin.ModelAdmin):
+    list_display  = ("swatch", "label", "icon", "color", "is_active", "order")
+    list_editable = ("label", "icon", "color", "is_active", "order")
+    ordering      = ("order", "label")
+    search_fields = ("label",)
+
+    @admin.display(description="Preview")
+    def swatch(self, obj):
+        bg = obj.color or "#d2691e"
+        return format_html(
+            '<span style="display:inline-flex;align-items:center;gap:.3em;'
+            'background:{};color:{};padding:.25em .7em;border-radius:100px;'
+            'font-size:.72rem;font-weight:700;text-transform:uppercase;">{} {}</span>',
+            bg, obj.text_color, obj.icon, obj.label)
+
+
 @admin.register(Product, site=falfruit_admin)
 class ProductAdmin(admin.ModelAdmin):
-    list_display        = ("image_preview", "name", "category", "price_display", "badge", "is_available", "is_active", "order")
-    list_editable       = ("is_available", "is_active", "order", "badge")
-    list_filter         = ("category", "badge", "is_active", "is_available")
+    autocomplete_fields = ("custom_badge",)
+    list_display        = ("image_preview", "name", "category", "price_display", "custom_badge", "is_available", "is_active", "order")
+    list_editable       = ("is_available", "is_active", "order")
+    list_filter         = ("category", "custom_badge", "is_active", "is_available")
     search_fields       = ("name", "description")
     ordering            = ("order",)
     list_select_related = ("category",)
@@ -393,7 +411,7 @@ class ProductAdmin(admin.ModelAdmin):
                 "name", "slug", "category",
                 ("image", "emoji"),
                 ("price", "unit"),
-                "description", "badge",
+                "description", "custom_badge",
                 ("is_available", "is_active", "order"),
             ),
         }),

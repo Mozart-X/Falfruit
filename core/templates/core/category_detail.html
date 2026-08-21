@@ -115,7 +115,7 @@
           <div class="product-img">
             {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.name }}" class="product-photo" loading="lazy" decoding="async"/>
             {% else %}<span class="product-emoji-span">{{ p.emoji }}</span>{% endif %}
-            {% if p.badge %}<div class="product-badge {{ p.badge }}">{% if p.badge == "fresh" %}🌱 Fresh{% elif p.badge == "sale" %}🔥 Sale{% else %}✨ New{% endif %}</div>{% endif %}
+            {% if p.custom_badge %}<div class="product-badge" style="--badge-bg:{{ p.custom_badge.color|default:'#d2691e' }};--badge-fg:{{ p.custom_badge.text_color }}">{% if p.custom_badge.icon %}{{ p.custom_badge.icon }} {% endif %}{{ p.custom_badge.label }}</div>{% elif p.badge %}<div class="product-badge {{ p.badge }}">{% if p.badge == "fresh" %}🌱 Fresh{% elif p.badge == "sale" %}🔥 Sale{% else %}✨ New{% endif %}</div>{% endif %}
           </div>
         </a>
         <div class="product-body">

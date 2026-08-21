@@ -175,7 +175,7 @@ def home(request):
     if ctx is None:
         ctx = {
             "categories":     list(Category.objects.all()),
-            "products":       list(Product.objects.select_related("category").filter(is_active=True)),
+            "products":       list(Product.objects.select_related("category", "custom_badge").filter(is_active=True)),
             "steps":          list(HowStep.objects.all()),
             "pricing_extras_json": json.dumps(list(PricingExtra.objects.filter(is_active=True).values("id", "name", "price"))),
         }
@@ -194,7 +194,7 @@ def products_api(request):
         return JsonResponse({"error": "Too many requests. Please slow down."}, status=429)
 
     cat_slug = request.GET.get("category", "")
-    qs = Product.objects.select_related("category").filter(is_active=True)
+    qs = Product.objects.select_related("category", "custom_badge").filter(is_active=True)
     if cat_slug and cat_slug != "all":
         qs = qs.filter(category__slug=cat_slug)
 
@@ -215,6 +215,10 @@ def products_api(request):
             "price_unit":     p.price_unit,
             "desc":           p.description,
             "badge":          p.badge,
+            "badge_label":    p.custom_badge.label if p.custom_badge_id else "",
+            "badge_icon":     p.custom_badge.icon if p.custom_badge_id else "",
+            "badge_color":    (p.custom_badge.color if p.custom_badge_id else "") or "",
+            "badge_fg":       p.custom_badge.text_color if p.custom_badge_id else "#ffffff",
             "is_available":   p.is_available,
             "freshness_note": p.freshness_note,
             "best_for":       p.best_for,
@@ -1029,7 +1033,7 @@ def category_detail(request, slug):
         category = get_object_or_404(Category, slug=slug)
         products = list(
             Product.objects.filter(category=category, is_active=True)
-            .select_related("category")
+            .select_related("category", "custom_badge")
         )
         best_for_tags = [t.strip() for t in category.best_for.split(",") if t.strip()]
         ctx = {

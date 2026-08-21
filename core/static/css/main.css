@@ -849,7 +849,9 @@ section { padding: 6rem 8vw; }
 .product-emoji-span { font-size: 5.5rem; }
 .product-badge {
   position: absolute; top: 1rem; right: 1rem;
-  background: var(--rust); color: white;
+  /* --badge-bg / --badge-fg come from a custom badge (admin); defaults keep the
+     original rust look, and the legacy .fresh/.sale/.new classes still override. */
+  background: var(--badge-bg, var(--rust)); color: var(--badge-fg, white);
   font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase; padding: 0.3rem 0.7rem; border-radius: 100px;
 }

@@ -1585,7 +1585,7 @@ function renderProducts(products) {
         <a href="/products/${escapeHTML(p.slug)}/" class="product-card-img-link">
           <div class="product-img">
             ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" class="product-photo" loading="lazy" decoding="async"/>` : `<span class="product-emoji-span">${escapeHTML(p.emoji)}</span>`}
-            ${p.badge ? `<div class="product-badge ${escapeHTML(p.badge)}">${escapeHTML(p.badge.toUpperCase())}</div>` : ""}
+            ${p.badge_label ? `<div class="product-badge" style="--badge-bg:${escapeHTML(p.badge_color||'#d2691e')};--badge-fg:${escapeHTML(p.badge_fg||'#fff')}">${p.badge_icon ? escapeHTML(p.badge_icon)+' ' : ''}${escapeHTML(p.badge_label)}</div>` : p.badge ? `<div class="product-badge ${escapeHTML(p.badge)}">${escapeHTML(p.badge.toUpperCase())}</div>` : ""}
           </div>
         </a>
         <div class="product-body">

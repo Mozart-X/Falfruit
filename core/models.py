@@ -430,6 +430,43 @@ class Category(models.Model):
         cache.delete(HOME_CACHE_KEY)
 
 
+class ProductBadge(models.Model):
+    """A reusable badge (the little tag on a product image). The owner creates
+    these — name, emoji, colour — instead of being stuck with Fresh/Sale/New."""
+    label      = models.CharField(max_length=24, help_text="Text on the badge, e.g. 'Organic', 'Best Seller'.")
+    icon       = models.CharField(max_length=8, blank=True, default="",
+                                  help_text="Optional emoji, e.g. 🌱 🔥 ✨ 🥭.")
+    color      = models.CharField(max_length=7, blank=True, default="",
+                                  validators=[RegexValidator(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                              "Enter a hex colour like #d2691e (or leave blank).")],
+                                  help_text="Badge background as a hex code. Blank = default rust. "
+                                            "Text colour is auto-chosen for readability.")
+    is_active  = models.BooleanField(default=True)
+    order      = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "label"]
+        verbose_name = "Badge"
+        verbose_name_plural = "Badges"
+
+    def __str__(self):
+        return f"{self.icon} {self.label}".strip()
+
+    @property
+    def text_color(self):
+        """White on dark badges, near-black on light ones (W3C luminance)."""
+        h = (self.color or "").lstrip("#")
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        if len(h) != 6:
+            return "#ffffff"
+        try:
+            r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+        except ValueError:
+            return "#ffffff"
+        return "#111111" if (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.6 else "#ffffff"
+
+
 class Product(models.Model):
     BADGE_CHOICES = [
         ("", "None"),
@@ -457,6 +494,11 @@ class Product(models.Model):
                                   help_text="Unit label shown after price, e.g. 'kg', 'punnet', 'piece'")
     description = models.TextField(help_text="Short product description shown on card")
     badge     = models.CharField(max_length=10, choices=BADGE_CHOICES, blank=True, default="")
+    custom_badge = models.ForeignKey(
+        "ProductBadge", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="products",
+        help_text="Pick a badge you created in the Badges section. This REPLACES "
+                  "the basic badge above. Leave blank for none.")
     is_available = models.BooleanField(default=True, help_text="Uncheck for 'Out of Stock'")
     is_active = models.BooleanField(default=True)
     order     = models.PositiveSmallIntegerField(default=0,

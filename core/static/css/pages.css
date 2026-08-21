@@ -3952,6 +3952,7 @@ nav.scrolled .nav-account { border-color: rgba(11,77,46,0.3) !important; }
   padding: 0.35rem 0.75rem;
   border-radius: 20px;
   letter-spacing: 0.04em;
+  background: var(--badge-bg, #fff3e0); color: var(--badge-fg, #e65100);
 }
 .pd-badge--fresh { background: #e8f5e9; color: #2e7d32; }
 .pd-badge--sale  { background: #fff3e0; color: #e65100; }
