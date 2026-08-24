@@ -2483,6 +2483,7 @@
 
 /* ── Legacy .auth-page / .auth-card kept for register page ─────────────── */
 .auth-page {
+  position: relative;
   min-height: 100vh;
   min-height: 100svh; /* Prevents address bar jump on iOS */
   display: flex;
@@ -2490,7 +2491,20 @@
   justify-content: center;
   padding: 6rem 1.2rem 3rem;
   background: linear-gradient(160deg, #0b4d2e 0%, #187a48 60%, #c89520 200%);
+  overflow: hidden;
 }
+/* Optional login_bg photo behind register / forgot-password cards — same
+   --auth-bg variable the login page uses. Falls back to the gradient above. */
+.auth-page::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background-image: var(--auth-bg, none);
+  background-size: cover; background-position: center;
+}
+.auth-page::after {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background: linear-gradient(160deg, rgba(5,20,10,0.72) 0%, rgba(11,77,46,0.55) 60%, rgba(11,51,28,0.65) 100%);
+}
+.auth-page > * { position: relative; z-index: 1; }
 .auth-card {
   background: #fff;
   border-radius: 20px;

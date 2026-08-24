@@ -1021,10 +1021,9 @@ function startCheckout() {
   const isLoggedIn = root.dataset.loggedIn === "true";
 
   if (isLoggedIn) {
-      // No client-side zone gate any more. The server infers the zone from the
-      // saved address and only answers needs_zone when there is genuinely no
-      // address at all — so blocking here would stop orders it can handle.
-      submitOrderDirectly();
+      // Pleasant final step: confirm the saved delivery address (editable) before
+      // placing. No decisions — just "deliver here?" + Confirm.
+      openConfirmAddr();
       return;
   }
 
@@ -1091,7 +1090,65 @@ window.openZonePicker  = openZonePicker;
 window.closeZonePicker = closeZonePicker;
 window.selectZone      = selectZone;
 
-async function submitOrderDirectly() {
+// ── Logged-in delivery confirmation popup ──────────────────────────────────
+function openConfirmAddr() {
+  var root  = document.getElementById("app-root");
+  var addr  = (root.dataset.address || "").trim();
+  var shown = document.getElementById("confirm-addr-shown");
+  var input = document.getElementById("confirm-addr-input");
+  var edit  = document.getElementById("confirm-addr-edit");
+  var err   = document.getElementById("confirm-addr-error");
+  if (err) err.style.display = "none";
+  input.value = addr;
+  if (addr) {
+    shown.textContent = addr; shown.style.display = "";
+    edit.style.display = ""; input.style.display = "none";
+  } else {
+    // No saved address yet — go straight to the editable field.
+    shown.style.display = "none"; edit.style.display = "none"; input.style.display = "";
+  }
+  document.getElementById("confirm-addr-overlay").classList.add("open");
+  if (typeof lockBodyScroll === "function") lockBodyScroll();
+}
+function closeConfirmAddr() {
+  document.getElementById("confirm-addr-overlay").classList.remove("open");
+  if (typeof unlockBodyScroll === "function") unlockBodyScroll();
+}
+function unlockConfirmAddr(e) {
+  if (e) e.preventDefault();
+  document.getElementById("confirm-addr-shown").style.display = "none";
+  document.getElementById("confirm-addr-edit").style.display  = "none";
+  var input = document.getElementById("confirm-addr-input");
+  input.style.display = "";
+  // Don't auto-open the keyboard on phones (the same jump we fixed elsewhere).
+  if (!(typeof keyboardOnDemand === "function" && keyboardOnDemand())) input.focus();
+}
+function confirmAddressAndOrder() {
+  var input = document.getElementById("confirm-addr-input");
+  var shown = document.getElementById("confirm-addr-shown");
+  var err   = document.getElementById("confirm-addr-error");
+  var editing = input.style.display !== "none";
+  var addr = (editing ? input.value : shown.textContent || "").trim();
+  if (!addr || addr.length < 8) {
+    if (err) { err.textContent = "Please enter your delivery address."; err.style.display = "block"; }
+    unlockConfirmAddr();
+    return;
+  }
+  var btn = document.getElementById("confirm-addr-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "Placing order…"; }
+  closeConfirmAddr();
+  // Only send an override when they actually changed it, so we don't rewrite
+  // the saved address on every order.
+  var saved = (document.getElementById("app-root").dataset.address || "").trim();
+  submitOrderDirectly(addr !== saved ? addr : (saved ? undefined : addr))
+    .finally(function () { if (btn) { btn.disabled = false; btn.textContent = "Confirm order"; } });
+}
+window.openConfirmAddr = openConfirmAddr;
+window.closeConfirmAddr = closeConfirmAddr;
+window.unlockConfirmAddr = unlockConfirmAddr;
+window.confirmAddressAndOrder = confirmAddressAndOrder;
+
+async function submitOrderDirectly(addressOverride) {
   const btn = document.querySelector(".cart-checkout-btn");
   const origText = btn.innerHTML;
   btn.disabled = true;
@@ -1118,6 +1175,7 @@ async function submitOrderDirectly() {
       extras: extrasData,
       total: cartTotal,
     };
+    if (addressOverride) orderPayload.delivery_address = addressOverride;
     if (window._promoData) {
       orderPayload.promo_id        = window._promoData.promo_id;
       orderPayload.discount_amount = window._promoData.discount_amount;

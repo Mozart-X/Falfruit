@@ -1784,7 +1784,7 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
 }
 
 /* ── CHECKOUT MODAL ───────────────────────────────────────────────────────── */
-#checkout-overlay {
+#checkout-overlay, #confirm-addr-overlay {
   display: none;
   position: fixed; inset: 0; z-index: 2000;
   background: rgba(0,0,0,0.55);
@@ -1793,7 +1793,7 @@ footer { background: #0f1309; color: rgba(255,255,255,0.8); padding: 3.5rem 8vw 
   align-items: center; justify-content: center;
   padding: 1rem;
 }
-#checkout-overlay.open { display: flex; }
+#checkout-overlay.open, #confirm-addr-overlay.open { display: flex; }
 
 .checkout-modal {
   background: var(--white);
@@ -2460,4 +2460,28 @@ body.f11-mode .hero-left {
   .cart-tools .cart-tool { font-size: 0.7rem; padding: 0.45rem 0.35rem; gap: 0.15rem; }
   .cart-tools .cart-tool-arrow { font-size: 0.62rem; }
   .cart-tool-icon { display: none; }
+}
+
+
+/* ── Logged-in delivery confirmation popup ─────────────────────────────────
+   A pleasant, non-thinking final step: shows the saved address, a quiet
+   underline to edit, and one Confirm button. */
+.confirm-addr-body { margin: 0.25rem 0 1rem; }
+.confirm-addr-shown {
+  background: #f4f8f4; border: 1px solid #d6e8d6; border-radius: 12px;
+  padding: 0.9rem 1rem; font-size: 0.95rem; color: var(--text); line-height: 1.5;
+  display: flex; align-items: flex-start; gap: 0.5rem;
+}
+.confirm-addr-shown::before { content: "📍"; flex-shrink: 0; }
+.confirm-addr-edit {
+  display: inline-block; margin-top: 0.6rem;
+  font-size: 0.85rem; color: var(--primary); text-decoration: underline;
+  cursor: pointer;
+}
+@media (hover: hover) { .confirm-addr-edit:hover { color: #093b23; } }
+.confirm-addr-input {
+  width: 100%; box-sizing: border-box; margin-top: 0.25rem;
+  padding: 0.7rem 0.85rem; border: 1px solid rgba(11,77,46,0.2);
+  border-radius: 12px; font-family: inherit; font-size: 16px; color: var(--text);
+  resize: vertical; line-height: 1.5;
 }

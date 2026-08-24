@@ -331,6 +331,15 @@ def order_api(request):
             except UserProfile.DoesNotExist:
                 return JsonResponse({"error": "Profile not found. Please contact support."}, status=400)
 
+            # Edited address from the delivery-confirmation popup. Save it so the
+            # next order pre-fills the corrected one, and clear the cached zone so
+            # it re-infers for the new address.
+            override = (data.get("delivery_address") or "").strip()
+            if override and override != (profile.address or ""):
+                profile.address = override
+                profile.delivery_zone = None
+                profile.save(update_fields=["address", "delivery_zone"])
+
             name  = request.user.get_full_name() or request.user.username
             phone = profile.phone
             zone = profile.delivery_zone

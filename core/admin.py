@@ -38,7 +38,7 @@ _GROUPS = [
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission",
                    "SmsSettings", "Otp", "VacancyPage",
                    "ContactMessage", "ErrorLog"]),
-    ("USERS",     ["User", "Group", "UserProfile", "DeliveryZone"]),
+    ("USERS",     ["User", "Group", "UserProfile"]),
 ]
 
 
@@ -1361,24 +1361,9 @@ class ContactMessageAdmin(admin.ModelAdmin):
 # 20. DELIVERY ZONES
 # ══════════════════════════════════════════════════════════════════════════════
 
-@admin.register(DeliveryZone, site=falfruit_admin)
-class DeliveryZoneAdmin(admin.ModelAdmin):
-    list_display  = ("name", "description_short", "is_active", "order")
-    list_editable = ("is_active", "order")
-    search_fields = ("name",)
-    ordering      = ("order", "name")
-    fieldsets = (
-        (None, {
-            "description": "Delivery zones users can select as their active location. "
-                           "Only active zones appear in the dashboard dropdown.",
-            "fields": ("name", "description", "is_active", "order"),
-        }),
-    )
-
-    def description_short(self, obj):
-        return Truncator(obj.description).chars(60) if obj.description else "—"
-    description_short.short_description = "Notes"
-
+# Delivery Zones intentionally NOT registered in admin — the model is still
+# used internally for optional address->zone inference, but the owner does
+# not manage zones by hand (checkout no longer has a zone picker).
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 21. DJANGO AUTH  (Users & Groups — owner accounts are shielded)
