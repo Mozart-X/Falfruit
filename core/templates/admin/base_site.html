@@ -85,4 +85,36 @@
   fieldset.collapsed .collapse-toggle { display: inline !important; }
   .collapse-toggle { margin-left: 0.6em; font-size: 0.8rem; font-weight: 600; }
 </style>
+{% if is_god %}
+{# A protected "god"/owner account is logged in. Turn the header blood-red so it
+   is unmistakably the top-level internal account — even a regular admin glancing
+   at the screen sees it is different and dangerous. Cosmetic only. #}
+<style>
+  #header {
+    background: linear-gradient(90deg, #4a0d0d 0%, #8b0000 45%, #b3131a 100%) !important;
+    box-shadow: 0 2px 0 #2a0606, 0 3px 14px rgba(179,19,26,0.45) !important;
+    border-bottom: 2px solid #ff3b3b !important;
+  }
+  #header, #header a, #header a:visited, #branding, #user-tools, #user-tools a { color: #ffe3e3 !important; }
+  /* A blinking ROOT badge next to the logo so it reads as a live warning. */
+  #site-name::after {
+    content: "⚠ ROOT / GOD";
+    margin-left: 0.8rem;
+    padding: 0.15em 0.6em;
+    background: #ff2d2d;
+    color: #fff;
+    font-family: system-ui, sans-serif;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    border-radius: 100px;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 0 12px rgba(255,45,45,0.8);
+    animation: godPulse 1.4s ease-in-out infinite;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  @keyframes godPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @media (prefers-reduced-motion: reduce) { #site-name::after { animation: none; } }
+</style>
+{% endif %}
 {% endblock %}

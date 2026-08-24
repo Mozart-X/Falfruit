@@ -45,6 +45,17 @@ class FalfruitAdminSite(AdminSite):
     site_title  = "Falfruit"
     index_title = "Dashboard"
 
+    def each_context(self, request):
+        # Expose whether the CURRENT viewer is a protected "god" owner, so the
+        # header can turn red as a danger/internal signal. Purely cosmetic and
+        # fail-safe: any error just means no red banner.
+        ctx = super().each_context(request)
+        try:
+            ctx["is_god"] = _is_protected(getattr(request, "user", None))
+        except Exception:
+            ctx["is_god"] = False
+        return ctx
+
     def get_app_list(self, request, app_label=None):
         # Flatten Django's real model registry into a dict keyed by object_name.
         # super() has already checked permissions — only models the user can see
