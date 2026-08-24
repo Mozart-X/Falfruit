@@ -1054,6 +1054,10 @@ class DeliveryZone(models.Model):
 class UserProfile(models.Model):
     """Extended profile data for registered site users."""
     user          = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
+    # Top-level "god"/owner flag. Only another god can see or change it (enforced
+    # in admin). A user is a god if this is True OR their username is in
+    # settings.PROTECTED_SUPERUSERS (the permanent, env-controlled floor).
+    is_god        = models.BooleanField(default=False)
     phone         = models.CharField(max_length=20, default="")
     country_code  = models.CharField(max_length=8, default="+977",
                         help_text="International dial code for the phone number, e.g. +977, +1, +91.")

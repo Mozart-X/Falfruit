@@ -6,6 +6,8 @@ from django.contrib import admin
 from django.contrib.admin import AdminSite
 from django.contrib.auth.models import User, Group
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
+from django.contrib.auth.forms import UserChangeForm
+from django import forms
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.html import format_html
@@ -1388,8 +1390,53 @@ def _protected_usernames():
     return {u.strip() for u in getattr(dj_settings, "PROTECTED_SUPERUSERS", []) if u.strip()}
 
 
+def _is_db_god(user_obj):
+    """True if this user carries the in-panel God switch (UserProfile.is_god)."""
+    if not user_obj or not getattr(user_obj, "pk", None):
+        return False
+    try:
+        return bool(user_obj.profile.is_god)
+    except Exception:            # no profile row, or DB hiccup — not a god
+        return False
+
+
 def _is_protected(user_obj):
-    return bool(user_obj) and user_obj.username in _protected_usernames()
+    """A user is a 'god' (hidden, locked, undeletable) if their username is in
+    the env-controlled PROTECTED_SUPERUSERS floor OR they carry the in-panel
+    God switch. The env floor guarantees there is always at least one god that
+    the UI can never remove, so nobody can lock everyone out."""
+    if not user_obj:
+        return False
+    if getattr(user_obj, "username", None) in _protected_usernames():
+        return True
+    return _is_db_god(user_obj)
+
+
+def _is_env_god(user_obj):
+    """God via the permanent env floor — cannot be un-godded from the UI."""
+    return bool(user_obj) and getattr(user_obj, "username", None) in _protected_usernames()
+
+
+class GodUserChangeForm(UserChangeForm):
+    """Adds the God switch to the user change form. Declared here so the modelform
+    is valid; it is only rendered when a god viewer's fieldset includes it."""
+    god_switch = forms.BooleanField(
+        required=False, label="God (top-level owner)",
+        help_text="Only a god sees this. Tick to make this account a hidden, locked, "
+                  "undeletable owner; untick to relinquish. Accounts protected in server "
+                  "config stay god regardless.")
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        inst = getattr(self, "instance", None)
+        if inst and inst.pk:
+            self.fields["god_switch"].initial = _is_db_god(inst)
+            if _is_env_god(inst):
+                self.fields["god_switch"].initial = True
+                self.fields["god_switch"].disabled = True
+                self.fields["god_switch"].help_text = (
+                    "This account is a permanent god via server config; it cannot be "
+                    "changed here.")
 
 
 class ProtectedUserAdmin(UserAdmin):
@@ -1412,7 +1459,36 @@ class ProtectedUserAdmin(UserAdmin):
         qs = super().get_queryset(request)
         if _is_protected(request.user):
             return qs
-        return qs.exclude(username__in=_protected_usernames())
+        # Non-gods never see a god — env-floor gods (by username) OR in-panel
+        # gods (UserProfile.is_god).
+        return qs.exclude(username__in=_protected_usernames()).exclude(profile__is_god=True)
+
+    # ── The in-panel God switch ────────────────────────────────────────────────
+    # god_switch is declared on GodUserChangeForm (below) so the modelform is
+    # valid; it is only PLACED in a fieldset — and thus only rendered — for a god
+    # viewer on a change page. Non-gods never see it, and their saves never touch
+    # god status (guarded in save_model).
+    form = GodUserChangeForm
+
+    def get_fieldsets(self, request, obj=None):
+        fs = super().get_fieldsets(request, obj)
+        if _is_protected(request.user) and obj is not None:
+            fs = tuple(fs) + (("Owner", {"fields": ("god_switch",)}),)
+        return fs
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # Only a god may change god status, only via the rendered (non-disabled)
+        # switch, and never for an env-floor god.
+        if (_is_protected(request.user) and "god_switch" in form.fields
+                and not form.fields["god_switch"].disabled
+                and not _is_env_god(obj)):
+            want = bool(form.cleaned_data.get("god_switch"))
+            from .models import UserProfile
+            prof, _ = UserProfile.objects.get_or_create(user=obj)
+            if prof.is_god != want:
+                prof.is_god = want
+                prof.save(update_fields=["is_god"])
 
     def get_readonly_fields(self, request, obj=None):
         ro = list(super().get_readonly_fields(request, obj))
@@ -1441,6 +1517,15 @@ class ProtectedUserAdmin(UserAdmin):
 
 class ProtectedUserProfileAdmin(UserProfileAdmin):
     """Hide the owner's customer profile row the same way."""
+
+    def get_exclude(self, request, obj=None):
+        # God status is set ONLY on the User change page (gated to gods). Never
+        # expose is_god on the profile form, or a non-god superuser could tick
+        # it here and self-escalate.
+        ex = list(super().get_exclude(request, obj) or [])
+        if "is_god" not in ex:
+            ex.append("is_god")
+        return ex
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
