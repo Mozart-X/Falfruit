@@ -117,10 +117,6 @@
         <span class="pd-badge" style="--badge-bg:{{ product.custom_badge.color|default:'#d2691e' }};--badge-fg:{{ product.custom_badge.text_color }}">
           {% if product.custom_badge.icon %}{{ product.custom_badge.icon }} {% endif %}{{ product.custom_badge.label }}
         </span>
-        {% elif product.badge %}
-        <span class="pd-badge pd-badge--{{ product.badge }}">
-          {% if product.badge == "fresh" %}🌱 Fresh{% elif product.badge == "sale" %}🔥 Sale{% else %}✨ New{% endif %}
-        </span>
         {% endif %}
 
         {% if not product.is_available %}
