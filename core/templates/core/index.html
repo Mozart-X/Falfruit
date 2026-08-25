@@ -28,13 +28,7 @@
       </a>
       <a href="/about/" class="btn-outline">{{ settings.hero_cta_secondary }}</a>
     </div>
-    {% if settings.stat_1_label or settings.stat_2_label or settings.stat_3_label %}
-    <div class="hero-stats">
-      {% if settings.stat_1_label %}<div class="stat-item"><span class="stat-num">{{ settings.stat_1_num }}</span><span class="stat-label">{{ settings.stat_1_label }}</span></div>{% endif %}
-      {% if settings.stat_2_label %}<div class="stat-item"><span class="stat-num">{{ settings.stat_2_num }}</span><span class="stat-label">{{ settings.stat_2_label }}</span></div>{% endif %}
-      {% if settings.stat_3_label %}<div class="stat-item"><span class="stat-num">{{ settings.stat_3_num }}</span><span class="stat-label">{{ settings.stat_3_label }}</span></div>{% endif %}
-    </div>
-    {% endif %}
+
   </div>
   <a href="#products" class="hero-scroll-cue" aria-label="See our fresh fruits">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
