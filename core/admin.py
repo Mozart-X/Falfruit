@@ -922,6 +922,12 @@ class AboutPageAdmin(admin.ModelAdmin):
             "description": "Upload a photo or video to show behind the page title. If both are set, the video takes priority.",
             "fields": (("hero_image", "hero_image_preview"), "hero_video"),
         }),
+        ("Hero Stats — the 3 badges under the title", {
+            "description": "Editable credential strip. Clear a label to hide that stat; clear all three to hide the strip.",
+            "fields": (("stat_1_num", "stat_1_label"),
+                       ("stat_2_num", "stat_2_label"),
+                       ("stat_3_num", "stat_3_label")),
+        }),
         ("Section 1 — Where We Source Our Fruits", {
             "description": "Text + 3 photo cards. Upload one photo per card.",
             "fields": ("sourcing_story", "photo_farmers", "photo_farms", "photo_quality_check"),

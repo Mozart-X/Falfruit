@@ -30,14 +30,15 @@
     </a>
   </div>
 
-  <!-- Credential strip at the very bottom -->
+  <!-- Credential strip — editable in admin (About Page → Hero Stats). Any item
+       with a blank label is hidden; blank all three to drop the strip. -->
+  {% if about.stat_1_label or about.stat_2_label or about.stat_3_label %}
   <div class="about-hero-strip">
-    <div class="about-hero-strip-item"><strong>5+ Years</strong><span>Growing with You</span></div>
-    <div class="about-hero-strip-div"></div>
-    <div class="about-hero-strip-item"><strong>12k+</strong><span>Delivered Orders</span></div>
-    <div class="about-hero-strip-div"></div>
-    <div class="about-hero-strip-item"><strong>40+</strong><span>Partner Farms</span></div>
+    {% if about.stat_1_label %}<div class="about-hero-strip-item"><strong>{{ about.stat_1_num }}</strong><span>{{ about.stat_1_label }}</span></div>{% endif %}
+    {% if about.stat_2_label %}{% if about.stat_1_label %}<div class="about-hero-strip-div"></div>{% endif %}<div class="about-hero-strip-item"><strong>{{ about.stat_2_num }}</strong><span>{{ about.stat_2_label }}</span></div>{% endif %}
+    {% if about.stat_3_label %}{% if about.stat_1_label or about.stat_2_label %}<div class="about-hero-strip-div"></div>{% endif %}<div class="about-hero-strip-item"><strong>{{ about.stat_3_num }}</strong><span>{{ about.stat_3_label }}</span></div>{% endif %}
   </div>
+  {% endif %}
 </section>
 
 <!-- ── 1. WHERE WE SOURCE ─────────────────────────────────────────────────── -->

@@ -1111,6 +1111,17 @@ class AboutPage(models.Model):
         upload_to="about/", blank=True, null=True,
         help_text="Hero background video (MP4/WebM). Plays silently on loop. Takes priority over photo if both are set.",
     )
+    # ── HERO STAT STRIP (editable — the 3 badges under the title) ──────────────
+    # Leave a label blank to hide that stat; blank all three to hide the strip.
+    stat_1_num   = models.CharField(max_length=20, blank=True, default="5+ Years")
+    stat_1_label = models.CharField(max_length=40, blank=True, default="Growing with You",
+                        help_text="Leave blank to hide this stat.")
+    stat_2_num   = models.CharField(max_length=20, blank=True, default="12k+")
+    stat_2_label = models.CharField(max_length=40, blank=True, default="Delivered Orders",
+                        help_text="Leave blank to hide this stat.")
+    stat_3_num   = models.CharField(max_length=20, blank=True, default="40+")
+    stat_3_label = models.CharField(max_length=40, blank=True, default="Partner Farms",
+                        help_text="Leave blank to hide this stat.")
     # ── CONTENT ──────────────────────────────────────────────────────────────
     sourcing_story       = models.TextField(
         default="",
