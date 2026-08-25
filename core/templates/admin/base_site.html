@@ -87,15 +87,23 @@
 </style>
 {% if is_god %}
 <style>
-  /* Owner/"god" account logged in: recolour the theme's blue to red so the panel
-     reads as the top-level internal account. Just the colour swap, nothing else.
-     !important beats the theme's non-important variable defs regardless of theme. */
+  /* Owner/"god" account logged in: recolour the theme's blue to a deep, calm red
+     (not the neon dracula red — that read as an alarm). Deeper tone + forced
+     white text on the red chrome so nothing is low-contrast pink-on-red. */
   :root {
-    --primary: var(--dracula-red) !important;
-    --secondary: var(--dracula-red-darker) !important;
-    --breadcrumbs-fg: var(--dracula-red) !important;
-    --link-selected-fg: var(--dracula-red-darker) !important;
+    --primary: #a01e2a !important;          /* section bars, accents */
+    --secondary: #7c1620 !important;        /* top header bar (darker) */
+    --breadcrumbs-fg: #f0a8a8 !important;
+    --link-selected-fg: #a01e2a !important;
   }
+  /* Section labels (STORE / CONTENT …) — theme paints them purple, invisible on
+     red. Force white. */
+  #content-main .module caption,
+  #content-main .module caption a:link,
+  #content-main .module caption a:visited { color: #ffffff !important; }
+  /* Logo + credit sit on the red header — the inline pink logo goes white. */
+  #header #site-name a span { color: #ffffff !important; text-shadow: 0 1px 2px rgba(0,0,0,0.45) !important; }
+  #header #site-name a small { color: rgba(255,255,255,0.92) !important; }
 </style>
 {% endif %}
 {% endblock %}
