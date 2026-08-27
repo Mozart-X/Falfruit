@@ -1123,6 +1123,13 @@ class AboutPage(models.Model):
     stat_3_label = models.CharField(max_length=40, blank=True, default="Partner Farms",
                         help_text="Leave blank to hide this stat.")
     # ── CONTENT ──────────────────────────────────────────────────────────────
+    # ── Feature cards (the 3 photo cards) — labels + descriptions, editable ────
+    card_1_label = models.CharField(max_length=40, blank=True, default="Directly From Farmers")
+    card_1_desc  = models.CharField(max_length=140, blank=True, default="No middlemen — we buy straight from the source.")
+    card_2_label = models.CharField(max_length=40, blank=True, default="Nepal's Best Farms")
+    card_2_desc  = models.CharField(max_length=140, blank=True, default="Hand-picked from growers and markets we buy from directly.")
+    card_3_label = models.CharField(max_length=40, blank=True, default="Quality Checked")
+    card_3_desc  = models.CharField(max_length=140, blank=True, default="Every batch checked before it reaches your door.")
     sourcing_story       = models.TextField(
         default="",
         help_text="Where our fruits come from — farms, sourcing partners, origin story.",
@@ -1278,6 +1285,11 @@ class AboutImage(models.Model):
 
 class DeliveryInfo(models.Model):
     """Singleton — Delivery areas, timing, charges, and special instructions."""
+    cta_title = models.CharField(max_length=80, blank=True, default="Ready to order fresh fruits?",
+                                 help_text="Heading of the 'ready to order' box at the bottom of the page.")
+    cta_text  = models.CharField(max_length=160, blank=True,
+                                 default="Same-day delivery across Kathmandu, checked before it reaches you.",
+                                 help_text="Line under that heading.")
     intro_text      = models.TextField(
         blank=True,
         default="Fresh fruit doesn't like to wait — and neither should you. Order in a few "
@@ -1360,6 +1372,11 @@ class DeliveryInfo(models.Model):
 
 class ContactPage(models.Model):
     """Singleton — editable content for the Branches / Contact page."""
+    bridge_title = models.CharField(max_length=80, blank=True, default="We'll bring it to your door",
+                                    help_text="Big line in the 'to your door' band.")
+    bridge_sub   = models.CharField(max_length=200, blank=True,
+                                    default="Same-day across Kathmandu — your fruit packed fresh the day it's delivered.",
+                                    help_text="Line under it.")
     intro_text = models.TextField(
         blank=True,
         default="Our shops open early, when the crates are freshly unloaded and the day's "

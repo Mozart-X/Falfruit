@@ -3,8 +3,8 @@
 
 {% block meta %}
 <title>About Falfruit Nepal · Farm-Fresh Fruit in Kathmandu</title>
-<meta name="description" content="Falfruit Nepal sources premium fresh fruits directly from Himalayan farms and delivers daily across Kathmandu. No middlemen, farm to your door."/>
-{% include "core/_seo_meta.html" with page_path="/about/" og_title="About Falfruit Nepal · Farm to your door" og_description="We source premium fruit directly from Himalayan farms and deliver daily across Kathmandu. No middlemen." og_image=about.hero_image %}
+<meta name="description" content="Falfruit Nepal buys fresh fruit directly from trusted growers and delivers same-day across Kathmandu. No middlemen, straight to your door."/>
+{% include "core/_seo_meta.html" with page_path="/about/" og_title="About Falfruit Nepal · Farm to your door" og_description="We buy fruit directly from trusted growers and deliver same-day across Kathmandu. No middlemen." og_image=about.hero_image %}
 {% if about.hero_image %}<link rel="preload" as="image" href="{{ about.hero_image.url }}" fetchpriority="high"/>{% endif %}
 {% endblock %}
 
@@ -60,8 +60,8 @@
             <span>Upload "Directly From Farmers" photo in admin → About Page → Section 1</span>
           </div>
         {% endif %}
-        <div class="about-photo-card-label">Directly From Farmers</div>
-        <div class="about-photo-card-desc">No middlemen. We buy straight from the source every morning.</div>
+        <div class="about-photo-card-label">{{ about.card_1_label }}</div>
+        <div class="about-photo-card-desc">{{ about.card_1_desc }}</div>
       </div>
       <div class="about-photo-card">
         {% if about.photo_farms %}
@@ -72,8 +72,8 @@
             <span>Upload "Nepal's Best Farms" photo in admin → About Page → Section 1</span>
           </div>
         {% endif %}
-        <div class="about-photo-card-label">Nepal's Best Farms</div>
-        <div class="about-photo-card-desc">Sourced from high-altitude farms across the Himalayan foothills</div>
+        <div class="about-photo-card-label">{{ about.card_2_label }}</div>
+        <div class="about-photo-card-desc">{{ about.card_2_desc }}</div>
       </div>
       <div class="about-photo-card">
         {% if about.photo_quality_check %}
@@ -84,8 +84,8 @@
             <span>Upload "Quality Checked" photo in admin → About Page → Section 1</span>
           </div>
         {% endif %}
-        <div class="about-photo-card-label">Quality Checked</div>
-        <div class="about-photo-card-desc">Every batch inspected before it ever reaches your door</div>
+        <div class="about-photo-card-label">{{ about.card_3_label }}</div>
+        <div class="about-photo-card-desc">{{ about.card_3_desc }}</div>
       </div>
     </div>
   </div>

@@ -930,7 +930,7 @@ class AboutPageAdmin(admin.ModelAdmin):
         }),
         ("Section 1 — Where We Source Our Fruits", {
             "description": "Text + 3 photo cards. Upload one photo per card.",
-            "fields": ("sourcing_story", "photo_farmers", "photo_farms", "photo_quality_check"),
+            "fields": (("card_1_label", "card_1_desc"), ("card_2_label", "card_2_desc"), ("card_3_label", "card_3_desc"), "sourcing_story", "photo_farmers", "photo_farms", "photo_quality_check"),
         }),
         ("Section 2 — Delivery Speed & Freshness", {
             "description": "Photo appears on the LEFT, text on the RIGHT.",
@@ -998,6 +998,10 @@ class DeliveryInfoAdmin(admin.ModelAdmin):
             ),
             "fields": ("intro_text",),
         }),
+        ("Bottom ‘Ready to order’ box", {
+            "description": "The green box at the very bottom of the Delivery & FAQ page.",
+            "fields": ("cta_title", "cta_text"),
+        }),
         ("Delivery Schedule Cards", {
             "description": "The two timing cards on the Delivery & FAQ page. The NOTE is "
                            "the cut-off time shown in bold; the DETAIL is the one-line "
@@ -1062,6 +1066,10 @@ class ContactPageAdmin(admin.ModelAdmin):
                 "from Site Settings → Contact & Social Links."
             ),
             "fields": ("intro_text",),
+        }),
+        ("‘To your door’ band", {
+            "description": "The headline + line in the green band lower on the Branches page.",
+            "fields": ("bridge_title", "bridge_sub"),
         }),
     )
 
