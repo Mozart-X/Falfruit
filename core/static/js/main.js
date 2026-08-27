@@ -1129,7 +1129,7 @@ function confirmAddressAndOrder() {
   var err   = document.getElementById("confirm-addr-error");
   var editing = input.style.display !== "none";
   var addr = (editing ? input.value : shown.textContent || "").trim();
-  if (!addr || (editing && addr.length < 8)) {
+  if (!addr) {   // only stop on an empty box; real addresses vary in length
     if (err) { err.textContent = "Please enter your delivery address."; err.style.display = "block"; }
     unlockConfirmAddr();
     return;
