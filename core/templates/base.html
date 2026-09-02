@@ -53,10 +53,13 @@
       "latitude": "27.7172",
       "longitude": "85.3240"
     },
-    "areaServed": {
-      "@type": "City",
-      "name": "Kathmandu"
-    },
+    "areaServed": [
+      {"@type": "City", "name": "Kathmandu"},
+      {"@type": "City", "name": "Lalitpur"},
+      {"@type": "City", "name": "Bhaktapur"},
+      {"@type": "City", "name": "Kirtipur"}
+    ],
+    "keywords": "online fruit delivery Kathmandu, fresh fruits Nepal, fruit delivery Lalitpur, fruit delivery Bhaktapur, buy fruits online Nepal",
     "priceRange": "$$",
     "currenciesAccepted": "NPR",
     "paymentAccepted": "Cash, Online Transfer",
@@ -85,6 +88,11 @@
   {% endif %}
   <link rel="manifest" href="{% static 'manifest.json' %}"/>
   <meta name="theme-color" content="#1a6b1f"/>
+  {# Local-SEO geo hints — invisible to visitors, read by some local search tools #}
+  <meta name="geo.region" content="NP-BA"/>
+  <meta name="geo.placename" content="Kathmandu, Lalitpur, Bhaktapur"/>
+  <meta name="geo.position" content="27.7172;85.3240"/>
+  <meta name="ICBM" content="27.7172, 85.3240"/>
 
   <!-- Client-side error reporter — hooks before anything else so it catches
        loading errors too. Rate-limited server-side; failures never re-report. -->

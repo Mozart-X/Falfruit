@@ -1378,7 +1378,9 @@ def sitemap_xml(request):
     ctx = {
         "scheme":             request.scheme,
         "host":               request.get_host(),
-        "sitemap_categories": Category.objects.all().only("slug"),
+        # Only categories that actually have something to show — an empty
+        # category page is thin content Google may flag.
+        "sitemap_categories": Category.objects.filter(products__is_active=True).distinct().only("slug"),
         "sitemap_products":   Product.objects.filter(is_active=True).only("slug"),
     }
     return render(request, "sitemap.xml", ctx, content_type="application/xml")

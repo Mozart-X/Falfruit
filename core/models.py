@@ -163,7 +163,7 @@ class SiteSettings(models.Model):
         return re.sub(r'\D', '', self.whatsapp_number)
 
     # ── SEO ──────────────────────────────────────────────────────────────────
-    meta_title        = models.CharField(max_length=80, default="Falfruit Nepal — Fresh Fruits Delivered in Kathmandu")
+    meta_title        = models.CharField(max_length=80, default="Online Fruit Delivery in Kathmandu, Lalitpur & Bhaktapur | Falfruit")
     meta_description  = models.CharField(max_length=200,
                                           default="Falfruit Nepal delivers fresh, farm-sourced fruits straight to your door in Kathmandu. Same-day delivery. Order online now.")
     meta_keywords     = models.CharField(max_length=300, blank=True,
