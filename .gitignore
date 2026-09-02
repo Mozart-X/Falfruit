@@ -49,26 +49,19 @@ data.json
 cache/
 *.djcache
 
-# Local deployment/utility scripts (contain credentials)
-deploy_vps.py
-upload_media.py
-generate_baina.py
-baina_patra_template.html
-baina_patra_template.pdf
+# Local-only clutter: backups, dumps, generated reports, utility scripts.
+# All of this now lives under _local/ (see _local/README.md) — never commit.
+_local/
 fonts/
-_archive_stale_templates/
+
+# Generated smoke reports/screens (kept for the case they land in root again)
 smoke_report.html
 smoke_screens/
-smoke_report.html
 
-# Local backups / dumps / raw originals — never commit
+# Backups / dumps / raw originals — never commit
 *.backup-*
 *.sql
 *.tar.gz
 *.tar
 db.sqlite3-shm
 db.sqlite3-wal
-media_backup_originals/
-vps_full.json
-local.py
-run-falfruit.bat
