@@ -154,8 +154,12 @@ SITE_URL = env("SITE_URL", default=_default_site_url())
 
 # Owner accounts: hidden from the admin user lists and impossible to edit,
 # demote, or delete from the admin UI — including by another superuser.
-# Override in .env, e.g. PROTECTED_SUPERUSERS=admin,owner
-PROTECTED_SUPERUSERS = env.list("PROTECTED_SUPERUSERS", default=["admin"])
+# Ownership is DB-driven (UserProfile.is_god) — tick/untick in the admin. This
+# env list is only a permanent floor for accounts that must stay owners even if
+# the DB flag is cleared; it defaults to EMPTY so no username is silently made a
+# locked owner. Set it in .env only if you want a name that can never be
+# un-godded from the UI, e.g. PROTECTED_SUPERUSERS=god
+PROTECTED_SUPERUSERS = env.list("PROTECTED_SUPERUSERS", default=[])
 
 # 15. LOGIN/LOGOUT
 LOGIN_URL           = "/login/"
