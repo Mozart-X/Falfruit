@@ -37,7 +37,7 @@ _GROUPS = [
     ("LOCATIONS", ["Branch"]),
     ("ENGAGE",    ["FooterLink", "FeedbackSubmission",
                    "SmsSettings", "Otp", "VacancyPage",
-                   "ContactMessage", "ErrorLog"]),
+                   "ContactMessage", "ErrorLog", "LogEntry"]),
     ("USERS",     ["User", "Group", "UserProfile"]),
 ]
 
@@ -762,6 +762,23 @@ class OrderItemInline(admin.TabularInline):
         return "—"
     line_total_display.short_description = "Line Total"
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        # Strip the little add / edit / delete / view "related object" icons next
+        # to the Product picker. On an order you only PICK an existing product —
+        # those icons let staff edit or even DELETE a catalogue product from
+        # here, which has no business happening on an order edit page.
+        # Must hook formfield_for_dbfield (not _foreignkey): Django wraps the
+        # widget with RelatedFieldWidgetWrapper — which carries the can_*_related
+        # flags — only after formfield_for_foreignkey has returned.
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "product" and getattr(field, "widget", None) is not None:
+            w = field.widget
+            for attr in ("can_add_related", "can_change_related",
+                         "can_delete_related", "can_view_related"):
+                if hasattr(w, attr):
+                    setattr(w, attr, False)
+        return field
+
 
 @admin.register(Order, site=falfruit_admin)
 class OrderAdmin(admin.ModelAdmin):
@@ -819,6 +836,14 @@ class OrderAdmin(admin.ModelAdmin):
         # regenerate the summary text from them (no-op for legacy text orders).
         super().save_related(request, form, formsets, change)
         form.instance.rebuild_from_items()
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # Drop the redundant "Save and add another" button — you rarely create
+        # orders back-to-back from the admin. "Save" and "Save and continue
+        # editing" remain.
+        extra_context = extra_context or {}
+        extra_context["show_save_and_add_another"] = False
+        return super().changeform_view(request, object_id, form_url, extra_context)
 
     def order_preview(self, obj):
         return Truncator(obj.items_summary).chars(60)
@@ -1552,3 +1577,57 @@ falfruit_admin.unregister(UserProfile)
 falfruit_admin.register(UserProfile, ProtectedUserProfileAdmin)
 falfruit_admin.register(User,  ProtectedUserAdmin)
 falfruit_admin.register(Group, GroupAdmin)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 12. ADMIN ACTIVITY LOG  (read-only audit trail, owner-only)
+# ══════════════════════════════════════════════════════════════════════════════
+from django.contrib.admin.models import LogEntry, ADDITION, CHANGE, DELETION
+
+
+@admin.register(LogEntry, site=falfruit_admin)
+class LogEntryAdmin(admin.ModelAdmin):
+    """
+    Who did what in the admin, at a glance — every add/change/delete Django
+    records, with the account and a plain-English summary. Fully read-only: it
+    is an audit trail, so nobody can add, edit, or delete rows from here.
+
+    Owner-only (superuser / protected god) because it spans every model and
+    names accounts — not something regular staff should browse.
+
+    NOTE: this shows actions taken THROUGH the admin. Background/API changes
+    (e.g. a customer cancelling their own order, or a management command) do not
+    write LogEntry rows, so an absence here is itself a signal.
+    """
+    date_hierarchy      = "action_time"
+    list_display        = ("action_time", "user", "action_label", "content_type",
+                           "object_repr", "change_summary")
+    list_filter         = ("action_flag", "content_type", "user")
+    search_fields       = ("object_repr", "change_message", "user__username")
+    list_select_related = ("user", "content_type")
+
+    @admin.display(description="Action")
+    def action_label(self, obj):
+        return {ADDITION: "➕ Added", CHANGE: "✏️ Changed",
+                DELETION: "❌ Deleted"}.get(obj.action_flag, obj.action_flag)
+
+    @admin.display(description="Details")
+    def change_summary(self, obj):
+        return Truncator(obj.get_change_message()).chars(90) or "—"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        # Owner-only — the audit log exposes every account's actions.
+        u = getattr(request, "user", None)
+        return bool(u and (getattr(u, "is_superuser", False) or _is_protected(u)))
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
