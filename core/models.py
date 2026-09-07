@@ -1786,6 +1786,69 @@ class ErrorLog(models.Model):
 
 
 # ── CACHE INVALIDATION ────────────────────────────────────────────────────────
+class DiscountCampaign(models.Model):
+    """
+    A time-boxed % discount for an occasion (Father's Day, Janai Purnima, ...).
+
+    Attach whole CATEGORIES and/or specific PRODUCTS. A product's discount is the
+    highest ACTIVE campaign that covers it. The discounted price is CHARGED, not
+    just shown — all the price math lives in core/discounts.py and flows through
+    the server-side order recompute, so the cart total and the real order both
+    use the sale price.
+    """
+    name        = models.CharField(max_length=80,
+                    help_text="Occasion name, e.g. \"Father's Day Sale\".")
+    percent     = models.PositiveSmallIntegerField(
+                    validators=[MinValueValidator(1), MaxValueValidator(90)],
+                    help_text="Percent off, 1–90.")
+    is_active   = models.BooleanField(default=False,
+                    help_text="Master on/off switch for this sale.")
+    starts_at   = models.DateTimeField(null=True, blank=True,
+                    help_text="Optional auto-start. Leave blank to control purely with the switch above.")
+    ends_at     = models.DateTimeField(null=True, blank=True,
+                    help_text="Optional auto-end. Leave blank to control purely with the switch above.")
+    categories  = models.ManyToManyField("Category", blank=True, related_name="discount_campaigns",
+                    help_text="Every product in these categories gets the discount.")
+    products    = models.ManyToManyField("Product", blank=True, related_name="discount_campaigns",
+                    help_text="Specific products to discount, on top of the categories above.")
+    badge_label = models.CharField(max_length=24, blank=True, default="",
+                    help_text="Badge shown on discounted cards. Blank = \"X% OFF\".")
+    badge_color = models.CharField(max_length=9, blank=True, default="#d02b2b",
+                    help_text="Badge background colour (hex).")
+    show_banner = models.BooleanField(default=True,
+                    help_text="Show a site-wide announcement bar while this sale is live.")
+    banner_text = models.CharField(max_length=140, blank=True, default="",
+                    help_text="Banner text. Blank = a sensible default built from the name + percent.")
+    created_at  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering            = ["-is_active", "-created_at"]
+        verbose_name        = "Discount / Sale"
+        verbose_name_plural = "Discounts / Sales"
+
+    def __str__(self):
+        state = " • LIVE" if self.is_live() else (" • on" if self.is_active else "")
+        return f"{self.name} (−{self.percent}%){state}"
+
+    def is_live(self, now=None):
+        """Active switch on AND (if set) inside the start/end window."""
+        if not self.is_active:
+            return False
+        from django.utils import timezone
+        now = now or timezone.now()
+        if self.starts_at and now < self.starts_at:
+            return False
+        if self.ends_at and now > self.ends_at:
+            return False
+        return True
+
+    @property
+    def banner_message(self):
+        if self.banner_text.strip():
+            return self.banner_text.strip()
+        return f"🎉 {self.name} — {self.percent}% OFF"
+
+
 # Bust the home view cache instantly when categories or products change in admin.
 # Without this, order/name/availability changes take up to 5 minutes to appear.
 
@@ -1815,9 +1878,21 @@ for _model in (Category, Product, SiteSettings, PricingExtra,
                HeroVideo, HeroPhoto, Branch, BranchDetail,
                FooterLink, Testimonial, HowStep,
                AboutPage, AboutImage, DeliveryInfo, ContactPage, FAQItem, PolicyPage,
-               VacancyPage, VacancyListing, DeliveryZone, BlogPost):
+               VacancyPage, VacancyListing, DeliveryZone, BlogPost,
+               DiscountCampaign):
     post_save.connect(_bust_home_cache, sender=_model)
     post_delete.connect(_bust_home_cache, sender=_model)
+
+# Toggling a campaign's category/product lists is an m2m change, not a save —
+# bust the caches for those too so a sale reflects on the next page load.
+from django.db.models.signals import m2m_changed  # noqa: E402
+
+def _bust_on_m2m(sender, instance, action, **kwargs):
+    if action in ("post_add", "post_remove", "post_clear"):
+        _bust_home_cache(instance=instance)
+
+m2m_changed.connect(_bust_on_m2m, sender=DiscountCampaign.categories.through)
+m2m_changed.connect(_bust_on_m2m, sender=DiscountCampaign.products.through)
 
 
 def _recipe_changed(sender, instance, **kwargs):

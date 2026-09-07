@@ -24,6 +24,7 @@ from .models import (
     UserProfile, DeliveryZone,
     VacancyPage, VacancyListing,
     PromoCode, ContactMessage,
+    DiscountCampaign,
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -31,7 +32,7 @@ from .models import (
 # ══════════════════════════════════════════════════════════════════════════════
 
 _GROUPS = [
-    ("STORE",     ["Product", "ProductBadge", "Category", "PricingExtra", "Order", "PromoCode"]),
+    ("STORE",     ["Product", "ProductBadge", "Category", "PricingExtra", "Order", "PromoCode", "DiscountCampaign"]),
     ("CONTENT",   ["SiteSettings", "HeroPhoto", "HeroVideo", "HowStep", "Testimonial",
                    "AboutPage", "DeliveryInfo", "ContactPage", "FAQItem", "PolicyPage"]),
     ("LOCATIONS", ["Branch"]),
@@ -1577,6 +1578,55 @@ falfruit_admin.unregister(UserProfile)
 falfruit_admin.register(UserProfile, ProtectedUserProfileAdmin)
 falfruit_admin.register(User,  ProtectedUserAdmin)
 falfruit_admin.register(Group, GroupAdmin)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 11b. DISCOUNTS / SALES
+# ══════════════════════════════════════════════════════════════════════════════
+@admin.register(DiscountCampaign, site=falfruit_admin)
+class DiscountCampaignAdmin(admin.ModelAdmin):
+    list_display        = ("name", "percent", "live_flag", "is_active",
+                           "starts_at", "ends_at", "coverage")
+    list_editable       = ("is_active",)
+    list_filter         = ("is_active",)
+    search_fields       = ("name",)
+    filter_horizontal   = ("categories", "products")
+    autocomplete_fields = ()
+    fieldsets = (
+        (None, {
+            "fields": ("name", "percent", "is_active"),
+            "description": "Turn the sale on with the switch. Percent is 1–90 off.",
+        }),
+        ("What it applies to", {
+            "description": "Pick whole categories and/or specific products. A product "
+                           "in more than one live sale gets the biggest discount.",
+            "fields": ("categories", "products"),
+        }),
+        ("Schedule (optional)", {
+            "classes": ("collapse",),
+            "description": "Leave blank to control the sale purely with the switch above. "
+                           "Set a window to auto start/stop for the occasion.",
+            "fields": (("starts_at", "ends_at"),),
+        }),
+        ("Storefront display", {
+            "fields": ("badge_label", "badge_color", "show_banner", "banner_text"),
+            "description": "Badge shows on each discounted card. The banner is the "
+                           "site-wide bar. Leave text blank for sensible defaults.",
+        }),
+    )
+
+    @admin.display(description="Live now?", boolean=True)
+    def live_flag(self, obj):
+        return obj.is_live()
+
+    @admin.display(description="Applies to")
+    def coverage(self, obj):
+        c = obj.categories.count()
+        p = obj.products.count()
+        parts = []
+        if c: parts.append(f"{c} categor{'y' if c == 1 else 'ies'}")
+        if p: parts.append(f"{p} product{'' if p == 1 else 's'}")
+        return ", ".join(parts) or "—"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

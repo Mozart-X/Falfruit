@@ -19,7 +19,7 @@ _TEST_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemC
 from core.models import (
     SiteSettings, Category, Product, Order, OrderItem, PromoCode,
     VacancyPage, VacancyListing, FooterLink, Branch, DeliveryZone, UserProfile,
-    ErrorLog, SmsSettings, Otp,
+    ErrorLog, SmsSettings, Otp, DiscountCampaign,
 )
 from core.views import _normalize_phone, _clean_phone
 
@@ -1152,3 +1152,104 @@ class ShortNepalPhoneTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(r.status_code, 400)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
+    CACHES=_TEST_CACHE,
+)
+class DiscountCampaignTests(TestCase):
+    """
+    Sale pricing must be correct where it's SHOWN and — more importantly — where
+    it's CHARGED. These lock the money path.
+    """
+    def setUp(self):
+        cache.clear()
+        self.cat = Category.objects.create(name="Fruits", slug="fruits")
+        self.apple = Product.objects.create(name="Apple", category=self.cat, price=100,
+                                            unit="kg", description="Apples", is_active=True)
+        self.mango = Product.objects.create(name="Mango", category=self.cat, price=200,
+                                            unit="kg", description="Mangoes", is_active=True)
+
+    # ── engine ────────────────────────────────────────────────────────────────
+    def test_category_campaign_applies_to_its_products(self):
+        from core.discounts import apply_discounts
+        c = DiscountCampaign.objects.create(name="Father's Day", percent=10, is_active=True)
+        c.categories.add(self.cat)
+        apply_discounts([self.apple])
+        self.assertTrue(self.apple.on_sale)
+        self.assertEqual(self.apple.sale_price, 90)          # 100 − 10%
+        self.assertEqual(self.apple.original_price, 100)
+        self.assertEqual(self.apple.sale_percent, 10)
+
+    def test_highest_active_discount_wins(self):
+        from core.discounts import discount_map
+        cat10 = DiscountCampaign.objects.create(name="Cat 10", percent=10, is_active=True)
+        cat10.categories.add(self.cat)
+        prod25 = DiscountCampaign.objects.create(name="Prod 25", percent=25, is_active=True)
+        prod25.products.add(self.apple)
+        self.assertEqual(discount_map()[self.apple.id]["percent"], 25)
+
+    def test_inactive_or_out_of_window_not_applied(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        from core.discounts import discount_map
+        # switched off
+        off = DiscountCampaign.objects.create(name="Off", percent=50, is_active=False)
+        off.categories.add(self.cat)
+        # active switch but window is in the future
+        future = DiscountCampaign.objects.create(
+            name="Future", percent=50, is_active=True,
+            starts_at=timezone.now() + timedelta(days=1))
+        future.categories.add(self.cat)
+        # active switch but window already ended
+        past = DiscountCampaign.objects.create(
+            name="Past", percent=50, is_active=True,
+            ends_at=timezone.now() - timedelta(days=1))
+        past.categories.add(self.cat)
+        self.assertNotIn(self.apple.id, discount_map())
+
+    # ── display ───────────────────────────────────────────────────────────────
+    def test_products_api_exposes_sale_fields(self):
+        c = DiscountCampaign.objects.create(name="Sale", percent=20, is_active=True)
+        c.products.add(self.mango)
+        data = self.client.get(reverse("products-api"), {"category": "fruits"}).json()
+        rows = {p["name"]: p for p in data["products"]}
+        self.assertTrue(rows["Mango"]["on_sale"])
+        self.assertEqual(rows["Mango"]["price"], 160)            # charged price = discounted
+        self.assertEqual(rows["Mango"]["original_price"], 200)
+        self.assertEqual(rows["Mango"]["discount_percent"], 20)
+        self.assertFalse(rows["Apple"]["on_sale"])              # untouched product
+
+    # ── the money path: what the customer is CHARGED ───────────────────────────
+    def test_order_charges_the_discounted_price(self):
+        c = DiscountCampaign.objects.create(name="Father's Day", percent=10, is_active=True)
+        c.categories.add(self.cat)
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 2}],   # 2 × 100 → 2 × 90 = 180
+                "total": 999,
+                "name": "Ram Sharma", "phone": "9841234567", "address": "Lazimpat, KTM",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        order = Order.objects.get()
+        self.assertEqual(int(order.total_price), 180)          # discounted, not 200
+        self.assertEqual(int(order.items.first().unit_price), 90)
+
+    def test_order_charges_full_price_without_a_sale(self):
+        # Regression guard: no campaign → nothing changes, full price charged.
+        r = self.client.post(
+            reverse("order-api"),
+            data=json.dumps({
+                "items": [{"id": self.apple.id, "qty": 2}],
+                "total": 999,
+                "name": "Ram Sharma", "phone": "9841234567", "address": "Lazimpat, KTM",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(int(Order.objects.get().total_price), 200)

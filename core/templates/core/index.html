@@ -82,7 +82,7 @@
           <div class="product-img">
             {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.name }}" class="product-photo" loading="lazy" decoding="async"/>
             {% else %}<span class="product-emoji-span">{{ p.emoji }}</span>{% endif %}
-            {% if p.custom_badge %}<div class="product-badge" style="--badge-bg:{{ p.custom_badge.color|default:'#d2691e' }};--badge-fg:{{ p.custom_badge.text_color }}">{% if p.custom_badge.icon %}{{ p.custom_badge.icon }} {% endif %}{{ p.custom_badge.label }}</div>{% endif %}
+            {% if p.on_sale %}<div class="product-badge" style="--badge-bg:{{ p.sale_color|default:'#d02b2b' }};--badge-fg:#ffffff">{{ p.sale_label }}</div>{% elif p.custom_badge %}<div class="product-badge" style="--badge-bg:{{ p.custom_badge.color|default:'#d2691e' }};--badge-fg:{{ p.custom_badge.text_color }}">{% if p.custom_badge.icon %}{{ p.custom_badge.icon }} {% endif %}{{ p.custom_badge.label }}</div>{% endif %}
           </div>
         </a>
         <div class="product-body">
@@ -91,11 +91,11 @@
           <div class="product-desc">{{ p.description }}</div>
           <div class="product-footer">
             {% if p.is_available %}
-              <div class="product-price">{{ p.price_main }} <span>/ {{ p.price_unit }}</span></div>
+              <div class="product-price">{% if p.on_sale %}<span class="price-was">Rs. {{ p.original_price }}</span> Rs. {{ p.sale_price }}{% else %}{{ p.price_main }}{% endif %} <span>/ {{ p.price_unit }}</span></div>
               <button type="button" class="btn-add-cart"
                 data-id="{{ p.id }}" data-name="{{ p.name }}" data-emoji="{{ p.emoji }}"
-                data-image-url="{% if p.image %}{{ p.image.url }}{% endif %}" data-price="{{ p.price }}"
-                data-price-main="{{ p.price_main }}" data-price-unit="{{ p.price_unit }}">
+                data-image-url="{% if p.image %}{{ p.image.url }}{% endif %}" data-price="{% if p.on_sale %}{{ p.sale_price }}{% else %}{{ p.price }}{% endif %}"
+                data-price-main="Rs. {% if p.on_sale %}{{ p.sale_price }}{% else %}{{ p.price }}{% endif %}" data-price-unit="{{ p.price_unit }}">
                 Add to Cart
               </button>
             {% else %}

@@ -180,6 +180,10 @@ def home(request):
             "pricing_extras_json": json.dumps(list(PricingExtra.objects.filter(is_active=True).values("id", "name", "price"))),
         }
         cache.set(_KEY, ctx, 300)  # 5-minute cache — admin edits show within 5 min
+    # Sale prices are applied per-request on the (freshly unpickled) cached list,
+    # so a time-boxed sale is always current and never baked into the page cache.
+    from .discounts import apply_discounts
+    apply_discounts(ctx["products"])
     return render(request, "core/index.html", ctx)
 
 
@@ -198,6 +202,8 @@ def products_api(request):
     if cat_slug and cat_slug != "all":
         qs = qs.filter(category__slug=cat_slug)
 
+    from .discounts import apply_discounts
+    products = apply_discounts(qs)
     data = [
         {
             "id":             p.id,
@@ -210,9 +216,16 @@ def products_api(request):
             "category_fg":    p.category.pill_fg if p.category else "#ffffff",
             "emoji":          p.emoji,
             "image_url":      p.image.url if p.image else None,
-            "price":          p.price,
-            "price_main":     p.price_main,
+            # `price` / `price_main` carry the EFFECTIVE (discounted) price so the
+            # cart totals match what the server will actually charge.
+            "price":          p.sale_price,
+            "price_main":     f"Rs. {p.sale_price}",
             "price_unit":     p.price_unit,
+            "original_price": p.original_price,
+            "on_sale":        p.on_sale,
+            "discount_percent": p.sale_percent,
+            "sale_label":     p.sale_label,
+            "sale_color":     p.sale_color,
             "desc":           p.description,
             "badge":          p.badge,
             "badge_label":    p.custom_badge.label if p.custom_badge_id else "",
@@ -412,9 +425,15 @@ def order_api(request):
         # everything is recalculated from authoritative DB values so a forged
         # payload can't create a "Rs. 1" order or a fake discount.
         from django.utils import timezone as _tz
+        from .discounts import discount_map, discounted_price
+
+        # Active sale prices, computed once. A product's charged unit price is its
+        # discounted price when a sale covers it — so the customer pays the sale
+        # price the storefront showed, enforced here on the server.
+        dmap = discount_map()
 
         product_subtotal = 0
-        valid_items = []  # (product, qty)
+        valid_items = []  # (product, qty, unit_price)
         for item in items:
             try:
                 pid = int(item.get("id"))
@@ -427,8 +446,9 @@ def order_api(request):
                 product = Product.objects.get(pk=pid, is_active=True)
             except Product.DoesNotExist:
                 continue
-            product_subtotal += product.price * qty
-            valid_items.append((product, qty))
+            unit_price = discounted_price(product.price, dmap.get(product.id, {}).get("percent", 0))
+            product_subtotal += unit_price * qty
+            valid_items.append((product, qty, unit_price))
 
         if not valid_items:
             return JsonResponse({"error": "Your cart has no valid items."}, status=400)
@@ -474,8 +494,8 @@ def order_api(request):
         OrderItem.objects.bulk_create(
             [
                 OrderItem(order=order, product=p, name=p.name, unit=p.unit,
-                          unit_price=p.price, quantity=qty)
-                for p, qty in valid_items
+                          unit_price=unit_price, quantity=qty)
+                for p, qty, unit_price in valid_items
             ] + [
                 OrderItem(order=order, name=e.name, unit_price=e.price,
                           quantity=1, is_addon=True)
@@ -1032,6 +1052,8 @@ def product_detail(request, slug):
             "best_for_tags":   best_for_tags,
         }
         cache.set(cache_key, ctx, 300)  # 5 min
+    from .discounts import apply_discounts
+    apply_discounts([ctx["product"]] + ctx["related"])
     return render(request, "core/product_detail.html", ctx)
 
 
@@ -1051,6 +1073,8 @@ def category_detail(request, slug):
             "best_for_tags": best_for_tags,
         }
         cache.set(cache_key, ctx, 300)  # 5 min
+    from .discounts import apply_discounts
+    apply_discounts(ctx["products"])
     return render(request, "core/category_detail.html", ctx)
 
 

@@ -893,6 +893,15 @@ section { padding: 6rem 8vw; }
 .product-footer { display: flex; flex-direction: column; gap: 1.2rem; align-items: flex-start; margin-top: auto; width: 100%; }
 .product-price { font-family: 'Playfair Display', serif; font-size: 1.2rem; font-weight: 900; color: var(--green); width: 100%; border-bottom: 1px solid rgba(0,0,0,0.03); padding-bottom: 0.5rem; }
 .product-price span { font-size: 0.78rem; font-family: 'DM Sans'; font-weight: 400; color: var(--muted); }
+/* Struck-through original price shown next to a live sale price. */
+.price-was { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; margin-right: 0.35rem; opacity: 0.7; }
+
+/* Site-wide sale announcement — fixed to the BOTTOM so it never disturbs the
+   fixed navbar or any page's top padding. Dismissible per sale. */
+.sale-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; gap: 0.75rem; padding: 0.6rem 2.75rem; padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px)); color: #fff; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.01em; text-align: center; box-shadow: 0 -2px 12px rgba(0,0,0,0.18); }
+.sale-bar-close { position: absolute; right: 0.9rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: #fff; font-size: 1.4rem; line-height: 1; cursor: pointer; opacity: 0.8; padding: 0.15rem 0.4rem; }
+.sale-bar-close:hover { opacity: 1; }
+@media (max-width: 600px) { .sale-bar { font-size: 0.82rem; padding: 0.55rem 2.5rem; } }
 .btn-add-cart {
   background: linear-gradient(135deg, var(--green-light) 0%, var(--green) 100%);
   color: white;

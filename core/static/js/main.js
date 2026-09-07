@@ -1643,7 +1643,7 @@ function renderProducts(products) {
         <a href="/products/${escapeHTML(p.slug)}/" class="product-card-img-link">
           <div class="product-img">
             ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" class="product-photo" loading="lazy" decoding="async"/>` : `<span class="product-emoji-span">${escapeHTML(p.emoji)}</span>`}
-            ${p.badge_label ? `<div class="product-badge" style="--badge-bg:${escapeHTML(p.badge_color||'#d2691e')};--badge-fg:${escapeHTML(p.badge_fg||'#fff')}">${p.badge_icon ? escapeHTML(p.badge_icon)+' ' : ''}${escapeHTML(p.badge_label)}</div>` : ""}
+            ${p.on_sale ? `<div class="product-badge" style="--badge-bg:${escapeHTML(p.sale_color||'#d02b2b')};--badge-fg:#fff">${escapeHTML(p.sale_label)}</div>` : (p.badge_label ? `<div class="product-badge" style="--badge-bg:${escapeHTML(p.badge_color||'#d2691e')};--badge-fg:${escapeHTML(p.badge_fg||'#fff')}">${p.badge_icon ? escapeHTML(p.badge_icon)+' ' : ''}${escapeHTML(p.badge_label)}</div>` : "")}
           </div>
         </a>
         <div class="product-body">
@@ -1652,7 +1652,7 @@ function renderProducts(products) {
           <div class="product-desc">${escapeHTML(p.desc)}</div>
           <div class="product-footer">
             ${p.is_available ? `
-              <div class="product-price">${escapeHTML(p.price_main)} <span>/ ${escapeHTML(p.price_unit)}</span></div>
+              <div class="product-price">${p.on_sale ? `<span class="price-was">Rs. ${p.original_price}</span> ` : ""}${escapeHTML(p.price_main)} <span>/ ${escapeHTML(p.price_unit)}</span></div>
               <button type="button" class="btn-add-cart"
                   data-id="${p.id}" data-name="${escapeHTML(p.name)}" data-emoji="${escapeHTML(p.emoji)}"
                   data-image-url="${escapeHTML(p.image_url || '')}" data-price="${escapeHTML(p.price)}"

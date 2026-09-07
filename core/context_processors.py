@@ -8,6 +8,16 @@ _CTX_CACHE_KEY = SITE_CTX_CACHE_KEY
 _CTX_TTL       = 60   # Lowered to 1 minute to ensure admin changes reflect faster
 
 
+def _active_sale_banner():
+    """The live sale to announce site-wide, or None. Isolated + fail-safe so a
+    discount hiccup can never take down the whole context processor."""
+    try:
+        from .discounts import active_banner
+        return active_banner()
+    except Exception:
+        return None
+
+
 def site_settings(request):
     """
     Injects global data into every template context — available on all pages
@@ -51,6 +61,9 @@ def site_settings(request):
                 for v in HeroVideo.objects.filter(is_active=True).only(
                     "video", "playback_speed", "hold_last_frame")
             },
+            # Live sale banner (or None). Busted from cache on any DiscountCampaign
+            # change; a date-boxed sale otherwise reflects within the 60s TTL.
+            "sale_banner": _active_sale_banner(),
         }
     except Exception:
         # DB unavailable — return safe empty context so 404/500 pages still render
@@ -62,6 +75,7 @@ def site_settings(request):
             "hero_photos": [], "hero_photos_mobile": [], "hero_photo_fallback": None,
             "hero_photo_fallback_mobile": None,
             "hero_video_settings": {},
+            "sale_banner": None,
         }
         return ctx
 

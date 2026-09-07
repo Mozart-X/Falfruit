@@ -27,7 +27,7 @@
     "@type": "Offer",
     "url": "{{ request.scheme }}://{{ request.get_host }}/products/{{ product.slug }}/",
     "priceCurrency": "NPR",
-    "price": "{{ product.price }}",
+    "price": "{% if product.on_sale %}{{ product.sale_price }}{% else %}{{ product.price }}{% endif %}",
     "priceValidUntil": "2027-01-01",
     "availability": "{% if product.is_available %}https://schema.org/InStock{% else %}https://schema.org/OutOfStock{% endif %}",
     "seller": {
@@ -160,7 +160,7 @@
 
       <div class="pd-price-block">
         {% if product.is_available %}
-        <span class="pd-price">{{ product.price_main }}</span>
+        {% if product.on_sale %}<span class="price-was">Rs. {{ product.original_price }}</span> <span class="pd-price">Rs. {{ product.sale_price }}</span>{% else %}<span class="pd-price">{{ product.price_main }}</span>{% endif %}
         <span class="pd-price-unit">/ {{ product.price_unit }}</span>
         {% else %}
         <span class="pd-oos-label">Currently Unavailable</span>
@@ -173,8 +173,8 @@
               data-name="{{ product.name|escapejs }}"
               data-emoji="{{ product.emoji }}"
               data-image-url="{% if product.image %}{{ product.image.url }}{% endif %}"
-              data-price="{{ product.price }}"
-              data-price-main="{{ product.price_main|escapejs }}"
+              data-price="{% if product.on_sale %}{{ product.sale_price }}{% else %}{{ product.price }}{% endif %}"
+              data-price-main="Rs. {% if product.on_sale %}{{ product.sale_price }}{% else %}{{ product.price }}{% endif %}"
               data-price-unit="{{ product.price_unit|escapejs }}">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM5.84 6H20l-1.68 8.39c-.14.7-.76 1.21-1.47 1.21H8.53c-.71 0-1.33-.51-1.47-1.21L4.99 3.44A1 1 0 004 2.63H2v-1.5h2.54c.38 0 .72.27.8.63L5.84 6z"/></svg>
         Add to Cart
