@@ -46,6 +46,7 @@ def discount_map(now=None):
         pct = int(c.percent)
         label = (c.badge_label or f"{pct}% OFF").strip()
         color = (c.badge_color or "#d02b2b").strip() or "#d02b2b"
+        fg    = (c.text_color or "#ffffff").strip() or "#ffffff"
 
         pids = set(c.products.values_list("id", flat=True))
         cat_ids = list(c.categories.values_list("id", flat=True))
@@ -57,7 +58,8 @@ def discount_map(now=None):
         for pid in pids:
             prev = result.get(pid)
             if prev is None or pct > prev["percent"]:
-                result[pid] = {"percent": pct, "label": label, "color": color}
+                result[pid] = {"percent": pct, "label": label,
+                               "color": color, "text_color": fg}
     return result
 
 
@@ -87,17 +89,19 @@ def apply_discounts(products, now=None):
         p.original_price = p.price
         d = dmap.get(p.id)
         if d:
-            p.on_sale     = True
-            p.sale_percent = d["percent"]
-            p.sale_price   = discounted_price(p.price, d["percent"])
-            p.sale_label   = d["label"]
-            p.sale_color   = d["color"]
+            p.on_sale        = True
+            p.sale_percent   = d["percent"]
+            p.sale_price     = discounted_price(p.price, d["percent"])
+            p.sale_label     = d["label"]
+            p.sale_color     = d["color"]
+            p.sale_text_color = d["text_color"]
         else:
-            p.on_sale      = False
-            p.sale_percent = 0
-            p.sale_price   = p.price
-            p.sale_label   = ""
-            p.sale_color   = ""
+            p.on_sale        = False
+            p.sale_percent   = 0
+            p.sale_price     = p.price
+            p.sale_label     = ""
+            p.sale_color     = ""
+            p.sale_text_color = "#ffffff"
     return items
 
 

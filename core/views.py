@@ -226,6 +226,7 @@ def products_api(request):
             "discount_percent": p.sale_percent,
             "sale_label":     p.sale_label,
             "sale_color":     p.sale_color,
+            "sale_fg":        p.sale_text_color,
             "desc":           p.description,
             "badge":          p.badge,
             "badge_label":    p.custom_badge.label if p.custom_badge_id else "",

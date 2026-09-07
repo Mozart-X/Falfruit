@@ -1609,7 +1609,7 @@ class DiscountCampaignAdmin(admin.ModelAdmin):
             "fields": (("starts_at", "ends_at"),),
         }),
         ("Storefront display", {
-            "fields": ("badge_label", "badge_color", "show_banner", "banner_text"),
+            "fields": ("badge_label", ("badge_color", "text_color"), "show_banner", "banner_text"),
             "description": "Badge shows on each discounted card. The banner is the "
                            "site-wide bar. Leave text blank for sensible defaults.",
         }),

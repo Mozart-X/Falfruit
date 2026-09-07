@@ -1814,7 +1814,9 @@ class DiscountCampaign(models.Model):
     badge_label = models.CharField(max_length=24, blank=True, default="",
                     help_text="Badge shown on discounted cards. Blank = \"X% OFF\".")
     badge_color = models.CharField(max_length=9, blank=True, default="#d02b2b",
-                    help_text="Badge background colour (hex).")
+                    help_text="Badge & banner BACKGROUND colour (hex).")
+    text_color  = models.CharField(max_length=9, blank=True, default="#ffffff",
+                    help_text="Badge & banner TEXT colour (hex).")
     show_banner = models.BooleanField(default=True,
                     help_text="Show a site-wide announcement bar while this sale is live.")
     banner_text = models.CharField(max_length=140, blank=True, default="",
