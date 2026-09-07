@@ -149,7 +149,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;700;900&family=DM+Sans:wght@300;400;500&display=swap"/></noscript>
-  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=10.10.0"/>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=10.10.1"/>
   <link rel="stylesheet" href="{% static 'css/pages.css' %}?v=9.12.0"/>
 
   {% if settings.ga4_measurement_id %}
@@ -173,16 +173,26 @@
   {% endif %}>
 
   {% if sale_banner %}
-  <!-- Live sale announcement — bottom-fixed, dismissible per sale (see .sale-bar) -->
+  <!-- Live sale announcement — a floating pill between the cart & WhatsApp
+       buttons; dismiss hides it for a few days (per sale), not forever. -->
   <div id="saleBar" class="sale-bar" role="status" style="background:{{ sale_banner.badge_color|default:'#d02b2b' }}" hidden>
     <span class="sale-bar-text">{{ sale_banner.banner_message }}</span>
-    <button type="button" class="sale-bar-close" aria-label="Dismiss" onclick="try{localStorage.setItem('saleBarDismissed','{{ sale_banner.name|escapejs }}|{{ sale_banner.percent }}')}catch(e){}this.parentNode.hidden=true;">&times;</button>
+    <button type="button" class="sale-bar-close" aria-label="Dismiss" onclick="dismissSaleBar()">&times;</button>
   </div>
   <script>
   (function(){
     var bar = document.getElementById('saleBar'); if (!bar) return;
-    var key = '{{ sale_banner.name|escapejs }}|{{ sale_banner.percent }}';
-    try { if (localStorage.getItem('saleBarDismissed') === key) return; } catch (e) {}
+    // Key includes name+percent so a NEW/changed sale shows fresh even if an
+    // older one was dismissed. Value is the epoch-ms until which to stay hidden.
+    var KEY = 'saleBar:{{ sale_banner.name|escapejs }}|{{ sale_banner.percent }}';
+    var HIDE_DAYS = 3;
+    window.dismissSaleBar = function(){
+      try { localStorage.setItem(KEY, String(Date.now() + HIDE_DAYS*86400000)); } catch (e) {}
+      bar.hidden = true;
+    };
+    var until = 0;
+    try { until = parseInt(localStorage.getItem(KEY) || '0', 10) || 0; } catch (e) {}
+    if (Date.now() < until) return;   // still inside the dismissed window
     bar.hidden = false;
   })();
   </script>
