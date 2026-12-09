@@ -29,7 +29,7 @@ For commercial licensing, deployment permissions, or other usage requests, conta
 
 **All rights reserved.**
 
-# 🍎 Falfruit — Django Website
+#  Django Ecom Website
 
 A professional, fully Django-editable landing page for Falfruit premium fruit business.
 
@@ -76,7 +76,7 @@ pip install -r requirements.txt
 
 ```bash
 cp .env.example .env
-# Edit .env — set SECRET_KEY at minimum
+# Edit .env - set SECRET_KEY at minimum
 ```
 
 ### 3. Migrate & seed
@@ -112,9 +112,9 @@ Everything. Literally everything on the website is editable from `/admin/`:
 | **Site Settings** | Company name, logo, tagline, favicon, hero text, stats, WhatsApp number, Facebook URL, Instagram URL, phone, address, footer text, SEO meta tags |
 | **Products** | Add/remove/reorder products, change emoji, price, description, badge (Fresh/Sale/New), active/inactive |
 | **Categories** | Add product categories shown as filter tabs |
-| **Features** | "Why Us" section cards — icon, title, text |
+| **Features** | "Why Us" section cards, icon, title, text |
 | **How Steps** | Step-by-step process section |
-| **Testimonials** | Customer reviews — stars, text, author, location |
+| **Testimonials** | Customer reviews, stars, text, author, location |
 | **Footer Links** | Links in Quick Links / Products / Contact columns |
 
 ### Uploading a Logo
